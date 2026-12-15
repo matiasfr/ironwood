@@ -101,15 +101,16 @@ export function MapLayer({ game }: { game: Controls }) {
   if (s.run && payments.some(d => d.hits?.some(h => h.factor > 1))) totals(s.run.ledger.entries, trace)
   const waiting = s.run && !s.completed ? s.trains.filter(t =>
     t.activity === 'supply' || t.activity === 'traffic' || t.activity === 'queued') : []
-  const pins = s.planning && !game.site && !ed.edit && ed.mode !== 'adjust' && ed.mode !== 'remove' ? ed.open : []
-  const junctions = s.planning && !game.site && !ed.edit && !v.follow ? ed.plan.anchors.filter(a => incident(ed.plan, a.id).length > 2) : []
+  const picking = s.planning && !game.site && !ed.edit && !ed.route
+  const pins = picking && ed.mode !== 'adjust' && ed.mode !== 'remove' ? ed.open : []
+  const junctions = picking && !v.follow ? ed.plan.anchors.filter(a => incident(ed.plan, a.id).length > 2) : []
   const handles = ed.handles()
   const gap = pins.some(p => p.id === 'west') && pins.some(p => p.id === 'east')
   const guide = pins.length && !gap ? ed.connection : undefined
-  const selected = s.routes[s.choice]
+  const selected = s.routes[ed.route?.choice ?? s.choice]
   // The sections only this route uses, each in the direction of travel.
   const branches: Point[][] = []
-  if (s.planning && !ed.pending && selected) {
+  if (s.planning && (!ed.pending || ed.route) && selected) {
     let last = 'alder'
     for (const id of selected.edges) {
       const edge = section(s.plan, id), forward = edge.a === last
@@ -220,12 +221,18 @@ export function MapLayer({ game }: { game: Controls }) {
       })
       markerEls.forEach((el, i) => {
         const train = s.trains[i]!, p = engines[train.id]
-        layout.mark(el, game.world.overview && p ? v.project(p.x, p.y, p.z) : undefined)
         if (game.world.overview && p) {
+          // The overview button is above the canvas. Yield to a drawing
+          // gesture and to open pins and junctions even while panning.
+          const at = v.project(p.x, p.y, p.z)
+          const editing = s.planning && (ed.pending || (ed.mode !== 'view' && s.service) ||
+            pinPositions.some(q => dist2(q, at) < 48 ** 2) ||
+            junctions.some(j => dist2(marker(v, j, projected), at) < 48 ** 2))
+          layout.mark(el, editing ? undefined : at)
           const arrow = el.firstElementChild as HTMLElement
           const theta = p.yaw - v.yaw
           arrow.style.transform = 'rotate(' + Math.atan2(Math.cos(theta), Math.sin(theta) * 0.56) + 'rad)'
-        }
+        } else layout.mark(el)
       })
       labels.forEach((el, i) => {
         const destination = destinations[i]!

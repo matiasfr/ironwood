@@ -86,6 +86,7 @@ export class Editor {
   mode: Mode = 'build'
   start?: Target
   edit?: Edit
+  route?: { choice: number; affected: string[] }
   preview?: ReturnType<Session['quote']>
   handle: Handle = 'bend'
   cursor?: Point
@@ -120,11 +121,12 @@ export class Editor {
   pick(view: View, screen: Point, radius: number) {
     return pick(view, this.plan, screen, radius, this.connection)
   }
-  get pending() { return this.start !== undefined || !!this.edit || !!this.ambiguous.length }
+  get pending() { return this.start !== undefined || !!this.edit || !!this.route || !!this.ambiguous.length }
 
   clear() {
     this.note = ''
     this.edit = this.preview = this.start = this.hover = undefined
+    this.route = undefined
     this.handle = 'bend'
     this.ambiguous = []
     this.cursor = undefined
@@ -251,6 +253,14 @@ export class Editor {
   }
 
   confirm() {
+    if (this.session.planning && this.route) {
+      const { choice } = this.route
+      this.clear()
+      this.mode = 'view'
+      this.note = this.session.choose(choice) ?? ''
+      this.update()
+      return
+    }
     if (!this.edit || !this.session.planning || !this.preview?.ok) return
     const edit = this.edit
     this.clear()
@@ -270,7 +280,7 @@ export class Editor {
   }
 
   snapNext(dir: number) {
-    if (!this.session.planning || this.edit) return
+    if (!this.session.planning || this.edit || this.route) return
     const open = this.open
     const all: Pin[] = [...open, ...this.plan.anchors.filter(n => !open.includes(n))]
     const i = all.findIndex(n => this.cursor && dist2(n, this.cursor) < 100 ** 2)

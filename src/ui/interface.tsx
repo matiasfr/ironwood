@@ -26,6 +26,12 @@ export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
 function Planning({ game }: { game: Controls }) {
   const e = game.editor, s = game.session
   const preview = e.preview
+  if (e.route) return <nav class="dock plaque edit-dock" aria-label="Route change">
+    <Tool icon="close" label="Cancel route" run={() => e.cancel()}/>
+    <span class="length">Route {e.route.choice + 1}
+      <small>{s.routes[e.route.choice]!.edges.includes('wharf') ? 'Copper Quay' : 'Brook bridge'}</small></span>
+    <Tool icon="junction" label="Confirm route" text="Confirm" extra="confirm" run={() => e.confirm()}/>
+  </nav>
   if (game.site) {
     const site = freight.sites[game.site]
     return <nav class="dock plaque edit-dock plot-dock" aria-label="Sawmill placement">
@@ -97,6 +103,7 @@ function status(game: Controls) {
     return 'Mill site · ' + money(rate.logs) + ' per log · ' + money(rate.lumber) + ' per bundle'
   }
   if (e.note) return e.note
+  if (e.route) return e.route.affected.join(' · ')
   if (e.preview && !e.preview.ok) return e.preview.reason
   if (e.preview?.ok && e.preview.affected.length) return e.preview.affected.join(' · ')
   if (e.edit?.kind === 'remove') return 'Remove this section?'

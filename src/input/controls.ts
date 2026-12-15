@@ -1,5 +1,5 @@
 import { company } from '../content/company.ts'
-import { anchor, location, matchingRoute, type Target } from '../sim/network.ts'
+import { anchor, incident, location, matchingRoute, type Target } from '../sim/network.ts'
 import { clamp, dist2, point, type Point } from '../sim/geometry.ts'
 import { type World } from '../render/world.ts'
 import { RailwaySound } from '../render/sound.ts'
@@ -448,8 +448,19 @@ export class Controls {
   }
 
   chooseRoute(choice: number) {
-    this.editor.note = this.session.choose(choice) ?? ''
-    if (!this.editor.note) this.editor.mode = 'view'
+    const ed = this.editor
+    if (ed.pending || !this.session.planning) return
+    const trial = this.session.quoteRoute(choice)
+    if (!trial.ok || trial.affected.length) {
+      this.panel = this.selectedPlace = undefined
+      ed.clear()
+      if (trial.ok) ed.route = { choice, affected: trial.affected }
+      else ed.note = trial.reason
+      this.canvas.focus({ preventScroll: true })
+    } else {
+      ed.note = this.session.choose(choice) ?? ''
+      if (!ed.note) ed.mode = 'view'
+    }
     this.updateUI()
   }
 
@@ -659,6 +670,30 @@ export class Controls {
     return nearest && nearest.d < 24 ** 2 ? nearest.id : undefined
   }
 
+  // At close zoom a tap on the cab can be several finger widths above
+  // the rail. Keep exact track hits first, then try the wheels before
+  // treating that tap as open ground or a whistle.
+  private underCab(p: Point) {
+    if (this.session.planning && this.session.service && this.editor.mode !== 'view') {
+      for (const train of this.session.trains) {
+        const cab = this.world.engines[train.id]
+        if (cab && dist2(p, this.view.project(cab.x, cab.y, .85)) <= Math.max(24, this.view.scale) ** 2) {
+          return this.view.project(cab.x, cab.y, railHeight)
+        }
+      }
+    }
+    return p
+  }
+
+  private pick(p: Point, radius: number) {
+    const target = this.editor.pick(this.view, p, radius)
+    if (typeof target === 'string' || 'edge' in target) return target
+    const wheels = this.underCab(p)
+    if (wheels === p) return target
+    const rail = this.editor.pick(this.view, wheels, radius)
+    return typeof rail === 'string' || 'edge' in rail ? rail : target
+  }
+
   private down = (e: PointerEvent) => {
     if (e.button === 2 || (this.pageZoomed && e.pointerType === 'touch')) return
     this.cameraOpen = false
@@ -678,13 +713,13 @@ export class Controls {
       return
     }
     const radius = e.pointerType === 'touch' ? 32 : 23
-    const target = ed.pick(this.view, p, radius)
+    const target = this.pick(p, radius)
     const handle = this.handleAt(p)
     let kind: Gesture['kind'] = 'pick'
     if (e.button === 1) kind = 'pan'
     else if (e.shiftKey && e.pointerType === 'mouse') { kind = 'turn'; this.rotation = 0 }
     else if (handle) { kind = 'handle'; ed.handle = handle }
-    else if (this.site || ed.edit || !this.session.planning) kind = 'pan'
+    else if (this.site || ed.edit || ed.route || !this.session.planning) kind = 'pan'
     else if (ed.mode === 'build' || (ed.mode === 'view' && ed.isOpen(target))) kind = 'draw'
     else if (ed.mode === 'view') kind = 'pan'
     this.gesture = { kind, down: p, last: p, target, moved: false, radius }
@@ -694,7 +729,7 @@ export class Controls {
   private move = (e: PointerEvent) => {
     const p = point(e.clientX, e.clientY)
     if (!this.fingers.has(e.pointerId)) {
-      if (this.editor.start && !this.editor.edit) this.editor.hover = this.editor.pick(this.view, p, 23)
+      if (this.editor.start && !this.editor.edit) this.editor.hover = this.pick(p, 23)
       return
     }
     if (this.pinch) {
@@ -719,10 +754,10 @@ export class Controls {
     if (g.kind === 'turn') this.view.yaw += (p.x - g.last.x) * 0.009
     if (g.kind === 'draw') {
       if (!g.moved && ed.start === undefined) ed.begin(g.target)
-      const to = ed.pick(this.view, p, g.radius)
+      const to = this.pick(p, g.radius)
       ed.prepare({ kind: 'build', from: ed.start ?? g.target, to, bend: 0 })
     }
-    if (g.kind === 'handle') ed.moveHandle(ed.pick(this.view, p, g.radius), this.at(p))
+    if (g.kind === 'handle') ed.moveHandle(this.pick(p, g.radius), this.at(p))
     g.moved = true
     g.last = p
   }
@@ -736,7 +771,19 @@ export class Controls {
     const g = this.gesture
     this.gesture = undefined
     if (!g) return
-    if (g.moved) {
+    if (g.kind === 'pick') {
+      // A short drag off the rail still selects the section under the
+      // original contact, even when a parked cab obscures the sleepers.
+      let hits = nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85)
+      if (!hits.length) {
+        const at = this.underCab(g.down)
+        if (at !== g.down) hits = nearestEdges(this.view, this.editor.plan, at, g.radius * 0.85)
+      }
+      if (hits.length || (!g.moved && !this.tap(g.down))) {
+        this.selectedPlace = undefined
+        this.hit(hits)
+      }
+    } else if (g.moved) {
       if (g.kind === 'draw' && this.editor.edit?.kind === 'build') {
         const a = location(this.editor.plan, this.editor.edit.from)
         const b = location(this.editor.plan, this.editor.edit.to)
@@ -750,22 +797,20 @@ export class Controls {
         if (ground) this.selectedPlace = undefined
         this.editor.begin(g.target)
       }
-    } else if (g.kind === 'pick') {
-      const onTrack = nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85).length
-      if (onTrack || !this.tap(g.down)) {
-        if (!onTrack) this.selectedPlace = undefined
-        this.hit(g.down, g.radius)
-      }
-    } else if (g.kind === 'pan' && !this.editor.edit && e.button === 0 && !this.tap(g.down)) {
-      this.selectedPlace = undefined
+    } else if (g.kind === 'pan' && !this.editor.edit && !this.editor.route && e.button === 0) {
+      if (this.session.planning && !this.site && typeof g.target === 'string' &&
+          incident(this.editor.plan, g.target).length > 2) {
+        this.selectedPlace = undefined
+        this.editor.select('adjust')
+        this.hit(nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85))
+      } else if (!this.tap(g.down)) this.selectedPlace = undefined
     }
     if (g.kind === 'draw' || g.kind === 'pick' || g.kind === 'handle') this.frameEdit()
     this.updateUI()
   }
 
-  private hit(screen: Point, radius: number) {
+  private hit(hits: ReturnType<typeof nearestEdges>) {
     const ed = this.editor
-    const hits = nearestEdges(this.view, ed.plan, screen, radius * 0.85)
     const eligible = hits.filter(h => !h.edge.fixed)
     if (eligible.length > 1 && eligible[1]!.distance - eligible[0]!.distance < 85) ed.ambiguous = eligible.map(h => h.edge)
     else if (hits.length) ed.inspect(eligible[0]?.edge ?? hits[0]!.edge)
@@ -810,11 +855,11 @@ export class Controls {
       else ed.cancel()
     } else if (e.code === 'Enter') {
       if (this.site) this.confirmSite()
-      else if (ed.edit) ed.confirm()
+      else if (ed.edit || ed.route) ed.confirm()
       else if (this.session.planning) {
         if (!ed.cursor) ed.snapNext(1)
         const screen = marker(this.view, ed.cursor!)
-        if (ed.mode === 'remove' || ed.mode === 'adjust') this.hit(screen, 20)
+        if (ed.mode === 'remove' || ed.mode === 'adjust') this.hit(nearestEdges(this.view, ed.plan, screen, 17))
         else ed.begin(ed.pick(this.view, screen, 14))
       }
     } else if (e.code.startsWith('Arrow')) {

@@ -334,8 +334,12 @@ describe('D12, D13, D15 • investment and routing', () => {
     expect(game.distance - end).toBeGreaterThan(2000)
     expect(game.distance - end).toBeLessThan(4200)
     const original = game.trains[0]
-    expect(game.choose(1)).toMatch(/occupied by Chestnut/)
-    expect(game.choice).toBe(0)
+    expect(game.quoteRoute(1)).toMatchObject({ ok: true, affected: ['Chestnut returns to Sawmill with cargo intact'] })
+    expect(game.choose(1)).toBeUndefined()
+    expect(game.choice).toBe(1)
+    expect(game.trains[0]).toMatchObject({ distance: game.service!.roads.chestnut.stops.mill, speed: 0, cargo: original!.cargo, travelled: original!.travelled })
+    expect(game.trains[0]!.block).toBeUndefined()
+    game.undo()
     expect(game.trains[0]).toBe(original)
     // The player can explicitly remove the occupied section with a preview.
     const edit = { kind: 'remove', id: 's1' } as const

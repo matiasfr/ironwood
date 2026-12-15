@@ -88,12 +88,12 @@ export class Session {
     const result = propose(this.plan, edit)
     if (!result.ok) return result
     const quote = quoteTrack(this.active, edit, result)
-    if (quote.price > 0 && quote.price > this.state.cash) {
-      return { ok: false as const, reason: 'Not enough cash to lay this track.', edge: result.edge }
-    }
-    const trial = changePlan(this.active, edit, result)
-    if (!trial.ok) return { ...trial, edge: result.edge }
+    if (quote.reason) return { ok: false as const, reason: quote.reason, edge: result.edge }
     return { ...result, ...quote }
+  }
+
+  quoteRoute(choice: number) {
+    return changePlan(this.active, { kind: 'route', choice })
   }
 
   private switchTo(revision: Revision, cue: Cue) {

@@ -374,7 +374,11 @@ describe('Morning decisions and the eastern leaf', () => {
     expect(s.trains[0]).toMatchObject({ at: 'mill', activity: 'unloading' })
     const train = structuredClone(s.trains[0]), before = s.resultHash, route = s.path.samples
     for (const link of quayLinks) expect(s.commit(link)).toBeUndefined()
-    expect(s.choose(1)).toMatch(/points are occupied/)
+    expect(s.quoteRoute(1)).toMatchObject({ ok: true, affected: ['Chestnut returns to Sawmill with cargo intact'] })
+    expect(s.choose(1)).toBeUndefined()
+    expect(s.trains[0]).toMatchObject({ cargo: train!.cargo, activity: 'unloading', since: train!.since })
+    expect(s.trains[0]!.block).toBeUndefined()
+    s.undo()
     s.undo()
     s.undo()
     const ed = new Editor(s, () => {})
