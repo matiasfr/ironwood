@@ -1,6 +1,19 @@
 import { type Blocks } from './blocks.ts'
 import { type Effects } from './effects.ts'
 
+// The platform anchors lie on the rails. Labels and map searches point
+// to the buildings on the far side of those platforms.
+export const stations = {
+  alder: { x: -5.55, y: -3.08, z: .11, yaw: 0 },
+  pine: { x: 4.6, y: 7.26, z: .11, yaw: 0 },
+}
+
+export function stationPoint(id: string) {
+  if (id !== 'alder' && id !== 'pine') throw new Error('Unknown station ' + id)
+  const p = stations[id]
+  return { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) }
+}
+
 const posts = [[-7.53, -4.16], [-3.54, -4.16], [2.6, 6.14], [6.6, 6.14],
   [-13.55, -.27], [-11.25, -.27]] as const
 

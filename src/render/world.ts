@@ -16,7 +16,8 @@ import { Plinth } from './plinth.ts'
 import decorUrl from '../../assets/baked/decor.png'
 import { Scenery } from './scenery.ts'
 import { daylight, Effects } from './effects.ts'
-import { glows, landmarks } from './landmarks.ts'
+import { glows, landmarks, stations } from './landmarks.ts'
+import { TunnelWindow } from './tunnel.ts'
 
 const open = readStack(stock.models.open, stock.size), van = readStack(stock.models.van, stock.size)
 const station = readStack(stock.models.station, stock.size)
@@ -42,7 +43,8 @@ export class World {
   private table: Blocks
   private plinth: Plinth
   private greenery: Scenery
-  private fx = new Effects(this.scene)
+  private tunnel = new TunnelWindow()
+  private fx = new Effects(this.scene, this.tunnel)
   private lastRun = false
   private pages: Texture[]
   private frames: Stack[]
@@ -82,13 +84,13 @@ export class World {
     this.stations = new LayerBatch(pages[1]!, 144, this.daylight)
     this.stations.reveal(this.focus, true)
     this.scene.add(this.engineBatch.mesh, this.wagons.mesh, this.stations.mesh)
-    this.stations.stack(station, { x: -5.55, y: -3.08, z: 0.11, yaw: 0 })
-    this.stations.stack(readStack(stock.models.ridge, stock.size), { x: 4.6, y: 7.26, z: 0.11, yaw: 0 }, .93)
+    this.stations.stack(station, stations.alder)
+    this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
     this.stations.upload()
     this.detail = new Blocks(this.scene, this.daylight, 96, true)
     this.table = new Blocks(this.scene, this.daylight, 3600)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
-    this.greenery = new Scenery(this.scene, this.daylight, pages[4]!)
+    this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
     landmarks(this.table)
     this.table.batch.upload()
     this.metrics.bytes = pages.reduce((sum, p) => {
@@ -137,11 +139,11 @@ export class World {
     this.lastRun = !!session.run
     daylight(this.daylight, session.run ? d / path.length : .18)
     const inHill = (v: Placement) => Math.abs(v.y - 5.1) < .95 && Math.abs(v.x + 4.55) < 3.4
-    const cutaway = view.follow && vehicles.some(v => Math.abs(v.y - 5.1) < 1.3 && Math.abs(v.x + 4.55) < 4.65)
+    this.tunnel.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, view.follow)
     if (view.follow) this.focus.set(p.x, p.y, p.z + .75).applyMatrix4(view.camera.matrixWorldInverse)
     else this.focus.set(0, 0, 0)
     this.fx.enabled = this.effects
-    const decorLayers = this.greenery.cull(this.visible, cutaway, view.yaw, this.fx, this.scenery, this.focus)
+    const decorLayers = this.greenery.cull(this.visible, this.fx, this.scenery)
     glows(this.fx, session.run ? Math.max(0, (d / path.length - .65) / .35) : 0)
     this.fx.shadow(-5.33, -2.8, 0, 7.4, 4.86, 0, .63)
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)

@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 4,
   reporter: 'list',
   expect: { timeout: 12_000 },
   use: {
@@ -24,6 +25,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run verify:serve',
     url: 'http://127.0.0.1:4173/tests/visual/fixture.html',
+    reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
 })

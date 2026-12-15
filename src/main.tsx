@@ -23,7 +23,7 @@ function App() {
   return <main class={game?.reduced ? 'reduced' : ''} style={{ '--ui': game?.scale ?? 1 }}>
     <canvas ref={board} class={'board ' + (game?.editor.mode ?? '')} tabIndex={0}
       aria-label="Willowmere railway table" aria-describedby="instructions">
-      The railway needs WebGL 2. The railway list provides a text view of the stations, tracks and train.
+      The railway needs WebGL 2. Find on map lists the stations, tracks and train.
     </canvas>
     {game ? <Interface game={game}/> :
       <section class="loading plaque" role="status">

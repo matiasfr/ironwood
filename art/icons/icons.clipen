@@ -23,11 +23,11 @@ icon = rect(19, 3, r=0.5, at=(2.5, 3)) | union(rect(19, 3, r=0.5, at=(2.5, 10.5)
   | diff(railGap) | union(rails) | show() | fill("$ink") | no_stroke();
 
 // @icon junction
-main = line((7, 1), (7, 23)) | expand_stroke(w=2.6, cap="butt") | hide();
-branch = curve_cp([(7, 15.5), (7, 9), (17.5, 10), (17.5, 1)]) | expand_stroke(w=2.6, cap="butt") | hide();
+main = line((6.8, 1), (6.8, 23)) | expand_stroke(w=2.8, cap="butt") | hide();
+branch = curve_cp([(6.8, 15.2), (6.8, 8.5), (19, 10.6), (19, 1)]) | expand_stroke(w=2.8, cap="butt") | hide();
 track = main | union(branch) | hide();
-ties = rect(11, 2.2, r=0.4, at=(1.5, 16.8)) | union(rect(11, 2.2, r=0.4, at=(1.5, 20.6))) | hide();
-lamp = circle(3, at=(17.5, 16.6)) | union(rect(1.8, 5, at=(16.6, 18))) | union(rect(5, 1.6, at=(15, 21.4))) | diff(circle(1.15, at=(17.5, 16.6))) | hide();
+ties = rect(11.6, 2.4, r=0.4, at=(1, 16.2)) | union(rect(11.6, 2.4, r=0.4, at=(1, 20.6))) | hide();
+lamp = circle(3.6, at=(18.5, 15)) | union(rect(2.2, 6, at=(17.4, 17))) | union(rect(6.4, 2, at=(15.3, 21))) | diff(circle(1.4, at=(18.5, 15))) | hide();
 trackGap = track | offset(-0.9) | hide();
 icon = ties | diff(trackGap) | union(track) | union(lamp) | show() | fill("$ink") | no_stroke();
 
@@ -108,6 +108,11 @@ horn = polyline([(1.6, 10.3), (5.2, 10.3), (8.4, 9.7), (10.6, 8.3), (12.2, 6.2),
   (14, 20.4), (13.1, 20.4), (12.2, 17.8), (10.6, 15.7), (8.4, 14.3), (5.2, 13.7), (1.6, 13.7)], closed=true) | hide();
 cross = slot((16.4, 8.9), (22, 14.5), w=2.4) | union(slot((22, 8.9), (16.4, 14.5), w=2.4)) | hide();
 icon = horn | union(rect(2.2, 6.2, r=0.4, at=(0.8, 8.9))) | union(cross) | show() | fill("$ink") | no_stroke();
+
+// @icon search
+lens = circle(8.6, at=(9.9, 9.9)) | diff(circle(5.9, at=(9.9, 9.9))) | hide();
+grip = slot((16, 16), (21, 21), w=3.8) | hide();
+icon = lens | union(grip) | show() | fill("$ink") | no_stroke();
 
 // @icon network
 panels = polyline([(1.6, 5.4), (8, 3), (8, 18.6), (1.6, 21)], closed=true)

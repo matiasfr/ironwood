@@ -21,6 +21,10 @@ Open the local address Vite prints. Connect the two brass pins by tapping each o
 
 Use the hand tool to pan, the wheel to zoom, Q and E to rotate, F to follow, H to fit the table and Space to dispatch or pause. The question mark opens the controls. The keyboard path from a fresh table is N, Enter, N, Enter, Enter, Space. Refreshing starts a new session.
 
+Tap **Find** (the magnifying glass) to see both stations first, or press L to type a search. Choose **Show on map** or press Enter for the first match. Escape clears a search, then closes the list.
+
+On a touch screen, pinch or twist on the railway to zoom or rotate it. If a restored tab has the whole page magnified, pinch inward on the table to return the page to normal size. The next pinch controls the railway again.
+
 The [implementation log](design/implementation-progress.md) covers the local checks, results and playtest boundary. The [art workflow](tools/ART.md) is optional. The game includes baked pages and has no running asset service.
 
 Created in [T3 Code](https://t3.codes).

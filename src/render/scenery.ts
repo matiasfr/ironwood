@@ -4,6 +4,7 @@ import { next, stream } from '../sim/seed.ts'
 import decor from '../../assets/baked/decor.json'
 import { LayerBatch, readStack, type Stack } from './stack.ts'
 import { type Effects } from './effects.ts'
+import type { TunnelWindow } from './tunnel.ts'
 
 type Species = keyof typeof decor.models
 type Item = { name: Species; x: number; y: number; z: number; scale: number; yaw: number; radius: number }
@@ -98,7 +99,7 @@ type Patch = { batch: LayerBatch; box: Box3; items: Item[]; active: Item[]; tunn
 export class Scenery {
   private patches: Patch[] = []
 
-  constructor(scene: Scene, tint: Vector3, page: Texture) {
+  constructor(scene: Scene, tint: Vector3, page: Texture, tunnel: TunnelWindow, focus: Vector3) {
     const cells = new Map<string, Item[]>()
     for (const p of planting()) {
       const key = p.z > 2 || p.name === 'tunnel' ? 'tunnel' : Math.floor(p.x / 8) + ',' + Math.floor(p.y / 6)
@@ -108,6 +109,8 @@ export class Scenery {
     for (const [key, items] of cells) {
       const cap = items.reduce((n, p) => n + models.get(p.name)!.layers.length, 0)
       const batch = new LayerBatch(page, cap, tint)
+      if (key === 'tunnel') batch.tunnel(tunnel)
+      else batch.reveal(focus)
       const box = new Box3()
       for (const p of items) {
         const r = p.radius + .2
@@ -134,23 +137,21 @@ export class Scenery {
     }
   }
 
-  cull(frustum: Frustum, cutaway: boolean, yaw: number, fx: Effects, scenery: boolean, focus: Vector3) {
+  cull(frustum: Frustum, fx: Effects, scenery: boolean) {
     let layers = 0
     for (const cell of this.patches) {
       const mesh = cell.batch.mesh
       mesh.visible = (scenery || cell.tunnel) && frustum.intersectsBox(cell.box)
       if (!mesh.visible) continue
-      if (cell.tunnel) cell.batch.cutaway(cutaway ? 5.1 : 0, Math.cos(yaw))
-      cell.batch.reveal(focus)
       layers += cell.batch.count
       for (const p of cell.active) {
-        if (cell.tunnel && cutaway && p.z > 2) continue
         if (p.name === 'flowers' || p.name === 'poppy') continue
         const r = p.radius
         const fir = p.name === 'spruce' || p.name === 'fir'
-        fx.shadow(p.x, p.y, p.z, r * 2.66, r * 2.38, 0, .46)
+        const onRoof = cell.tunnel && p.name !== 'tunnel'
+        fx.shadow(p.x, p.y, p.z, r * 2.66, r * 2.38, 0, .46, onRoof)
         if (r > .47) fx.shadow(p.x + r * .77, p.y + r * .36, p.z,
-          r * (fir ? 4.2 : 3.5), r * 2.35, .46, .34)
+          r * (fir ? 4.2 : 3.5), r * 2.35, .46, .34, onRoof)
       }
     }
     return layers

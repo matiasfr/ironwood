@@ -6,6 +6,7 @@ import { clamp } from '../sim/geometry.ts'
 import type { Placement } from './stack.ts'
 import { attachment, engine } from './engine.ts'
 import { railHeight } from './track.ts'
+import { dither, tunnelMask, type TunnelWindow } from './tunnel.ts'
 
 // Transparent pass. Contacts are on horizontal supporting surfaces. Lamp
 // glows and individual steam puffs are camera-facing, still depth-tested.
@@ -13,6 +14,7 @@ const vertexShader = `
 attribute vec4 at;
 attribute vec4 shape;
 varying vec2 local;
+varying vec3 eye;
 varying float kind;
 varying float strength;
 void main() {
@@ -25,16 +27,21 @@ void main() {
   vec4 centre = modelViewMatrix * vec4(at.xyz, 1.);
   if(kind < .5) centre += modelViewMatrix * vec4(offset,0.,0.);
   else centre.xy += offset;
+  eye = centre.xyz;
   gl_Position = projectionMatrix * centre;
 }`
 const fragmentShader = `
 varying vec2 local;
+varying vec3 eye;
 varying float kind;
 varying float strength;
+${dither}
+${tunnelMask}
 void main() {
   float r = length(local);
   if (r > 1.) discard;
   if (kind < .5) {
+    if (kind < -.5 && insideWindow(eye)) discard;
     gl_FragColor = vec4(.094,.06,.041, strength * (1.-smoothstep(.13,1.,r)));
   } else if (kind < 1.5) {
     gl_FragColor = vec4(1.,.71,.23, strength * pow(1.-r,2.3));
@@ -61,7 +68,7 @@ export class Effects {
   private timer = 0
   private phase = 0
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, tunnel: TunnelWindow) {
     const g = new InstancedBufferGeometry()
     g.setIndex([0, 1, 2, 0, 2, 3])
     g.setAttribute('position', new BufferAttribute(new Float32Array([
@@ -70,6 +77,7 @@ export class Effects {
     g.setAttribute('at', this.locations)
     g.setAttribute('shape', this.shapes)
     this.mesh = new Mesh(g, new ShaderMaterial({ vertexShader, fragmentShader,
+      uniforms: { tunnelAxis: { value: tunnel.axis } },
       depthTest: true, depthWrite: false, transparent: true }))
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 10
@@ -83,8 +91,8 @@ export class Effects {
     this.shapes.setXYZW(this.count++, w, h, yaw, alpha)
   }
 
-  shadow(x: number, y: number, z: number, w: number, h: number, yaw = 0, alpha = .35) {
-    this.add(0, x, y, z + .012, w, h, yaw, alpha)
+  shadow(x: number, y: number, z: number, w: number, h: number, yaw = 0, alpha = .35, onRoof = false) {
+    this.add(onRoof ? -1 : 0, x, y, z + .012, w, h, yaw, alpha)
   }
 
   glow(x: number, y: number, z: number, diameter = 1.45, power = .6) {

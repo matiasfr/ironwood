@@ -106,7 +106,9 @@ export class RailwaySound {
       const { audio } = sample
       sample.gain = gain
       audio.volume = this.levels[channel] * gain
-      if (audio.readyState) audio.currentTime = 0
+      // Seeking a freshly loaded clip to zero can interrupt its first
+      // playback in WebKit. Only rewind a voice that has actually advanced.
+      if (audio.currentTime > 0) audio.currentTime = 0
       audio.playbackRate = rate
       void audio.play().catch(() => { /* An interrupted or muted voice is safe to drop. */ })
       return

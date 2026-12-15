@@ -4,6 +4,7 @@ import { marker } from '../input/editor.ts'
 import { type Point, dist2 } from '../sim/geometry.ts'
 import { anchor, incident, location, section } from '../sim/network.ts'
 import { table } from '../content/table.ts'
+import { stationPoint } from '../render/landmarks.ts'
 import { Icon } from './icons.tsx'
 
 const place = (el: HTMLElement, p?: Point) => {
@@ -56,20 +57,23 @@ export function MapLayer({ game }: { game: Controls }) {
       if (r.hidden !== hide) r.hidden = hide
       if (hide) { last = ''; return }
       const moving = game.world.locomotive
-      const state = [v.width, v.height, v.x, v.y, v.zoom, v.yaw, v.follow, game.world.overview, moving.x, moving.y,
+      const state = [v.width, v.height, v.x, v.y, v.zoom, v.scale, v.yaw, v.follow, game.world.overview, moving.x, moving.y,
         moving.yaw, JSON.stringify(ed.hover)].join(',')
       if (state === last) return
       last = state
       const train = v.project(moving.x, moving.y, 0.92)
       labels.forEach((el, i) => {
-        const a = anchor(s.plan, table.stops[i]!.id)
-        const p = v.project(a.x / 1000, i ? 7.28 : -3.06, 3.22)
+        const a = stationPoint(table.stops[i]!.id)
+        const p = v.project(a.x / 1000, a.y / 1000, 3.22)
+        const located = v.x === a.x / 1000 && v.y === a.y / 1000
+        el.classList.toggle('located', located)
         const at = { x: p.x, y: p.y - 21 }
         const collides = Math.abs(train.x - at.x) < 88 && Math.abs(train.y - at.y) < 42
         const obscures = handles.some(h => dist2(marker(v, h.at), at) < 78 ** 2) ||
           pins.some(pin => dist2(marker(v, pin), at) < 76 ** 2)
         const compact = v.height <= 550 || v.width < 1000
-        const room = at.y > (compact ? 66 : 94) && at.y < v.height - (compact ? 70 : 102)
+        const room = at.y > (compact ? 66 : 94) && at.y < v.height - (compact ? 70 : 102) &&
+          at.x > 68 && at.x < v.width - 68
         place(el, room && !collides && !obscures && v.zoom < 2.4 && !v.follow && !game.world.overview ? at : undefined)
       })
       ends.forEach((el, i) => place(el, marker(v, pins[i]!)))
@@ -105,14 +109,14 @@ export function MapLayer({ game }: { game: Controls }) {
       <path class="preview-shadow"/><path class="preview-path"/>
     </svg>
     {table.stops.map(stop => <button key={stop.id} class="station-name"
-      onClick={() => game.focus(anchor(s.plan, stop.id))} title={'Visit ' + stop.name}>
+      onClick={() => game.focus(stationPoint(stop.id))} title={'Visit ' + stop.name}>
       <Icon name="station" size={15}/>{stop.name}
     </button>)}
     <button class="train-marker" aria-label="Follow Chestnut on the map" onClick={() => game.follow()}>
       <span><Icon name="pointer"/></span>
     </button>
     <div aria-hidden="true" class="map-cursor"/>
-    {junctions.map(n => <span key={n.id} aria-hidden="true" class="switch"><Icon name="junction" size={13}/></span>)}
+    {junctions.map(n => <span key={n.id} aria-hidden="true" class="switch"><Icon name="junction" size={24}/></span>)}
     {pins.map(n => <span key={n.id} aria-hidden="true" class={'end-pin' + (ed.start === n.id ? ' selected' : '')}>
       <span><Icon name={ed.start === n.id ? 'check' : 'plus'} size={19}/></span></span>)}
     {handles.map(h => <span key={h.id} aria-hidden="true" class={'knob' + (ed.handle === h.id ? ' selected' : '')}>

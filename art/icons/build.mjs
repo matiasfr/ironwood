@@ -1,16 +1,18 @@
 // Builds Ironwood's UI icon set from icons.clipen.
 //
-//   node art/icons/build.mjs [--clipen path/to/clipen.exe]
+//   node art/icons/build.mjs [--clipen path/to/clipen.exe] [--audit] [--force]
 //
 // Each `// @icon name` block in icons.clipen is evaluated by Clipen on a 24×24
 // artboard (strict lint). The visible geometry is a single filled silhouette;
 // its path is compacted (near-flat curves → lines, Douglas–Peucker at
 // 0.04px, relative l/h/v commands at 0.01px), written to svg/<name>.svg and spliced
-// into src/ui/icons.tsx between the clipen:shapes markers. A contact sheet of
-// the real Clipen geometry in the three UI palettes is rendered to
-// .audit/sheet.png together with one 4-panel audit PNG per icon.
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// into src/ui/icons.tsx between the clipen:shapes markers. Unchanged icons are
+// served from .audit/.cache.json and changed icons build in parallel. Pass
+// --audit to also render 4-panel per-icon audit PNGs and palette contact sheets.
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,8 +20,11 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const flag = process.argv.indexOf('--clipen')
 const clipen = flag > 0 ? process.argv[flag + 1]
-  : process.env.CLIPEN ?? resolve(root, '../../../projects/isogame/tools/bin/clipen.exe')
+  : process.env.CLIPEN ?? join(root, 'tools/bin/clipen.exe')
+const withAudit = process.argv.includes('--audit')
+const force = process.argv.includes('--force') || withAudit
 const audit = join(here, '.audit')
+const cachePath = join(audit, '.cache.json')
 
 const source = readFileSync(join(here, 'icons.clipen'), 'utf8')
 const [header, ...blocks] = source.split(/^\/\/ @icon /m)
@@ -28,60 +33,111 @@ const icons = blocks.map(block => {
   return { name, body: block.slice(block.indexOf('\n') + 1).trim() }
 })
 
-const run = (args, input) => execFileSync(clipen, args, { input, encoding: 'utf8' })
-rmSync(audit, { recursive: true, force: true })
+const run = (args, input) => new Promise((resolveRun, rejectRun) => {
+  const child = execFile(clipen, args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    if (err) rejectRun(new Error(`${err.message}\n${stderr || stdout}`))
+    else resolveRun(stdout)
+  })
+  if (input !== undefined) child.stdin.end(input)
+})
+
+const hash = text => createHash('sha256').update(text).digest('hex')
+const selfHash = hash(readFileSync(fileURLToPath(import.meta.url), 'utf8'))
+const binStat = statSync(clipen)
+const envKey = `${selfHash}:${binStat.size}:${binStat.mtimeMs}`
+
+if (withAudit) rmSync(audit, { recursive: true, force: true })
+mkdirSync(audit, { recursive: true })
 mkdirSync(join(here, 'svg'), { recursive: true })
 
+let cache = {}
+if (!force && existsSync(cachePath)) {
+  try {
+    const parsed = JSON.parse(readFileSync(cachePath, 'utf8'))
+    if (parsed.envKey === envKey) cache = parsed.icons ?? {}
+  } catch {}
+}
+
+const nextCache = {}
 const shapes = {}
-for (const { name, body } of icons) {
-  const dir = join(audit, name)
+let built = 0
+const concurrency = Math.max(1, Math.min(availableParallelism(), icons.length))
+let cursor = 0
+
+async function buildIcon({ name, body }) {
   const script = `artboard(w=24, h=24, units="px", bg="#1c3932");\n${header.trim()}\n${body}\n`
-  const report = run(['eval', '--strict', '--size', '480x480', '--out', 'svg_compact,audit_png', '--out-dir', dir], script)
+  const key = hash(script)
+  const svgPath = join(here, 'svg', `${name}.svg`)
+  const cached = cache[name]
+  if (!force && cached?.key === key && existsSync(svgPath)) {
+    const expectedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="${cached.d}"/></svg>\n`
+    if (readFileSync(svgPath, 'utf8') === expectedSvg) {
+      shapes[name] = cached.d
+      nextCache[name] = cached
+      return
+    }
+  }
+  built++
+  const dir = join(audit, name)
+  mkdirSync(dir, { recursive: true })
+  const outputs = withAudit ? 'svg_compact,audit_png' : 'svg_compact'
+  const report = await run(['eval', '--strict', '--size', '480x480', '--out', outputs, '--out-dir', dir], script)
   if (!/SI=0 OPEN_FILL=0 SLIVER=0 OOB=0/.test(report)) throw new Error(`${name}: lint\n${report}`)
   const svg = readFileSync(join(dir, 'output.min.svg'), 'utf8')
   const paths = [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map(m => m[1])
   if (paths.length !== 1) throw new Error(`${name}: expected one visible shape, got ${paths.length}`)
-  shapes[name] = compact(paths[0])
-  writeFileSync(join(here, 'svg', `${name}.svg`),
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="${shapes[name]}"/></svg>\n`)
+  const d = compact(paths[0])
+  writeFileSync(svgPath, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>\n`)
   // Round-trip the shipped path through Clipen's importer: the compacted
   // outline must keep its holes and match the authored area within 1%.
   const area = text => Number(text.match(/^  \w+: .*area=([\d.]+)/m)?.[1])
-  const shipped = area(run(['import', join(here, 'svg', `${name}.svg`), '--svg', join(dir, 'shipped.svg')]))
+  const shipped = area(await run(['import', svgPath, '--svg', join(dir, 'shipped.svg')]))
   const authored = area(report.split('\n').find(line => line.startsWith('  icon:')))
   if (!(Math.abs(shipped - authored) / authored < 0.01)) throw new Error(`${name}: shipped area ${shipped} ≠ authored ${authored}`)
+  shapes[name] = d
+  nextCache[name] = { key, d }
 }
+
+await Promise.all(Array.from({ length: concurrency }, async () => {
+  while (cursor < icons.length) await buildIcon(icons[cursor++])
+}))
+
+writeFileSync(cachePath, JSON.stringify({ envKey, icons: nextCache }, null, 2) + '\n')
 
 // Contact sheet: the same Clipen geometry, renamed per icon and laid out on
 // three palette rows (enamel green, brass button, railway ticket).
-const palettes = [['#1c3932', '#f8edcf'], ['#ebbc69', '#352718'], ['#f3dfb3', '#8d5027']]
-const cell = 30, cols = icons.length
-let sheet = `artboard(w=${cols * cell}, h=${palettes.length * cell}, units="px", bg="#0f1d19");\n${header.trim()}\n`
-palettes.forEach(([bg, ink], row) => {
-  sheet += `row${row} = rect(${cols * cell}, ${cell}, at=(0, ${row * cell})) | fill("${bg}") | no_stroke();\n`
-  icons.forEach(({ name, body }, col) => {
-    const prefix = `r${row}_${name}_`
-    const local = [...body.matchAll(/^\s*(\w+)\s*=/gm)].map(m => m[1])
-    let renamed = body
-    for (const id of local) renamed = renamed.replace(new RegExp(`\\b${id}\\b`, 'g'), prefix + id)
-    renamed = renamed.replace(new RegExp(`\\b${prefix}icon\\b\\s*=([^;]*);`),
-      (_, expr) => `${prefix}icon =${expr} | move(${col * cell + 3}, ${row * cell + 3}) | fill("${ink}");`)
-    sheet += renamed.replaceAll('"$ink"', `"${ink}"`) + '\n'
+if (withAudit) {
+  const palettes = [['#1c3932', '#f8edcf'], ['#ebbc69', '#352718'], ['#f3dfb3', '#8d5027']]
+  const cell = 30, cols = icons.length
+  let sheet = `artboard(w=${cols * cell}, h=${palettes.length * cell}, units="px", bg="#0f1d19");\n${header.trim()}\n`
+  palettes.forEach(([bg, ink], row) => {
+    sheet += `row${row} = rect(${cols * cell}, ${cell}, at=(0, ${row * cell})) | fill("${bg}") | no_stroke();\n`
+    icons.forEach(({ name, body }, col) => {
+      const prefix = `r${row}_${name}_`
+      const local = [...body.matchAll(/^\s*(\w+)\s*=/gm)].map(m => m[1])
+      let renamed = body
+      for (const id of local) renamed = renamed.replace(new RegExp(`\\b${id}\\b`, 'g'), prefix + id)
+      renamed = renamed.replace(new RegExp(`\\b${prefix}icon\\b\\s*=([^;]*);`),
+        (_, expr) => `${prefix}icon =${expr} | move(${col * cell + 3}, ${row * cell + 3}) | fill("${ink}");`)
+      sheet += renamed.replaceAll('"$ink"', `"${ink}"`) + '\n'
+    })
   })
-})
-writeFileSync(join(audit, 'sheet.clipen'), sheet)
-run(['eval', '--size', `${cols * cell * 3}x${palettes.length * cell * 3}`, '--png', join(audit, 'sheet.png'), join(audit, 'sheet.clipen')])
-run(['eval', '--size', `${cols * cell}x${palettes.length * cell}`, '--png', join(audit, 'sheet-1x.png'), join(audit, 'sheet.clipen')])
+  writeFileSync(join(audit, 'sheet.clipen'), sheet)
+  await Promise.all([
+    run(['eval', '--size', `${cols * cell * 3}x${palettes.length * cell * 3}`, '--png', join(audit, 'sheet.png'), join(audit, 'sheet.clipen')]),
+    run(['eval', '--size', `${cols * cell}x${palettes.length * cell}`, '--png', join(audit, 'sheet-1x.png'), join(audit, 'sheet.clipen')]),
+  ])
+}
 
 const target = join(root, 'src/ui/icons.tsx')
 const tsx = readFileSync(target, 'utf8')
-const table = Object.entries(shapes).map(([name, d]) => `  ${name}: '${d}',`).join('\n')
+const table = icons.map(({ name }) => `  ${name}: '${shapes[name]}',`).join('\n')
 const markers = /(\/\/ <clipen:shapes>)[\s\S]*?(\n[ ]*\/\/ <\/clipen:shapes>)/
 if (!markers.test(tsx)) throw new Error('clipen:shapes markers not found in src/ui/icons.tsx')
 const next = tsx.replace(markers, (_, open, close) => `${open}\n${table}${close}`)
-writeFileSync(target, next)
+if (next !== tsx) writeFileSync(target, next)
 const bytes = Object.values(shapes).reduce((n, d) => n + d.length, 0)
-console.log(`${icons.length} icons, ${bytes} path bytes → src/ui/icons.tsx, art/icons/svg, art/icons/.audit`)
+console.log(`${icons.length} icons (${built} built, ${icons.length - built} cached), ${bytes} path bytes → src/ui/icons.tsx, art/icons/svg${withAudit ? ', art/icons/.audit' : ''}`)
 
 // ---------------------------------------------------------------- compaction
 function compact(d) {

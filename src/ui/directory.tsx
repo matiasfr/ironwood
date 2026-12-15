@@ -1,0 +1,101 @@
+import { useRef, useState } from 'preact/hooks'
+import { table } from '../content/table.ts'
+import type { Controls } from '../input/controls.ts'
+import type { Point } from '../sim/geometry.ts'
+import { incident } from '../sim/network.ts'
+import { stationPoint } from '../render/landmarks.ts'
+import { Icon, type SymbolName } from './icons.tsx'
+
+type Place = { name: string; detail: string; at: Point; id: string }
+type Group = { heading: string; icon: SymbolName; places: Place[] }
+
+export function Directory({ game }: { game: Controls }) {
+  const [query, setQuery] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const results = useRef<HTMLDivElement>(null)
+  const s = game.session, ed = game.editor, train = game.world.locomotive
+  const route = s.routes[s.choice]
+  const groups: Group[] = [
+    { heading: 'Stations', icon: 'station', places: table.stops.map(stop => ({
+      id: stop.id, name: stop.name, detail: stop.id === 'alder' ? 'Start and finish' : 'Outbound stop',
+      at: stationPoint(stop.id),
+    })) },
+    { heading: 'Trains', icon: 'train', places: [
+      { id: table.engine.id, name: table.engine.name, detail: 'Steam engine · Two wagons',
+        at: { x: train.x * 1000, y: train.y * 1000 } },
+    ] },
+    { heading: 'Junctions', icon: 'junction', places: s.plan.anchors.filter(a => incident(s.plan, a.id).length > 2)
+      .map((a, i) => ({ id: a.id, name: 'Junction ' + (i + 1),
+        detail: a.id === 'west' ? 'Alderbrook side' : a.id === 'east' ? 'Meadow side' : ed.describe(a.id), at: a })) },
+    { heading: 'Open ends', icon: 'plus', places: ed.open.map(n => ({
+      id: n.id, name: ed.describe(n.id), detail: 'Open track end', at: n,
+    })) },
+    { heading: 'Track sections', icon: 'build', places: s.plan.edges.map(edge => ({
+      id: edge.id, name: edge.name, at: edge.samples[Math.floor(edge.samples.length / 2)]!,
+      detail: (edge.fixed ? 'Fixed' : 'Editable') + ' · ' + (edge.length / 1000).toFixed(1) + ' m' +
+        (route?.edges.includes(edge.id) ? ' · On route' : ''),
+    })) },
+  ]
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const filtered = groups.map(group => ({
+    ...group,
+    places: group.places.filter(place => {
+      const entry = [group.heading, place.name, place.detail].join(' ').toLowerCase()
+      return terms.every(word => entry.includes(word))
+    }),
+  })).filter(group => group.places.length)
+  const count = filtered.reduce((n, group) => n + group.places.length, 0)
+  const first = filtered[0]?.places[0]
+  const search = (value: string) => {
+    setQuery(value)
+    if (results.current) results.current.scrollTop = 0
+  }
+  const clear = () => {
+    search('')
+    input.current?.focus({ preventScroll: true })
+  }
+
+  return <>
+    <div class="directory-search" role="search">
+      <Icon name="search" size={21}/>
+      <input ref={input} type="search" aria-label="Search stations, trains, junctions and track"
+        placeholder="Search stations, trains or track" value={query} autoComplete="off" spellcheck={false}
+        enterKeyHint="search" aria-controls="directory-results"
+        onInput={e => search(e.currentTarget.value)}
+        onKeyDown={e => {
+          if (e.isComposing) return
+          if (e.key === 'Escape' && query) { e.preventDefault(); clear() }
+          if (e.key === 'Enter' && terms.length && first) { e.preventDefault(); game.focus(first.at) }
+        }}/>
+      {query && <button type="button" aria-label="Clear search" onClick={clear}><Icon name="close" size={19}/></button>}
+    </div>
+    <span class="sr" role="status">{count === 1 ? '1 result' : count + ' results'}</span>
+    <div ref={results} id="directory-results" class="directory-results" tabIndex={-1}>
+      {!count && <div class="no-results">
+        <h3>No matches</h3>
+        <p>Try a station name like Pine Ridge, or clear the search to see the whole railway.</p>
+        <button class="choice" onClick={clear}>Show all</button>
+      </div>}
+      {filtered.map(group => <section class="places" key={group.icon}>
+        <h3>{group.heading}</h3>
+        <ul>{group.places.map(place => <li key={place.id}>
+          <button class="row place" onClick={() => game.focus(place.at)}>
+            <span class={'place-icon ' + (group.icon === 'station' ? place.id : '')}>
+              <Icon name={group.icon} size={23}/>
+            </span>
+            <span class="place-name">{place.name}{group.icon === 'station' && <span class="sr"> Station</span>}
+              <small>{place.detail}</small></span>
+            <span class="locate">Show on map <Icon name="chevron" size={14}/></span>
+          </button>
+        </li>)}</ul>
+        {group.icon === 'train' && !terms.length && <section class="service">
+          <h3>Dispatch route</h3>
+          <p>{route ? 'Alderbrook → Pine Ridge → Alderbrook' : 'Join the open ends to complete the circuit.'}</p>
+          <div>{s.routes.map((r, i) => <button key={i} disabled={!s.planning} aria-pressed={i === s.choice}
+            onClick={() => s.choose(i)}>Route {i + 1} · {(r.length / 1000).toFixed(1)} m
+            {i === s.choice && <Icon name="check" size={18}/>}</button>)}</div>
+        </section>}
+      </section>)}
+    </div>
+  </>
+}

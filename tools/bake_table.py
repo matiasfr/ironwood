@@ -1,7 +1,9 @@
 """Project art bake. GLB -> sampled +Z slices -> corrected, packed pages."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
+import os
 import platform
 import math
 
@@ -20,6 +22,29 @@ SLICER = digest(ROOT / "tools/glb_to_slices.py")
 STOCK = ROOT / "art/rolling-stock.json"
 METADATA = json.loads(STOCK.read_text(encoding="utf-8"))
 COORDS = {k: METADATA[k] for k in ("units", "forward", "up", "rowZero", "origin")}
+PAGE_CACHE = CACHE / "pages.json"
+
+
+def _voxelize_task(args):
+    return voxelize_frame_to_slices(*args)
+
+
+def _page_key(parts):
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _page_hit(cache, name, key, files):
+    entry = cache.get(name)
+    if not entry or entry.get("key") != key:
+        return False
+    stored = entry.get("files", {})
+    if set(stored) != set(files):
+        return False
+    return all((OUTPUT / f).is_file() and digest(OUTPUT / f) == stored[f] for f in files)
+
+
+def _record_page(cache, name, key, files):
+    cache[name] = {"key": key, "files": {f: digest(OUTPUT / f) for f in files}}
 
 
 def bake_model(name, model, resolution, poses=1, force=False):
@@ -63,7 +88,13 @@ def bake_model(name, model, resolution, poses=1, force=False):
     count = math.ceil((high[2] - low[2]) / pitch)
     corner = np.array([0.5 * (high[0] + low[0] - w * pitch), 0.5 * (high[1] + low[1] - h * pitch), low[2]])
     print(f"Slice {name}: {w}x{h} x {count} layers x {poses} poses")
-    voxels = np.stack([voxelize_frame_to_slices(parts, corner, w, h, count, pitch) for parts in frames])
+    if len(frames) > 1:
+        workers = max(1, min(len(frames), os.cpu_count() or 1))
+        tasks = [(parts, corner, w, h, count, pitch) for parts in frames]
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            voxels = np.stack(list(pool.map(_voxelize_task, tasks)))
+    else:
+        voxels = np.stack([voxelize_frame_to_slices(parts, corner, w, h, count, pitch) for parts in frames])
     assert np.isin(voxels[..., 3], (0, 255)).all()
     assert voxels[0, 0, ..., 3].any()
     np.save(cache, voxels)
@@ -126,31 +157,69 @@ def main():
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
     models = build_models(args.verify, check_paint)
-    engine = Page(14 * 66)
-    poses = bake_model("chestnut", models["wheels"], 26, 12, args.verify)
-    original = np.array(Image.open(PROTOTYPE / "train_anim_slices.png"))
-    reconstructed = poses.transpose(0, 2, 1, 3, 4).reshape(original.shape)
-    assert np.array_equal(original, reconstructed), "Reference locomotive changed"
-    for i, layers in enumerate(poses):
-        engine.add(str(i), layers, 26, pivot=[32 - 0.04 * 26, 14, 0])
-    assert len(engine.cells) == 172
-    engine.save("engine", coordinates=COORDS, vehicle=METADATA["chestnut"], poses=list(range(len(poses))))
-    stock = Page()
-    for name, scale in (("station", 20), ("open", 26), ("van", 26)):
-        layers = detail(name, bake_model(name, models[name], scale, force=args.verify)[0], scale)
-        stock.add(name, layers, scale)
-        build_check_sheet(layers, CACHE / (name + "-angles.png"))
-        if name == "station":
-            stock.add("ridge", detail("ridge", bake_model(name, models[name], scale)[0], scale), scale)
-    stock.save("railway", coordinates=COORDS, vehicles={k: METADATA[k] for k in ("open", "van")})
-    landscape(Page, OUTPUT)
+    env = (platform.python_version(), np.__version__, PIL.__version__)
+    finish_hash = digest(ROOT / "tools/finish.py")
+    baker_hash = digest(ROOT / "tools/bake_table.py")
+    stock_hash = digest(STOCK)
+    landscape_hash = digest(ROOT / "tools/landscape.py")
+    props_hash = digest(ROOT / "tools/props.py")
+    page_cache = {}
+    if not args.verify and PAGE_CACHE.is_file():
+        try:
+            page_cache = json.loads(PAGE_CACHE.read_text(encoding="utf-8"))
+        except Exception:
+            page_cache = {}
+
+    engine_key = _page_key((digest(models["wheels"]), SLICER, baker_hash, stock_hash, digest(PROTOTYPE / "train_anim_slices.png"), *env))
+    engine_files = ("engine.png", "engine.json")
+    if not args.verify and _page_hit(page_cache, "engine", engine_key, engine_files):
+        print("Pack engine: cached")
+    else:
+        engine = Page(14 * 66)
+        poses = bake_model("chestnut", models["wheels"], 26, 12, args.verify)
+        original = np.array(Image.open(PROTOTYPE / "train_anim_slices.png"))
+        reconstructed = poses.transpose(0, 2, 1, 3, 4).reshape(original.shape)
+        assert np.array_equal(original, reconstructed), "Reference locomotive changed"
+        for i, layers in enumerate(poses):
+            engine.add(str(i), layers, 26, pivot=[32 - 0.04 * 26, 14, 0])
+        assert len(engine.cells) == 172
+        engine.save("engine", coordinates=COORDS, vehicle=METADATA["chestnut"], poses=list(range(len(poses))))
+        _record_page(page_cache, "engine", engine_key, engine_files)
+
+    railway_key = _page_key((digest(models["station"]), digest(models["open"]), digest(models["van"]), SLICER, finish_hash, baker_hash, stock_hash, *env))
+    railway_files = ("railway.png", "railway.json")
+    if not args.verify and _page_hit(page_cache, "railway", railway_key, railway_files):
+        print("Pack railway: cached")
+    else:
+        stock = Page()
+        for name, scale in (("station", 20), ("open", 26), ("van", 26)):
+            layers = detail(name, bake_model(name, models[name], scale, force=args.verify)[0], scale)
+            stock.add(name, layers, scale)
+            build_check_sheet(layers, CACHE / (name + "-angles.png"))
+            if name == "station":
+                stock.add("ridge", detail("ridge", bake_model(name, models[name], scale)[0], scale), scale)
+        stock.save("railway", coordinates=COORDS, vehicles={k: METADATA[k] for k in ("open", "van")})
+        _record_page(page_cache, "railway", railway_key, railway_files)
+
+    landscape_key = _page_key((landscape_hash, props_hash, baker_hash, *env))
+    landscape_files = ("terrain.png", "terrain.json", "walnut.png", "decor.png", "decor.json")
+    if not args.verify and _page_hit(page_cache, "landscape", landscape_key, landscape_files):
+        print("Pack terrain/decor: cached")
+    else:
+        landscape(Page, OUTPUT)
+        _record_page(page_cache, "landscape", landscape_key, landscape_files)
+
+    PAGE_CACHE.write_text(json.dumps(page_cache, indent=2) + "\n", encoding="utf-8")
     record = {**provenance(models), "python": platform.python_version(), "numpy": np.__version__,
-              "pillow": PIL.__version__, "slicer": SLICER, "corrections": digest(ROOT / "tools/finish.py"),
-              "metadata": digest(STOCK), "landscape": digest(ROOT / "tools/landscape.py"),
-              "props": digest(ROOT / "tools/props.py"), "baker": digest(ROOT / "tools/bake_table.py"),
+              "pillow": PIL.__version__, "slicer": SLICER, "corrections": finish_hash,
+              "metadata": stock_hash, "landscape": landscape_hash,
+              "props": props_hash, "baker": baker_hash,
               "texelsPerMetre": {"engine": 26, "wagons": 26, "station": 20, "meadow": 16},
               "pages": {p.name: digest(p) for p in sorted(OUTPUT.glob("*.png"))}}
-    (OUTPUT / "provenance.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    prov_path = OUTPUT / "provenance.json"
+    prov_text = json.dumps(record, indent=2) + "\n"
+    if not prov_path.is_file() or prov_path.read_text(encoding="utf-8") != prov_text:
+        prov_path.write_text(prov_text, encoding="utf-8")
 
 
 if __name__ == "__main__":

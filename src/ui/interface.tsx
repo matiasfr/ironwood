@@ -46,7 +46,7 @@ function Planning({ game }: { game: Controls }) {
   return <nav aria-label="Track tools" class="dock plaque">
     {(['view', 'build'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
-    <Tool icon="junction" label="Add junction" text="Junction" run={() => game.junction()}/>
+    <Tool icon="junction" label="Add junction" text="Junction" extra="junction-tool" run={() => game.junction()}/>
     {(['adjust', 'remove'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
     <i/>
@@ -99,7 +99,7 @@ export function Interface({ game }: { game: Controls }) {
     <MapLayer game={game}/>
     <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>Willowmere · 1830</small></div></header>
     <nav class="menus plaque" aria-label="Table menu">
-      <Tool icon="network" label="Railway list" run={() => game.togglePanel('network')}/>
+      <Tool icon="search" label="Find on map" text="Find" extra="find" run={() => game.togglePanel('network')}/>
       <Tool icon={!game.sound.available || game.sound.muted ? 'mute' : 'sound'} disabled={!game.sound.available}
         label={!game.sound.available ? 'Sound unavailable' : game.sound.muted ? 'Unmute' : 'Mute'} run={() => game.mute()}/>
       <Tool icon="help" label="How to play" run={() => game.togglePanel('help')}/>

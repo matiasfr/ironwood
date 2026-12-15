@@ -8,6 +8,12 @@
   --rivet: radial-gradient(circle at 50% 50%, #fff3cb 0 .6px, #e2b566 1.4px, #a16f37 2.1px, #2a1a10 2.5px 3.1px, #0000 3.6px);
   --bezel: radial-gradient(closest-side, #0000 calc(100% - 5.5px), #0b1d1a calc(100% - 5px) calc(100% - 4px), #ab864c calc(100% - 3.5px) calc(100% - 2.5px), #0000 calc(100% - 2px)) }
 body, h1, h2, h3, ul { margin: 0 }
+/* The whole table shares one gesture surface, including the HUD and gutters.
+   Scroll areas still handle single-finger navigation within a panel. */
+html, body, main { touch-action: none }
+dialog, dialog .paper { touch-action: pan-y; overscroll-behavior: contain }
+.dock { touch-action: pan-x }
+html[data-page-zoomed], html[data-page-zoomed] :is(body, main, .board, .dock, dialog, .paper) { touch-action: auto }
 main { position: fixed; inset: 0; overflow: hidden; font-size: calc(1rem * var(--ui)); --edge: 22px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --bottom: max(var(--edge), env(safe-area-inset-bottom)); --top: max(var(--edge), env(safe-area-inset-top)) }
 button, input, select { font: inherit; color: inherit }
 button { cursor: pointer; display: inline-flex; justify-content: center; align-items: center; border: none; background: none; padding: 0; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent }
@@ -33,6 +39,10 @@ button svg { flex-shrink: 0 }
 .brand small { display: block; margin-top: 3px; padding-top: 4px; border-top: 1px solid #a8834a99; color: var(--gold); font-weight: bold; font-size: 0.7em; line-height: 1; text-transform: uppercase; letter-spacing: 0.18em }
 .crest { color: #f2c16c; width: 3.5em; filter: drop-shadow(0 2px 0 #0a201d) }
 .menus { right: var(--right); top: var(--top) }
+.menus .find { padding-inline: 8px 12px; gap: 7px }
+.menus .find span { font-size: .94em }
+.menus .find svg { color: #ffdc93 }
+.dock .junction-tool svg { width: 26px; height: 26px }
 .tool { position: relative; min-width: max(44px, 3em); min-height: max(44px, 3em); border-radius: 6px; gap: 0.35em; text-shadow: inherit; font-weight: bold;
   transition: transform .07s, box-shadow .07s, background-color .12s }
 .tool:hover:not(:disabled), .tool:focus-visible { background-color: #fff7cf1c; color: white; box-shadow: inset 0 0 0 1px #e4b26538 }
@@ -144,6 +154,9 @@ button svg { flex-shrink: 0 }
   box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px #1f443a, inset 0 0 0 3.5px #c29752, 0 2px 0 #3b2116, 0 3px 4px #1d170e66;
   text-shadow: 0 1px 1px #0b1a17 }
 .station-name svg { color: #f7c677 }
+.station-name.located { color: #3b281a; background: linear-gradient(#fff3bd, #efbe6d); text-shadow: none;
+  box-shadow: inset 0 0 0 1px #fff2c1, inset 0 0 0 2.5px #946337, 0 2px 0 #3b2116, 0 3px 5px #1d170e70 }
+.station-name.located svg { color: var(--walnut) }
 .station-name:before, .station-name:after { content: ''; position: absolute; top: 100%; clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%) }
 .station-name:before { left: calc(50% - 5px); width: 10px; height: 12px; background: #3b2416 }
 .station-name:after { left: calc(50% - 3px); width: 6px; height: 9px; background: linear-gradient(90deg, #a8743a, #ffe5a6 45%, #c9954c) }
@@ -161,7 +174,10 @@ button svg { flex-shrink: 0 }
 .end-pin svg { stroke-width: 3 }
 .knob { width: 34px; height: 34px }
 .knob.selected, .end-pin.selected > span { background: #225345; color: #fff6d4 }
-.switch { width: 23px; height: 23px; background: #24453a; color: #ffdb8e; border-width: 1px }
+.switch { width: clamp(34px, 2.45em, 44px); aspect-ratio: 1; height: auto; border: 1.5px solid #392215;
+  background: var(--sheen), var(--enamel); color: #ffe9ac;
+  box-shadow: inset 0 0 0 2px #f8cf7c, inset 0 0 0 3.5px #664324, 0 2px 0 #593218, 0 3px 4px #27170970 }
+.switch svg { width: 70%; height: 70% }
 .train-marker span { display: flex }
 .map-cursor { width: 46px; height: 46px; border: 3px solid white; box-shadow: 0 0 0 2px #20130b, inset 0 0 0 2px #20130b }
 .loading { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 2em; flex-direction: column; text-align: center; width: max-content; max-width: min(420px, 90vw) }
@@ -188,14 +204,53 @@ dialog ul { padding: 0; list-style: none }
 dialog .row:hover, dialog .row[aria-pressed=true] { background: #dcca9770 }
 dialog input, dialog select, kbd { background: #fff9e7; border: 1px solid #b5935f; border-radius: 4px; padding: .35em; accent-color: #215747 }
 dialog input[type=search], dialog select { box-shadow: inset 0 1px 2px #8a673038 }
-dialog input[type=search] { margin-top: .5em; width: 100% }
-dialog label:has(input[type=search]) { display: block; margin: 1em 0 }
 dialog input[type=checkbox] { width: 22px; height: 22px }
 kbd { padding: 2px 7px; font: bold .86em sans-serif; border-color: #a6814a; box-shadow: 0 1.5px 0 #a6814a, inset 0 0 0 1px #fffdf3 }
 /* Brass focus rings that stay legible on cream paper. */
 .paper button:focus-visible { outline: 2px solid #4f3210; box-shadow: inset 0 0 0 4px #eab555 }
 .paper input:focus-visible, .paper select:focus-visible { outline: 2px solid #4f3210; outline-offset: 2px; box-shadow: 0 0 0 2px #eab555 }
 .choice { padding: .55em .9em; min-height: 44px; margin-top: .8em; border-radius: 6px; font-weight: bold }
+
+/* The directory stays anchored as results shrink. Only the ledger scrolls. */
+dialog.directory { --available: 100dvh; --limit: min(680px, var(--available) - 28px);
+  width: min(470px, 95vw); max-height: var(--limit); margin: 0 auto; overflow: hidden;
+  top: calc(var(--offset, 0px) + (var(--available) - var(--limit)) / 2) }
+.directory > section { display: flex; flex-direction: column; max-height: calc(var(--limit) - 4px) }
+.directory header { flex-shrink: 0 }
+.directory h2 { display: flex; align-items: center; gap: 11px }
+.directory h2 svg { color: #f2c16c }
+.directory .paper { display: flex; flex-direction: column; min-height: 0; padding: 0 }
+.directory-search { position: relative; margin: 16px 22px 6px 25px; flex-shrink: 0; color: var(--sepia) }
+.directory-search > svg { position: absolute; left: 14px; top: calc(50% - 10px); pointer-events: none }
+.directory-search input { width: 100%; min-height: 48px; font-size: max(16px, 1em); color: var(--ink); padding: 6px 44px;
+  border: 1.5px solid #866435; border-radius: 7px; background: #fffaf0; appearance: none }
+.directory-search input::placeholder { opacity: 1; color: #786448 }
+.directory-search input::-webkit-search-cancel-button { display: none; -webkit-appearance: none }
+.directory-search button { position: absolute; right: 2px; top: 0; bottom: 0; width: 44px }
+.directory-results { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 22px 18px 25px;
+  scrollbar-width: thin; scrollbar-color: #b5935f #efdfb6 }
+html[data-page-zoomed] .directory-results { touch-action: auto }
+.directory h3 { margin-top: .9em; font-size: 1.09em; color: var(--sepia); padding-bottom: .2em }
+.directory .place { gap: 12px; min-height: 58px; padding: 8px 4px }
+.place-icon { flex-shrink: 0; display: grid; place-items: center; width: 36px; height: 36px; color: #704821 }
+.place-icon.alder, .place-icon.pine { border: 1px solid #532f1a; border-radius: 7px; color: #fff0c2;
+  background: var(--sheen), var(--enamel); box-shadow: inset 0 0 0 1.5px #e2b873, 0 1px 0 #854c2a }
+.place-icon.alder { background: var(--sheen), linear-gradient(#ab5133, #87321f) }
+.place-name { flex: 1; min-width: 0; font-weight: bold; overflow-wrap: anywhere }
+.place-name small { margin-top: 2px }
+.locate { display: flex; align-items: center; gap: 6px; font-size: .83em; white-space: nowrap; font-weight: bold; color: #23574b }
+.place:hover .locate { text-decoration: underline }
+.service p { margin: 7px 0; font-size: .91em }
+.service > div { display: flex; gap: 8px; flex-wrap: wrap }
+.service button { min-height: 44px; border: 1px solid #aa874c; border-radius: 6px; font-size: .93em; font-weight: bold;
+  padding: 5px 10px; flex: 1 0 auto; gap: 6px; background: #fff9e79c }
+.service button[aria-pressed=true] { color: var(--paper); background: var(--enamel); box-shadow: inset 0 0 0 1px #e4b265 }
+.service button[aria-pressed=true] svg { color: #f6d48b }
+.service button:only-child { justify-content: flex-start }
+.no-results { padding: 10px 10px 18px; text-align: center }
+.no-results h3 { font-size: 1.2em; border: none }
+.no-results p { margin: 4px 0 }
+.no-results button { min-width: 110px }
 
 /* Corner rivets pin the inner rim on roomy plaques only; pods are cased, not riveted. */
 @media (min-width: 1000px) and (min-height: 551px) {
@@ -217,6 +272,30 @@ kbd { padding: 2px 7px; font: bold .86em sans-serif; border-color: #a6814a; box-
   .lever strong { font-size: 1.12em }
   .dock { margin-left: -24px }
 }
+@media (max-width: 999px), (max-height: 550px) {
+  .menus .find { padding-inline: 5px }
+  .menus .find span { display: none }
+}
+@media (max-height: 550px) {
+  dialog.directory { --limit: calc(var(--available) - 12px) }
+  .directory header { padding-block: 0 5px }
+  .directory h2 { font-size: 1.2em }
+  .directory-search { margin-block: 8px 1px }
+  .directory-search input { min-height: 44px }
+  .directory h3 { margin-top: .55em }
+  .directory .place { padding-block: 6px }
+}
+/* In landscape the keyboard can leave less than 200px of visible height.
+   Share one row between the search and close controls. */
+dialog.directory[data-short] { --limit: calc(var(--available) - 8px) }
+.directory[data-short] header { position: absolute; top: 4px; right: 6px; padding: 0; border-radius: 50%; box-shadow: none }
+.directory[data-short] h2, .directory[data-short] .no-results p { display: none }
+.directory[data-short] .directory-search { margin: 4px 58px 0 20px }
+.directory[data-short] .directory-search input { min-height: 44px }
+.directory[data-short] h3 { font-size: .94em; margin-top: 5px; padding-bottom: 2px }
+.directory[data-short] .place { min-height: 48px; padding-block: 4px }
+.directory[data-short] .no-results { padding: 0; display: flex; align-items: center; justify-content: space-between }
+.directory[data-short] .no-results button { margin-top: 5px }
 @media (max-width: 999px), (max-height: 550px) {
   main { --edge: 6px }
   .brand { padding: 6px 11px; height: 48px; gap: 6px; font-size: 12px }

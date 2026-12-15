@@ -20,7 +20,7 @@ export const actionNames: Record<Binding, string> = {
   in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
   double: 'Double speed', fast: 'Fast speed', view: 'Pan', build: 'Lay track', adjust: 'Adjust track',
   remove: 'Remove track', junction: 'Add junction', snap: 'Next snap point', handle: 'Next handle',
-  network: 'Railway list', settings: 'Settings',
+  network: 'Find on map', settings: 'Settings',
 }
 export const keyName = (code: string) => code.replace(/^Key|^Digit/, '').replace('Equal', '+').replace('Minus', '−').replace('Comma', ',')
 
@@ -34,6 +34,7 @@ export class Controls {
   sound = new RailwaySound()
   probe = new FrameProbe()
   panel?: Panel
+  searchOnOpen = false
   cameraOpen = false
   world: World
   canvas: HTMLCanvasElement
@@ -53,6 +54,7 @@ export class Controls {
   private frame = 0
   private observer: ResizeObserver
   private pinch = false
+  private pageZoomed = false
   drawOverlay = () => {}
   get view() { return this.world.view }
 
@@ -66,6 +68,17 @@ export class Controls {
       update()
     }
     const options = { signal: this.events.signal }
+    // A pinch can start on the brass controls or span the edge of the
+    // canvas. Keep Safari from magnifying the page behind those gestures.
+    const guard = { ...options, passive: false, capture: true }
+    document.addEventListener('gesturestart', this.guardPinch, guard)
+    document.addEventListener('gesturechange', this.guardPinch, guard)
+    document.addEventListener('touchmove', e => {
+      if (e.touches.length > 1) this.guardPinch(e)
+    }, guard)
+    window.visualViewport?.addEventListener('resize', this.checkPageZoom, options)
+    window.addEventListener('pageshow', this.checkPageZoom, options)
+    this.checkPageZoom()
     window.addEventListener('pointerdown', () => this.sound.unlock(), { ...options, capture: true })
     window.addEventListener('keydown', () => this.sound.unlock(), { ...options, capture: true })
     canvas.addEventListener('pointerdown', this.down, options)
@@ -74,6 +87,7 @@ export class Controls {
     canvas.addEventListener('pointercancel', this.interrupt, options)
     canvas.addEventListener('contextmenu', e => { e.preventDefault(); this.editor.cancel() }, options)
     canvas.addEventListener('wheel', e => {
+      if (this.pageZoomed) return
       e.preventDefault()
       this.view.magnify(Math.exp(-clamp(e.deltaY, -240, 240) * 0.00165), e.clientX, e.clientY)
       update()
@@ -102,6 +116,21 @@ export class Controls {
     this.observer.observe(canvas)
     this.resize()
     this.frame = requestAnimationFrame(this.loop)
+  }
+
+  private guardPinch = (e: Event) => {
+    if (!e.cancelable || this.pageZoomed || (e.target instanceof Element && e.target.closest('dialog'))) return
+    e.preventDefault()
+  }
+
+  // A restored tab or a magnified input can already have a scaled visual
+  // viewport. Hand touch back to the browser until the player pinches out.
+  private checkPageZoom = () => {
+    const zoomed = (window.visualViewport?.scale ?? 1) > 1.01
+    if (this.pageZoomed === zoomed) return
+    this.pageZoomed = zoomed
+    document.documentElement.toggleAttribute('data-page-zoomed', zoomed)
+    if (zoomed && this.fingers.size) this.interrupt()
   }
 
   resize = () => {
@@ -172,6 +201,7 @@ export class Controls {
   destroy() {
     cancelAnimationFrame(this.frame)
     this.events.abort()
+    document.documentElement.removeAttribute('data-page-zoomed')
     this.observer.disconnect()
     this.sound.dispose()
     this.world.dispose()
@@ -184,10 +214,11 @@ export class Controls {
     this.updateUI()
   }
 
-  togglePanel(panel?: Panel) {
+  togglePanel(panel?: Panel, shortcut = false) {
     this.interrupt()
     this.rebinding = undefined
     this.panel = panel === this.panel ? undefined : panel
+    this.searchOnOpen = this.panel === 'network' && shortcut
     this.updateUI()
   }
 
@@ -215,8 +246,8 @@ export class Controls {
   }
 
   focus(p: Point, zoom = 1.8) {
-    this.view.focus(p.x / 1000, p.y / 1000)
     this.view.zoom = zoom
+    this.view.focus(p.x / 1000, p.y / 1000)
     this.togglePanel()
     this.canvas.focus()
   }
@@ -248,7 +279,7 @@ export class Controls {
   }
 
   private down = (e: PointerEvent) => {
-    if (e.button === 2) return
+    if (e.button === 2 || (this.pageZoomed && e.pointerType === 'touch')) return
     this.cameraOpen = false
     e.preventDefault()
     this.canvas.focus({ preventScroll: true })
@@ -422,7 +453,7 @@ export class Controls {
       else if (key === 'in' || key === 'out') this.view.magnify(key === 'in' ? 1.25 : 0.8)
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()
-      else if (key === 'settings' || key === 'network') this.togglePanel(key)
+      else if (key === 'settings' || key === 'network') this.togglePanel(key, true)
       else if (key === 'dispatch') this.dispatch()
       else if (key === 'junction') this.junction()
       else if (key === 'normal' || key === 'double' || key === 'fast') this.session.setSpeed(({ normal: 1, double: 2, fast: 4 })[key] as Speed)

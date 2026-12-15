@@ -130,7 +130,12 @@ export class Session {
 
   advance(elapsedMs: number) {
     if (!this.run || this.phase !== 'running') return
-    this.accumulator += Math.min(250, Math.max(0, elapsedMs)) * this.speed
+    let factor: number = this.speed
+    if (import.meta.env?.MODE === 'verification' && this.speed === 4) {
+      const boost = (globalThis as { __fastSim?: number }).__fastSim
+      if (typeof boost === 'number' && boost > 1) factor *= boost
+    }
+    this.accumulator += Math.min(250, Math.max(0, elapsedMs)) * factor
     while (this.accumulator >= tickMs) {
       this.accumulator -= tickMs
       this.previous = this.run.distance

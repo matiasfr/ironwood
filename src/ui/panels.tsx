@@ -1,41 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
-import { anchor, incident } from '../sim/network.ts'
-import { table } from '../content/table.ts'
+import { Directory } from './directory.tsx'
 import { buildDiagnostics, type FrameSummary, runSpinBenchmark } from './diagnostics.ts'
 import { Icon } from './icons.tsx'
-
-function Network({ game }: { game: Controls }) {
-  const [query, search] = useState('')
-  const s = game.session, ed = game.editor
-  const train = game.world.locomotive
-  const nodes = [
-    { name: 'Chestnut', desc: 'Steam engine · Two wagons', at: { x: train.x * 1000, y: train.y * 1000 } },
-    ...table.stops.map(stop => ({ name: stop.name, desc: 'Station', at: anchor(s.plan, stop.id) })),
-    ...ed.open.map(n => ({ name: ed.describe(n.id), desc: 'Open end', at: n })),
-    ...s.plan.anchors.filter(a => incident(s.plan, a.id).length > 2)
-      .map((a, i) => ({ name: 'Junction ' + (i + 1), desc: ed.describe(a.id), at: a })),
-  ]
-  const matches = (name: string) => name.toLowerCase().includes(query.toLowerCase())
-  return <>
-    <p>{s.routes.length ? 'Alderbrook → Pine Ridge → Alderbrook' : 'An open track prevents the train returning to Alderbrook.'}</p>
-    {s.routes.map((r, i) => <button key={i} class="row" disabled={!s.planning} aria-pressed={i === s.choice}
-      onClick={() => s.choose(i)}>Route {i + 1} · {(r.length / 1000).toFixed(1)} m
-      {i === s.choice && <Icon name="check"/>}</button>)}
-    <label>Find a station, train or junction
-      <input type="search" value={query} onInput={ev => search(ev.currentTarget.value)} placeholder="Search railway"/>
-    </label>
-    <ul>{nodes.filter(n => matches(n.name + n.desc)).map(node => <li key={node.name}>
-      <button class="row" onClick={() => game.focus(node.at)}><span>{node.name}<small>{node.desc}</small></span><Icon name="fit"/></button>
-    </li>)}</ul>
-    <h3>Track sections</h3>
-    <ul>{s.plan.edges.filter(e => matches(e.name)).map(edge =>
-      <li key={edge.id}><button class="row" onClick={() => game.focus(edge.samples[Math.floor(edge.samples.length / 2)]!)}>
-        <span>{edge.name}<small>{edge.fixed ? 'Fixed' : 'Editable'} · {(edge.length / 1000).toFixed(1)} m
-        {s.routes[s.choice]?.edges.includes(edge.id) && ' · On route'}</small></span><Icon name="fit"/>
-      </button></li>)}</ul>
-  </>
-}
 
 function Settings({ game }: { game: Controls }) {
   const [diagText, setDiagText] = useState('')
@@ -135,7 +102,7 @@ function Help({ game }: { game: Controls }) {
       Pinch or scroll to zoom. Pan with the hand tool, middle mouse or arrows in Pan mode. Use {key('home')} to fit the table.</p>
     <h3>Try a different line</h3>
     <p><b>Junction</b> suggests a passing loop. You can also start or finish a new line on an editable rail.
-      Change routes above the table or in the railway list. Platforms, depot, tunnel and bridges are fixed.</p>
+      Use <b>Find</b> or {key('network')} to search the map and choose a dispatch route. Platforms, depot, tunnel and bridges are fixed.</p>
     <p>Choose <b>Adjust</b> or <b>Remove</b> and select a section. Cancel with Escape or right click.
       Undo with Ctrl+Z, redo with Ctrl+Y. Reset can be undone too.</p>
   </>
@@ -147,20 +114,37 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
     const d = ref.current!
     const before = document.activeElement
     d.showModal()
+    const viewport = window.visualViewport
+    // Keep the search and first result above an on-screen keyboard.
+    const fitDirectory = () => {
+      if (!viewport || panel !== 'network') return
+      d.style.setProperty('--available', viewport.height + 'px')
+      d.style.setProperty('--offset', viewport.offsetTop + 'px')
+      d.toggleAttribute('data-short', viewport.height < 300)
+    }
+    if (panel === 'network') {
+      fitDirectory()
+      viewport?.addEventListener('resize', fitDirectory)
+      viewport?.addEventListener('scroll', fitDirectory)
+      if (game.searchOnOpen) d.querySelector('input')?.focus({ preventScroll: true })
+    }
     return () => {
+      viewport?.removeEventListener('resize', fitDirectory)
+      viewport?.removeEventListener('scroll', fitDirectory)
       d.close()
       if (before instanceof HTMLElement) before.focus()
     }
   }, [])
-  return <dialog ref={ref} aria-labelledby="drawer-title" onCancel={e => {
+  return <dialog ref={ref} class={panel === 'network' ? 'directory' : undefined} aria-labelledby="drawer-title" onCancel={e => {
     e.preventDefault()
     game.togglePanel()
   }} onClick={e => { if (e.target === ref.current) game.togglePanel() }}>
     <section>
-      <header><h2 id="drawer-title">{{ network: 'Railway list', settings: 'Settings', help: 'How to play' }[panel]}</h2>
+      <header><h2 id="drawer-title">{panel === 'network' && <Icon name="network" size={24}/>}
+        {{ network: 'Find on map', settings: 'Settings', help: 'How to play' }[panel]}</h2>
         <button aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close"/></button></header>
       <div class="paper">
-        {panel === 'network' ? <Network game={game}/> : panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
+        {panel === 'network' ? <Directory game={game}/> : panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
       </div>
     </section>
   </dialog>

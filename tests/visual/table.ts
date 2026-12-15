@@ -16,7 +16,7 @@ const original = {
   })),
 }
 
-export type Shot = 'orbit' | 'follow' | 'grade' | 'overview' | 'snap' | 'no effects' | 'no scenery'
+export type Shot = 'orbit' | 'follow' | 'fixed' | 'grade' | 'overview' | 'snap' | 'no effects' | 'no scenery'
 
 export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) {
   const world = await World.create(canvas, unmodified ? original : engine)
@@ -47,7 +47,8 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
     }
     view.yaw = yaw
     view.zoom = zoom
-    view.x = view.y = 0
+    // A fixed shot keeps the preceding camera position with follow switched off.
+    if (shot !== 'fixed') view.x = view.y = 0
     view.follow = shot === 'follow' || shot === 'grade' || shot === 'snap'
     world.effects = shot !== 'no effects'
     world.scenery = shot !== 'no scenery'

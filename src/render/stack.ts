@@ -2,6 +2,7 @@ import {
   BufferAttribute, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, NearestFilter, ShaderMaterial, Texture, TextureLoader, Vector2, Vector3,
 } from 'three'
+import { dither, tunnelMask, type TunnelWindow } from './tunnel.ts'
 
 export type Placement = { x: number; y: number; z: number; yaw: number; grade?: number }
 export type Cell = readonly [number, number, number, number]
@@ -63,10 +64,9 @@ attribute vec4 cell;
 uniform vec2 pageSize;
 uniform vec3 focus;
 varying vec2 texel;
-varying vec2 crossSection;
 varying vec3 eye;
 #ifdef OPEN_ROOF
-varying float roof;
+varying float aboveRoof;
 #endif
 
 void main() {
@@ -77,35 +77,37 @@ void main() {
   vec3 world = originYaw.xyz + vec3(c * along.x - s * along.y, s * along.x + c * along.y,
                                    p.x * rise + p.z * run);
   texel = (cell.xy + vec2(position.x + 0.5, 0.5 - position.y) * cell.zw) / pageSize;
-  crossSection = (modelMatrix * vec4(world, 1.0)).yz;
   vec4 cameraPoint = modelViewMatrix * vec4(world, 1.0);
   eye = cameraPoint.xyz;
   #ifdef OPEN_ROOF
     vec3 base = (modelViewMatrix * vec4(originYaw.xy, 0., 1.)).xyz - focus;
     float amount = smoothstep(.08, .88, base.z) * (1. - smoothstep(2.25, 4.32, abs(base.x))) *
       smoothstep(-3.42, -2.0, base.y);
-    roof = mix(3.5, .735, amount);
+    aboveRoof = world.z - mix(3.5, .735, amount);
   #endif
   gl_Position = projectionMatrix * cameraPoint;
 }`
 const fragmentShader = `
 uniform sampler2D atlas;
 uniform vec3 daylight;
-uniform vec2 cut;
 uniform vec3 focus;
 varying vec2 texel;
-varying vec2 crossSection;
 varying vec3 eye;
+${dither}
+#ifdef TUNNEL
+${tunnelMask}
+#endif
 #ifdef OPEN_ROOF
-varying float roof;
+varying float aboveRoof;
 #endif
 
 void main() {
-  if (cut.x > 0. && crossSection.y > clamp(.28 + (crossSection.x - cut.x) * cut.y, .14, 1.88)) discard;
   vec4 pixel = texture2D(atlas, texel);
   if (pixel.a < 0.5) discard;
   #ifdef OPEN_ROOF
-  if (crossSection.y > roof) discard;
+  if (aboveRoof > 0.) discard;
+  #elif defined(TUNNEL)
+  if (insideWindow(eye)) discard;
   #else
   // A small, feathered peephole in foreground scenery only. Use the
   // same ordered pattern on every stratum to see through the entire stack.
@@ -113,9 +115,7 @@ void main() {
     vec2 v = (eye.xy - focus.xy) / vec2(1.64, 1.26);
     float r = dot(v, v);
     if (r < 1.52) {
-      vec2 d = mod(floor(gl_FragCoord.xy), 4.);
-      float threshold = mod(2. * d.x + 3. * d.y + 4. * mod(d.x + d.y, 2.), 8.) / 8.;
-      if (threshold >= smoothstep(.53, 1.52, r)) discard;
+      if (screenThreshold() >= smoothstep(.53, 1.52, r)) discard;
     }
   }
   #endif
@@ -159,7 +159,7 @@ export class LayerBatch {
       uniforms: {
         atlas: { value: page }, pageSize: { value: new Vector2(image.width, image.height) },
         daylight: { value: daylight },
-        cut: { value: new Vector2() }, focus: { value: new Vector3() },
+        focus: { value: new Vector3() },
       },
       vertexShader, fragmentShader, depthWrite: true, depthTest: true,
     })
@@ -168,8 +168,9 @@ export class LayerBatch {
     g.instanceCount = 0
   }
 
-  cutaway(centre: number, facing: number) {
-    this.material.uniforms.cut!.value.set(centre, facing * 1.62)
+  tunnel(mask: TunnelWindow) {
+    this.material.defines = { TUNNEL: 1 }
+    this.material.uniforms.tunnelAxis = { value: mask.axis }
   }
 
   reveal(focus: Vector3, roof = false) {
