@@ -1,0 +1,132 @@
+{
+  "browser": "webkit",
+  "version": "27.2",
+  "width": 1210,
+  "height": 748,
+  "dpr": 2,
+  "speed": 4,
+  "build": "ironwood-c+/0.3.1",
+  "content": "a3841bf1",
+  "seed": 1830,
+  "route": "scenic",
+  "days": [
+    {
+      "day": 1,
+      "hash": "090991b0",
+      "seconds": 11.016,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 19,
+      "maxMs": 19,
+      "over50": 0,
+      "states": [
+        "platform",
+        "loading",
+        "moving",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 2,
+      "hash": "562c8f60",
+      "seconds": 11.017,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 19,
+      "maxMs": 22,
+      "over50": 0,
+      "states": [
+        "moving",
+        "unloading",
+        "loading",
+        "supply"
+      ]
+    },
+    {
+      "day": 3,
+      "hash": "bda48f61",
+      "seconds": 11.017,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 19,
+      "maxMs": 20,
+      "over50": 0,
+      "states": [
+        "moving",
+        "loading",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 4,
+      "hash": "ae16d7db",
+      "seconds": 11.018,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 19,
+      "maxMs": 22,
+      "over50": 0,
+      "states": [
+        "moving",
+        "loading",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 5,
+      "hash": "ba64ca1b",
+      "seconds": 11.016,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 18,
+      "maxMs": 19,
+      "over50": 0,
+      "states": [
+        "moving",
+        "unloading",
+        "loading",
+        "supply"
+      ]
+    },
+    {
+      "day": 6,
+      "hash": "73d71025",
+      "seconds": 11.019,
+      "frames": 663,
+      "fps": 60.2,
+      "p95Ms": 19,
+      "maxMs": 19,
+      "over50": 0,
+      "states": [
+        "supply",
+        "loading",
+        "moving",
+        "unloading"
+      ]
+    }
+  ],
+  "orbit": {
+    "samples": 300,
+    "fps": 60,
+    "p50Ms": 17,
+    "p95Ms": 18,
+    "maxMs": 19,
+    "over33Ms": 0,
+    "over50Ms": 0,
+    "cpuP50Ms": 1,
+    "cpuP95Ms": 1,
+    "draws": 38,
+    "layers": 11126,
+    "dirty": 0,
+    "bytes": 37720992,
+    "vehicles": 4,
+    "renderer": "Apple GPU"
+  },
+  "hash": "51564703",
+  "result": "victory",
+  "restart": true,
+  "errors": []
+}

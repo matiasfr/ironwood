@@ -1,0 +1,58 @@
+[
+  {
+    "first": 1,
+    "count": 100,
+    "route": "direct",
+    "pioneer": 65,
+    "industrial": 75,
+    "sixDays": 55,
+    "saved": 22,
+    "victories": 77,
+    "built": 0,
+    "exported": 0,
+    "missedQuay": [],
+    "defeats": [
+      6,
+      14,
+      16,
+      19,
+      20,
+      28,
+      29,
+      30,
+      31,
+      32,
+      34,
+      35,
+      38,
+      39,
+      43,
+      48,
+      56,
+      65,
+      66,
+      76,
+      81,
+      82,
+      90
+    ]
+  },
+  {
+    "first": 1,
+    "count": 100,
+    "route": "scenic",
+    "pioneer": 97,
+    "industrial": 90,
+    "sixDays": 90,
+    "saved": 7,
+    "victories": 97,
+    "built": 100,
+    "exported": 100,
+    "missedQuay": [],
+    "defeats": [
+      21,
+      76,
+      81
+    ]
+  }
+]

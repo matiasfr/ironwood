@@ -1,0 +1,592 @@
+[
+  {
+    "buildId": "ironwood-c+/0.3.1",
+    "contentHash": "a3841bf1",
+    "seed": 1830,
+    "route": "direct",
+    "days": [
+      {
+        "hash": "090991b0",
+        "ledger": "9342cbef",
+        "offers": "0fa4dd09",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [],
+        "nextOffers": "92fe561d"
+      },
+      {
+        "hash": "828181cd",
+        "ledger": "513db764",
+        "offers": "e863d4f8",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 869,
+        "growth": "4479",
+        "valuation": "3218",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          }
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "hoist",
+              "bounty",
+              "scenic"
+            ],
+            "pick": "hoist",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "2c56f536"
+      },
+      {
+        "hash": "6ac9daf6",
+        "ledger": "e3ea164f",
+        "offers": "6f8b3ab1",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 620,
+        "growth": "9086",
+        "valuation": "4607",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          }
+        ],
+        "cash": 2489,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "hoist",
+              "scenic"
+            ],
+            "pick": "full",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "13440aa5"
+      },
+      {
+        "hash": "97d918ab",
+        "ledger": "b9250ea3",
+        "offers": "5c60c275",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 766,
+        "growth": "21041",
+        "valuation": "21041",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          },
+          {
+            "id": "history",
+            "rank": 1
+          }
+        ],
+        "cash": 1210,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "full",
+              "history"
+            ],
+            "pick": "master",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "history",
+              "full",
+              "express"
+            ],
+            "pick": "history",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "79765bd2"
+      },
+      {
+        "hash": "65082254",
+        "ledger": "29b008e3",
+        "offers": "ad260934",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1000,
+        "growth": "121082",
+        "valuation": "100041",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "history",
+            "rank": 1
+          }
+        ],
+        "cash": 2265,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "history",
+              "junction"
+            ],
+            "pick": "full",
+            "rank": 2
+          },
+          {
+            "offers": [
+              "history",
+              "master",
+              "junction"
+            ],
+            "pick": "master",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "6c8127c1"
+      },
+      {
+        "hash": "1a46c85c",
+        "ledger": "4ae556db",
+        "offers": "b1fc4271",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "roof",
+          "count": 4,
+          "reward": 0
+        },
+        "net": 770,
+        "growth": "280939",
+        "valuation": "159857",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "history",
+            "rank": 2
+          }
+        ],
+        "cash": 3090,
+        "grant": 0,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "history",
+              "scenic"
+            ],
+            "pick": "full",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "hoist",
+              "history",
+              "distance"
+            ],
+            "pick": "history",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "b1fc4271"
+      }
+    ],
+    "branch": 0,
+    "result": "victory",
+    "finalHash": "ab9f10ab"
+  },
+  {
+    "buildId": "ironwood-c+/0.3.1",
+    "contentHash": "a3841bf1",
+    "seed": 1830,
+    "route": "scenic",
+    "days": [
+      {
+        "hash": "090991b0",
+        "ledger": "9342cbef",
+        "offers": "0fa4dd09",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [],
+        "nextOffers": "92fe561d"
+      },
+      {
+        "hash": "562c8f60",
+        "ledger": "4dc550e8",
+        "offers": "9f112e66",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 876,
+        "growth": "7699",
+        "valuation": "6438",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          }
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "hoist",
+              "bounty",
+              "scenic"
+            ],
+            "pick": "scenic",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "f164bb93"
+      },
+      {
+        "hash": "bda48f61",
+        "ledger": "bbf6b674",
+        "offers": "94deb444",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 618,
+        "growth": "42118",
+        "valuation": "34419",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          }
+        ],
+        "cash": 2487,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "boiler",
+              "scenic",
+              "master"
+            ],
+            "pick": "master",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "0c6e60b6"
+      },
+      {
+        "hash": "ae16d7db",
+        "ledger": "e9755d3a",
+        "offers": "44719443",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 838,
+        "growth": "72554",
+        "valuation": "72554",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 865,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "master",
+              "express"
+            ],
+            "pick": "full",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "distance",
+              "master",
+              "express"
+            ],
+            "pick": "express",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "7117d55d"
+      },
+      {
+        "hash": "ba64ca1b",
+        "ledger": "6964aefb",
+        "offers": "d59d156c",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1118,
+        "growth": "311899",
+        "valuation": "239345",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 2038,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "history"
+            ],
+            "pick": "master",
+            "rank": 2
+          },
+          {
+            "offers": [
+              "express",
+              "full",
+              "history"
+            ],
+            "pick": "full",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "08d4adbb"
+      },
+      {
+        "hash": "73d71025",
+        "ledger": "d9209073",
+        "offers": "70ef3e11",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "steamship",
+          "count": 8,
+          "reward": 520
+        },
+        "net": 1708,
+        "growth": "1313952",
+        "valuation": "1002053",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 4321,
+        "grant": 0,
+        "length": 93941,
+        "quay": true,
+        "exports": 8,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "junction"
+            ],
+            "pick": "master",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "scenic",
+              "express",
+              "junction"
+            ],
+            "pick": "scenic",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "70ef3e11"
+      }
+    ],
+    "branch": 415,
+    "result": "victory",
+    "finalHash": "51564703"
+  }
+]

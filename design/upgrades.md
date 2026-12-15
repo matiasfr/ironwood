@@ -8,21 +8,47 @@
 - **D32 — Enamel badges.** Arrange collectible, illustrated badges in a wooden strip. Light and animate each badge when it contributes. Preserve discoveries in the hobby room.
 - **D33 — Rarity and eras.** Common, uncommon, rare and legendary offerings become more transformative over time. Allow a rare early find to shape an entire run.
 - **D34 — Guided randomness.** Combine paid rerolls, light relevance weighting and player-selected themes. Try one relevant offer, one unrestricted offer and one wildcard. Themed expansion boxes can support a pivot.
-- **D35 — Positional interactions.** Resolve ordinary arithmetic automatically. Adjacency and explicit copy effects make placement matter. Define a deterministic trigger order, reject circular copying and bound retriggers. Decide whether unwanted badges can be skipped, stored or exchanged when slots fill.
+- **D35 — Positional interactions.** Resolve ordinary arithmetic automatically. Adjacency and explicit copy effects make placement matter. Define a deterministic trigger order, reject circular copying and bound retriggers. In the two-era prototype, a full strip allows rank-ups, replacement or a cash skip. There is no reserve strip.
 - **D36 — Engines with histories.** Each model has an inherent specialty. Individual engines earn traits from service. A heavy hauler might benefit from longer freight trains, while an old engine becomes a heritage attraction. Let players see why a trait appeared.
 - **D37 — Starting companies.** Unlock companies with different starting equipment, passives and specialties. Examples include a balanced Ironwood Railway, industrial Blackstone & Co. and steam-focused Crown Heritage.
 - **D47 — Physical scoring conditions.** Major scoring effects primarily reward actual railway behavior. Supporting arithmetic and positional interactions remain useful. For a rare badge, ask what the player might rebuild after seeing it.
 
-## Badge examples for prototyping
+## Milestone C+ · enamel ranks
 
-| Badge | Category | Effect to test | Decision it creates |
+Each occupied slot holds a badge and its rank. The colored enamel identifies its family. A bronze, silver or gold rim and one, two or three pips show its rank. Moving a badge moves its rank with it. Rarity affects the offer pool independently of rank.
+
+Pioneer opens with slots I–III and a bare strip. There is one pick before days 2 and 3. The Industrial newspaper opens slot IV and each of the three Industrial mornings offers two consecutive picks. A fresh hand follows the first pick, so its result can change the second hand. Eight decisions leave room for a four-badge company with a Masterwork and two Silver badges in six days.
+
+| Strip at the deal | Three distinct offers |
+| --- | --- |
+| Empty, or only Gold badges | Three new badges |
+| Room, with an eligible badge | Two new badges and one rank-up |
+| Full, with two or more eligible badges | Two rank-ups and one new badge |
+| Full, with one eligible badge | That rank-up and two new badges |
+
+A rank-up shows the current and next rules and keeps its slot. A new badge starts at Bronze. If the strip is full, pick a badge to replace or return to the offers. A surrendered rescue badge stays out of the pool. **Skip draft · +$120** credits operating capital immediately for that pick. Taking cash twice can fund track or equipment. It contributes no valuation. Three seeded draws per hand keep the sequence independent of catalogue rerolls.
+
+### The twelve progressions
+
+The [company pack](../src/content/company.ts) validates each three-rank progression. Amounts are per qualifying log or lumber bundle. Prestige requires a profitable delivery. Distance is the separation of the yards. Drawing an empty detour earns no credit.
+
+| Badge | I · Bronze | II · Silver | III · Gold Masterwork |
 | --- | --- | --- | --- |
-| Freight Contract | Economic | A modest freight payment premium | Open a freight line to fund expansion? |
-| Improved Boiler | Engineering | Faster acceleration on steam engines | Add another stop or climb a hill? |
-| Heavy Hauler | Prestige | Multiply valuation on full freight trains | Shorten a train to fill it more often? |
-| Scenic Route | Prestige | Reward distinct landscapes visited | Take the long route and risk missing sunset? |
-| Grand Junction | Prestige | Reward stations served by several routes | Concentrate services despite congestion? |
-| Living History | Prestige | Reward each era survived by an engine | Retain the original locomotive? |
-| Station Master | Prestige | Repeat an eligible adjacent effect | Which badge deserves the extra slot beside it? |
+| Freight Contract | +$9 on all freight | +$16 | +$20, plus $25 at 13 m or more |
+| Timber Bounty | +$22 on logs from full trains | +$35 | +$45 on logs, even on partial loads |
+| Board Merchant | +$35 on lumber | +$55 | +$70 on lumber, plus $45 at the quay |
+| Improved Boiler | +40% acceleration and braking | +65% | +85%, plus $1/m savings with two wagons, down to $0/m |
+| Quick Hoist | 0.2 s quicker lifts | 0.3 s quicker | 0.4 s quicker lifts and 0.4 s less per log sawn |
+| Night Express | +20% speed limit | +30% | +40%, rising to +55% with a Copper Quay call |
+| Heavy Hauler | ×2 on full trains | ×3 | ×4 on full trains or any train with two wagons |
+| Scenic Route | ×9 when the cargo passes the folly and lake | ×14 | ×20 and +$35 in cash |
+| Grand Junction | ×3 after the other engine delivers here today | ×4 | ×5 after the other engine delivers anywhere today |
+| Living History | ×2 on a veteran of the last era | ×3 | ×4 fleet-wide if one veteran is in service |
+| Long Haul | ×3 over at least 13 m | ×4 | ×5 from 11 m |
+| Station Master | Repeat the Prestige multiplier immediately left | Repeat it with +1 | Repeat both adjacent Prestige multipliers with +1 each |
 
-Economic effects change spendable returns. Engineering effects change the simulation and can improve both measures. Prestige effects change valuation. Give each badge a visible eligibility indicator and explain missed triggers in the expanded receipt.
+### Reading a delivery
+
+Economic badges add cash. Engineering badges change movement, running expenses or handling times. The [resolver](../src/sim/badges.ts) evaluates ordinary multipliers from the physical delivery before reading either neighbor. A Station Master between Scenic Route II and Heavy Hauler II can repeat ×14 as ×15 and ×3 as ×4. Its single slot shows ×60 and the consignment book lists both repeats. Any cash from Scenic Route III is paid once.
+
+Resolve strikes in slot order, with the left repeat first. Reject duplicate badges, cycles, copy chains and repeated references to the same neighbor. Three ordinary triggers and two repeats give a hard maximum of five entries per delivery. Each occupied slot sounds once per strike, with the fourth using the first chime one octave higher. The strip shows readiness and the expanded receipt explains misses.
