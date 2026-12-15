@@ -5,6 +5,7 @@ import { RailwaySound } from '../render/sound.ts'
 import { railHeight } from '../render/track.ts'
 import { Session, type Speed } from '../session/session.ts'
 import { Editor, type Handle, marker, nearestEdges, pick } from './editor.ts'
+import { FrameProbe } from '../ui/diagnostics.ts'
 
 export const defaults = {
   left: 'KeyQ', right: 'KeyE', follow: 'KeyF', home: 'KeyH', in: 'Equal', out: 'Minus',
@@ -31,6 +32,7 @@ type Gesture = {
 export class Controls {
   session = new Session()
   sound = new RailwaySound()
+  probe = new FrameProbe()
   panel?: Panel
   cameraOpen = false
   world: World
@@ -79,6 +81,8 @@ export class Controls {
     window.addEventListener('keydown', this.key, options)
     window.addEventListener('keyup', this.release, options)
     window.addEventListener('blur', this.interrupt, options)
+    window.addEventListener('error', e => this.probe.noteError(e.message || 'Window error'), options)
+    window.addEventListener('unhandledrejection', e => this.probe.noteError(String(e.reason ?? 'Unhandled rejection')), options)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.suspend()
       this.previousTime = 0
@@ -139,7 +143,9 @@ export class Controls {
   private loop = (time: number) => {
     this.frame = requestAnimationFrame(this.loop)
     if (this.lost || document.hidden) return
-    const ms = this.previousTime ? Math.min(250, time - this.previousTime) : 0
+    const cpuStart = performance.now()
+    const rawMs = this.previousTime ? time - this.previousTime : 0
+    const ms = this.previousTime ? Math.min(250, rawMs) : 0
     this.previousTime = time
     this.session.advance(ms)
     if (this.held) {
@@ -155,6 +161,7 @@ export class Controls {
     this.sound.update(this.session, this.view.scale)
     if (before !== this.world.overview) this.updateUI()
     this.drawOverlay()
+    this.probe.record(rawMs, performance.now() - cpuStart)
   }
 
   private suspend() {

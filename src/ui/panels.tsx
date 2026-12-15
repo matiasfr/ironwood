@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
 import { anchor, incident } from '../sim/network.ts'
 import { table } from '../content/table.ts'
+import { buildDiagnostics, type FrameSummary, runSpinBenchmark } from './diagnostics.ts'
 import { Icon } from './icons.tsx'
 
 function Network({ game }: { game: Controls }) {
@@ -37,6 +38,45 @@ function Network({ game }: { game: Controls }) {
 }
 
 function Settings({ game }: { game: Controls }) {
+  const [diagText, setDiagText] = useState('')
+  const [diagStatus, setDiagStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [spin, setSpin] = useState<FrameSummary | undefined>(undefined)
+
+  const exportDiag = async (spinSummary = spin) => {
+    setBusy(true)
+    setDiagStatus('Collecting diagnostics…')
+    try {
+      const report = await buildDiagnostics(game, spinSummary)
+      const json = JSON.stringify(report, null, 2)
+      setDiagText(json)
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(json)
+          setDiagStatus(`Copied (${report.frameTiming.recent.fps} fps, p95 ${report.frameTiming.recent.p95Ms} ms)`)
+          return
+        } catch {
+          // iOS Safari may block async clipboard writes; keep textarea ready for one-tap copy.
+        }
+      }
+      setDiagStatus('Ready below — select all and copy')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runSpin = async () => {
+    setBusy(true)
+    setDiagStatus('Running 5s orbit check…')
+    try {
+      const summary = await runSpinBenchmark(game, 5000)
+      setSpin(summary)
+      await exportDiag(summary)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <>
     <label>Interface size
       <select value={game.scale} onChange={e => { game.scale = +e.currentTarget.value; game.updateUI() }}>
@@ -67,6 +107,16 @@ function Settings({ game }: { game: Controls }) {
         {actionNames[key]}<kbd>{game.rebinding === key ? 'Press a key' : keyName(game.bindings[key])}</kbd>
       </button>)}
     <button class="choice" onClick={() => { game.bindings = { ...defaults }; game.updateUI() }}>Reset keys</button>
+    <h3>Device diagnostics</h3>
+    <p>Export graphics, WebGPU/WebGL caps, frame pacing, audio state and replay hash for iPad or desktop checks.</p>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+      <button type="button" class="choice" disabled={busy} onClick={() => void exportDiag()}>Copy diagnostics</button>
+      <button type="button" class="choice" disabled={busy} onClick={() => void runSpin()}>Run 5s spin check</button>
+    </div>
+    {diagStatus && <p role="status" style={{ marginTop: '8px', fontSize: '0.9em' }}>{diagStatus}</p>}
+    {diagText && <textarea readOnly value={diagText} rows={7} aria-label="Diagnostics JSON"
+      onFocus={e => e.currentTarget.select()}
+      style={{ width: '100%', marginTop: '8px', font: '12px/1.35 ui-monospace, monospace', background: '#fff9e7', color: '#233c35', border: '1px solid #b5935f', borderRadius: '6px', padding: '8px' }}/>}
   </>
 }
 
