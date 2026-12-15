@@ -1,0 +1,17 @@
+{
+  "name": "train",
+  "width": 64,
+  "height": 28,
+  "layers": 41,
+  "frames": 12,
+  "fps": 12,
+  "vox_per_m": 26.0,
+  "pivot": [
+    32.0,
+    14.0,
+    0.0
+  ],
+  "clip": "chug_loop",
+  "strip": "train_slices.png",
+  "atlas": "train_anim_slices.png"
+}

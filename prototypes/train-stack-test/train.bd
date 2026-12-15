@@ -1,0 +1,25 @@
+units("m")
+asm = load("train.glb")
+
+rig = asm
+  | rig_from_parts(root="chassis", name="steam_loco", density=2500)
+  | joint("j_boiler", parent="chassis", child="boiler", type="fixed")
+  | joint("j_smokebox", parent="chassis", child="smokebox", type="fixed")
+  | joint("j_steam_dome", parent="chassis", child="steam_dome", type="fixed")
+  | joint("j_sand_dome", parent="chassis", child="sand_dome", type="fixed")
+  | joint("j_headlamp", parent="chassis", child="headlamp", type="fixed")
+  | joint("j_cab", parent="chassis", child="cab", type="fixed")
+  | joint("j_cab_roof", parent="chassis", child="cab_roof", type="fixed")
+  | joint("j_cab_glow", parent="chassis", child="cab_glow", type="fixed")
+  | joint("j_wheel_fl", parent="chassis", child="wheel_fl", type="hinge", anchor=(0.42, 0.34, 0.24), axis=(0, 1, 0))
+  | joint("j_wheel_fr", parent="chassis", child="wheel_fr", type="hinge", anchor=(0.42, -0.34, 0.24), axis=(0, 1, 0))
+  | joint("j_wheel_rl", parent="chassis", child="wheel_rl", type="hinge", anchor=(-0.34, 0.34, 0.24), axis=(0, 1, 0))
+  | joint("j_wheel_rr", parent="chassis", child="wheel_rr", type="hinge", anchor=(-0.34, -0.34, 0.24), axis=(0, 1, 0))
+
+clip = rig
+  | animate(name="chug_loop", duration=1.2, fps=24, loop=true)
+  | actuate("j_wheel_fl", from=0, to=360, continuous=true)
+  | actuate("j_wheel_fr", from=0, to=360, continuous=true)
+  | actuate("j_wheel_rl", from=0, to=360, continuous=true)
+  | actuate("j_wheel_rr", from=0, to=360, continuous=true)
+  | lint(swept_collision=true, ldlj=true)

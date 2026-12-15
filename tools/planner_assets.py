@@ -1,0 +1,134 @@
+"""Ironwood's pinned, local Goal Planner gateway. No server registration."""
+from contextlib import closing
+from pathlib import Path
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+
+from art import ROOT, LOCAL, PLANNER, REVISION, check_pin
+
+check_pin()
+sys.path.insert(0, str(PLANNER))
+from planner import Operations
+from planner.cache import digest
+
+PROTOTYPE = ROOT / "prototypes/train-stack-test"
+ART = ROOT / "art"
+CACHE = LOCAL / "asset-cache"
+CACHE.mkdir(parents=True, exist_ok=True)
+BINARIES = {
+    "SCULTA_MCP_BIN": ROOT / "tools/bin/sculta-mcp.exe",
+    "BONEDRY_MCP_BIN": ROOT / "tools/bin/bonedry.exe",
+}
+for key, path in BINARIES.items():
+    os.environ[key] = str(path)
+VERSIONS = {"planner": REVISION, **{k: digest(v) for k, v in BINARIES.items()}}
+
+
+def source(file):
+    # Join continuations before Planner's bare-alias lint, without changing the source.
+    return re.sub(r"\n\s*\|", " |", file.read_text(encoding="utf-8"))
+
+
+def products():
+    def cad(name, code):
+        return {"engine": "sculta", "kind": "assembly", "code": code,
+                "output": {"file": name + ".glb", "preview": name + ".png"}, "png_size": [512, 512]}
+
+    wagon = source(ART / "wagon.sculta")
+    return {
+        "engine": cad("engine", source(PROTOTYPE / "train.sculta")),
+        "wheels": {"engine": "bonedry", "kind": "animation", "requires": {"engine": "assembly"},
+                   "code": source(PROTOTYPE / "train.bd").replace('"train.glb"', '"${engine:file}"'),
+                   "output": {"file": "running.glb", "preview": "cycle.png"}, "png_size": [1280, 480]},
+        "open": cad("open", wagon + "\n" + source(ART / "open.sculta")),
+        "van": cad("van", wagon + "\n" + source(ART / "van.sculta")),
+        "station": cad("station", source(ART / "station.sculta")),
+    }
+
+
+def restore_cache(gateway, file):
+    # Upstream's cache lives for one session. Restore only our local, rehashed
+    # immutable artifacts, and invalidate the index on toolchain changes.
+    if not file.exists():
+        return
+    index = json.loads(file.read_text(encoding="utf-8"))
+    if index.get("versions") != VERSIONS:
+        return
+    cache = gateway.product_state[2]
+    for name, key, result in index["records"]:
+        paths = {slot: Path(p).resolve() for slot, p in result["files"].items()}
+        if all(p.is_relative_to(CACHE) and p.is_file() and digest(p) == result["sha256"][slot]
+               for slot, p in paths.items()):
+            record, stats = cache.file_result(paths)
+            cache.store(name, key, record, stats)
+
+
+def save_cache(gateway, file):
+    # The one private detail of Planner 0.2.2 used by the disk adapter. Never
+    # unpickle objects. Preserve at most 32 recent revisions of the small graph.
+    entries = gateway.product_state[2]._entries
+    records = [(name, key, rec.result) for (name, key), rec in list(entries.items())[-32:]]
+    tmp = file.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"versions": VERSIONS, "records": records}, indent=2), encoding="utf-8")
+    tmp.replace(file)
+
+
+def build_models(verify, check_paint):
+    index = CACHE / "index.json"
+    graph = products()
+    goals = list(graph)
+
+    with closing(Operations(CACHE, max_workers=4)) as gateway:
+        if not verify:
+            restore_cache(gateway, index)
+
+        def achieve(label, changed=None, refresh=False):
+            spec = {**graph, **(changed or {})}
+            start = time.perf_counter()
+            result = gateway.execute_request("achieve", {"goals": goals, "products": spec, "refresh": refresh})
+            elapsed = (time.perf_counter() - start) * 1000
+            print(f"{label}: {elapsed:.1f} ms; ran {result['ran']}; hits {len(goals) - len(result['ran'])}/{len(goals)}")
+            return result["products"], set(result["ran"])
+
+        base, ran = achieve("Full" if verify else "Assets", refresh=verify)
+        if verify:
+            assert ran == set(goals)
+            same, ran = achieve("Unchanged")
+            assert same == base and not ran
+            # Change a real material in memory. No source or checked-in bake changes.
+            altered = dict(graph["open"])
+            altered["code"] = altered["code"].replace("0.84,0.32,0.13", "0.43,0.32,0.13")
+            changed, ran = achieve("One paint change", {"open": altered})
+            assert ran == {"open"} and changed["open"]["sha256"]["file"] != base["open"]["sha256"]["file"]
+            assert all(changed[k] == base[k] for k in goals if k != "open")
+            check_paint(Path(base["open"]["files"]["file"]), Path(changed["open"]["files"]["file"]))
+            restored, ran = achieve("Revert")
+            assert not ran and restored == base
+            rigged = dict(graph["engine"])
+            rigged["code"] = rigged["code"].replace("0.68, 0.16, 0.15", "0.46, 0.16, 0.15")
+            changed, ran = achieve("Boiler and dependent rig", {"engine": rigged})
+            assert ran == {"engine", "wheels"}
+            assert changed["wheels"]["sha256"]["file"] != base["wheels"]["sha256"]["file"]
+            restored, ran = achieve("Restore original sources")
+            assert restored == base and not ran
+
+        save_cache(gateway, index)
+        (CACHE / "latest.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
+        models = {key: Path(value["files"]["file"]) for key, value in base.items()}
+        # Source reference identity protects against a drifting native bake.
+        for name, file in [("engine", "train.glb"), ("wheels", "train_anim.glb")]:
+            if digest(models[name]) != digest(PROTOTYPE / file):
+                raise ValueError(f"Reference {file} changed. Review its source and rig before rebaking.")
+        return models
+
+
+def provenance(models):
+    return {
+        "tools": VERSIONS,
+        "sources": {key: hashlib.sha256(value["code"].encode()).hexdigest() for key, value in products().items()},
+        "glb": {key: digest(value) for key, value in models.items()},
+    }

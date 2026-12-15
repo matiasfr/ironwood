@@ -1,0 +1,13 @@
+# Common narrow gauge wheelbase. X forward, Y left, Z up.
+units("m")
+def bogie(x) = (cyl(0.18, 0.09, segs=20, axis=y, at=(x,-0.34,0.18))
+  | add(cyl(0.18, 0.09, segs=20, axis=y, at=(x,0.34,0.18)))
+  | add(cyl(0.07, 0.82, segs=16, axis=y, at=(x,0,0.18))))
+front = bogie(0.53) | mat("iron", color=(0.24,0.22,0.24))
+rear = bogie(-0.53) | mat("iron", color=(0.24,0.22,0.24))
+bearings = cyl(0.064,0.042,segs=12,axis=y,at=[(0.53,0.418,0.18),(-0.53,0.418,0.18),(0.53,-0.418,0.18),(-0.53,-0.418,0.18)]) | mat("bronze", color=(0.9,0.57,0.23))
+frame = box(1.59,0.55,0.13,z0=0.24)
+  | add(box(0.12,0.90,0.15,at=[(0.755,0,0.295),(-0.755,0,0.295)]))
+  | add(box(1.88,0.14,0.10,z0=0.21))
+  | mat("iron",color=(0.18,0.16,0.19))
+bed = box(1.65,0.94,0.085,z0=0.37) | mat("hardwood",color=(0.66,0.36,0.18))

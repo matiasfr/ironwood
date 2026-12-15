@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "units": "m",
+  "forward": "+X",
+  "up": "+Z",
+  "rowZero": "+Y",
+  "origin": "midpoint of wheel contacts",
+  "chestnut": {
+    "id": "chestnut",
+    "sourceOriginX": 0.04,
+    "sourceDuration": 1.2,
+    "wheelRadius": 0.24,
+    "axles": [-0.38, 0.38],
+    "bounds": [[-1.1, -0.48, -0.0019], [1.18, 0.48, 1.575]],
+    "rear": [-1.1, 0, 0.28],
+    "front": [1.18, 0, 0.28],
+    "lamp": [1.025, 0, 1.075],
+    "chimney": [0.72, 0, 1.575]
+  },
+  "open": {
+    "id": "open",
+    "sourceOriginX": 0,
+    "wheelRadius": 0.18,
+    "axles": [-0.53, 0.53],
+    "bounds": [[-0.94, -0.51, 0], [0.94, 0.51, 0.99]],
+    "rear": [-0.94, 0, 0.26],
+    "front": [0.94, 0, 0.26]
+  },
+  "van": {
+    "id": "van",
+    "sourceOriginX": 0,
+    "wheelRadius": 0.18,
+    "axles": [-0.53, 0.53],
+    "bounds": [[-0.94, -0.5, 0], [0.94, 0.5, 1.4]],
+    "rear": [-0.94, 0, 0.26],
+    "front": [0.94, 0, 0.26]
+  }
+}

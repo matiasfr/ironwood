@@ -1,0 +1,442 @@
+import { anchor, incident, location, type Target } from '../sim/network.ts'
+import { clamp, dist2, point, type Point } from '../sim/geometry.ts'
+import { type World } from '../render/world.ts'
+import { RailwaySound } from '../render/sound.ts'
+import { railHeight } from '../render/track.ts'
+import { Session, type Speed } from '../session/session.ts'
+import { Editor, type Handle, marker, nearestEdges, pick } from './editor.ts'
+
+export const defaults = {
+  left: 'KeyQ', right: 'KeyE', follow: 'KeyF', home: 'KeyH', in: 'Equal', out: 'Minus',
+  dispatch: 'Space', normal: 'Digit1', double: 'Digit2', fast: 'Digit3',
+  view: 'KeyV', build: 'KeyB', adjust: 'KeyA', remove: 'KeyR', junction: 'KeyJ',
+  snap: 'KeyN', handle: 'KeyG', network: 'KeyL', settings: 'Comma',
+}
+export type Binding = keyof typeof defaults
+export type Panel = 'network' | 'settings' | 'help'
+export const actionNames: Record<Binding, string> = {
+  left: 'Rotate left', right: 'Rotate right', follow: 'Follow Chestnut', home: 'Fit table',
+  in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
+  double: 'Double speed', fast: 'Fast speed', view: 'Pan', build: 'Lay track', adjust: 'Adjust track',
+  remove: 'Remove track', junction: 'Add junction', snap: 'Next snap point', handle: 'Next handle',
+  network: 'Railway list', settings: 'Settings',
+}
+export const keyName = (code: string) => code.replace(/^Key|^Digit/, '').replace('Equal', '+').replace('Minus', '−').replace('Comma', ',')
+
+type Gesture = {
+  kind: 'pan' | 'turn' | 'draw' | 'handle' | 'pick'
+  down: Point; last: Point; target: Target; moved: boolean; radius: number
+}
+
+export class Controls {
+  session = new Session()
+  sound = new RailwaySound()
+  panel?: Panel
+  cameraOpen = false
+  world: World
+  canvas: HTMLCanvasElement
+  editor: Editor
+  bindings = { ...defaults }
+  rebinding?: Binding
+  scale = 1
+  reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  lost = false
+  readonly updateUI: () => void
+  private events = new AbortController()
+  private gesture?: Gesture
+  private fingers = new Map<number, Point>()
+  private rotation = 0
+  private held?: { code: string; dir: number; time: number }
+  private previousTime = 0
+  private frame = 0
+  private observer: ResizeObserver
+  private pinch = false
+  drawOverlay = () => {}
+  get view() { return this.world.view }
+
+  constructor(canvas: HTMLCanvasElement, world: World, update: () => void) {
+    this.canvas = canvas
+    this.world = world
+    this.updateUI = update
+    this.editor = new Editor(this.session, update)
+    this.session.onChange = cue => {
+      if (cue) this.sound.cue(cue)
+      update()
+    }
+    const options = { signal: this.events.signal }
+    window.addEventListener('pointerdown', () => this.sound.unlock(), { ...options, capture: true })
+    window.addEventListener('keydown', () => this.sound.unlock(), { ...options, capture: true })
+    canvas.addEventListener('pointerdown', this.down, options)
+    canvas.addEventListener('pointermove', this.move, options)
+    canvas.addEventListener('pointerup', this.up, options)
+    canvas.addEventListener('pointercancel', this.interrupt, options)
+    canvas.addEventListener('contextmenu', e => { e.preventDefault(); this.editor.cancel() }, options)
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault()
+      this.view.magnify(Math.exp(-clamp(e.deltaY, -240, 240) * 0.00165), e.clientX, e.clientY)
+      update()
+    }, { ...options, passive: false })
+    window.addEventListener('keydown', this.key, options)
+    window.addEventListener('keyup', this.release, options)
+    window.addEventListener('blur', this.interrupt, options)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.suspend()
+      this.previousTime = 0
+    }, options)
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault()
+      this.lost = true
+      this.suspend()
+      update()
+    }, options)
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.lost = false
+      this.previousTime = 0
+      update()
+    }, options)
+    this.observer = new ResizeObserver(this.resize)
+    this.observer.observe(canvas)
+    this.resize()
+    this.frame = requestAnimationFrame(this.loop)
+  }
+
+  resize = () => {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight
+    const compact = h < 551 || w < 1000
+    this.world.resize(w, h, compact ? 48 : 76, compact ? 60 : 96)
+    this.frameEdit()
+  }
+
+  // A loop suggested while following the train can be off screen. Keep
+  // the current angle and only change framing when an edit needs room.
+  frameEdit(targets = this.editor.handles().map(h => h.at)) {
+    const v = this.view
+    const points = targets.map(p => marker(v, p))
+    if (!points.length) return
+    const compact = v.height <= 550 || v.width < 1000
+    const left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x))
+    const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y))
+    const padX = compact ? 38 : 104, padY = (compact ? 76 : 120) * Math.max(1, this.scale * .86)
+    if (left >= padX && right <= v.width - padX && top >= padY && bottom <= v.height - padY) return
+    v.pan((v.width - left - right) / 2, (v.height - top - bottom) / 2)
+    const ratio = Math.min(1, (v.width - padX * 2) / Math.max(1, right - left),
+      (v.height - padY * 2) / Math.max(1, bottom - top))
+    if (ratio < 1) v.magnify(ratio)
+  }
+
+  history(action: 'undo' | 'redo' | 'reset') {
+    if (!this.session.planning) return
+    this.editor.history(action)
+    if (!this.session.routes.length) this.frameEdit(this.editor.open)
+  }
+
+  junction() {
+    if (!this.session.planning) return
+    this.editor.junction()
+    this.frameEdit()
+  }
+
+  private loop = (time: number) => {
+    this.frame = requestAnimationFrame(this.loop)
+    if (this.lost || document.hidden) return
+    const ms = this.previousTime ? Math.min(250, time - this.previousTime) : 0
+    this.previousTime = time
+    this.session.advance(ms)
+    if (this.held) {
+      this.held.time += ms
+      this.view.yaw += this.held.dir * ms * 0.00155
+    }
+    const delta = this.reduced ? this.rotation : this.rotation * Math.min(1, ms * 0.014)
+    this.view.yaw += delta
+    this.rotation -= delta
+    if (Math.abs(this.rotation) < 0.0001) { this.view.yaw += this.rotation; this.rotation = 0 }
+    const before = this.world.overview
+    this.world.render(this.session, ms, this.reduced)
+    this.sound.update(this.session, this.view.scale)
+    if (before !== this.world.overview) this.updateUI()
+    this.drawOverlay()
+  }
+
+  private suspend() {
+    this.interrupt()
+    this.session.pause()
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.frame)
+    this.events.abort()
+    this.observer.disconnect()
+    this.sound.dispose()
+    this.world.dispose()
+  }
+
+  mute() {
+    this.sound.muted = !this.sound.muted
+    this.sound.unlock()
+    this.sound.mix()
+    this.updateUI()
+  }
+
+  togglePanel(panel?: Panel) {
+    this.interrupt()
+    this.rebinding = undefined
+    this.panel = panel === this.panel ? undefined : panel
+    this.updateUI()
+  }
+
+  rotate(direction: number) {
+    const step = Math.PI / 4
+    const yaw = this.view.yaw + this.rotation
+    if (!this.view.snap) this.rotation += direction * Math.PI / 6
+    else {
+      const index = direction > 0 ? Math.floor(yaw / step + 0.01) + 1 : Math.ceil(yaw / step - 0.01) - 1
+      this.rotation = index * step - this.view.yaw
+    }
+  }
+
+  home() {
+    this.rotation = 0
+    this.view.home()
+    this.updateUI()
+  }
+
+  follow() {
+    this.view.follow = !this.view.follow
+    const scale = Math.min(118, this.view.width / 8.65, (this.view.height - 108) / 5)
+    if (this.view.follow) this.view.zoom = Math.max(this.view.zoom, scale / this.view.scale * this.view.zoom)
+    this.updateUI()
+  }
+
+  focus(p: Point, zoom = 1.8) {
+    this.view.focus(p.x / 1000, p.y / 1000)
+    this.view.zoom = zoom
+    this.togglePanel()
+    this.canvas.focus()
+  }
+
+  dispatch() {
+    if (this.lost) return
+    const session = this.session
+    if (session.phase === 'running') session.pause()
+    else if (session.phase === 'paused') session.resume()
+    else if (this.editor.pending || !session.routes[session.choice]) {
+      this.editor.note = this.editor.pending ? 'Confirm or cancel this edit before dispatch.' : 'Connect the two track ends before dispatch.'
+      this.updateUI()
+    } else {
+      this.editor.select('view')
+      this.editor.cursor = undefined
+      session.dispatch()
+    }
+  }
+
+  private at(p: Point) {
+    const pos = this.view.ground(p.x, p.y, railHeight)
+    return point(Math.round(pos.x * 1000), Math.round(pos.y * 1000))
+  }
+
+  private handleAt(p: Point): Handle | undefined {
+    const list = this.editor.handles().map(h => ({ id: h.id, d: dist2(p, marker(this.view, h.at)) }))
+    const nearest = list.sort((a, b) => a.d - b.d)[0]
+    return nearest && nearest.d < 24 ** 2 ? nearest.id : undefined
+  }
+
+  private down = (e: PointerEvent) => {
+    if (e.button === 2) return
+    this.cameraOpen = false
+    e.preventDefault()
+    this.canvas.focus({ preventScroll: true })
+    this.canvas.setPointerCapture(e.pointerId)
+    const p = point(e.clientX, e.clientY)
+    this.fingers.set(e.pointerId, p)
+    const ed = this.editor
+    ed.cursor = undefined
+    if (this.fingers.size >= 2) {
+      if (this.gesture?.kind === 'draw' && this.gesture.moved) ed.clear()
+      this.pinch = true
+      this.gesture = undefined
+      this.updateUI()
+      return
+    }
+    const radius = e.pointerType === 'touch' ? 32 : 23
+    const target = pick(this.view, ed.plan, p, radius)
+    const handle = this.handleAt(p)
+    let kind: Gesture['kind'] = 'pick'
+    if (e.button === 1) kind = 'pan'
+    else if (e.shiftKey && e.pointerType === 'mouse') { kind = 'turn'; this.rotation = 0 }
+    else if (handle) { kind = 'handle'; ed.handle = handle }
+    else if (ed.edit || !this.session.planning) kind = 'pan'
+    else if (ed.mode === 'build' || (ed.mode === 'view' && typeof target === 'string' &&
+        incident(ed.plan, target).length < 2)) kind = 'draw'
+    else if (ed.mode === 'view') kind = 'pan'
+    this.gesture = { kind, down: p, last: p, target, moved: false, radius }
+    this.updateUI()
+  }
+
+  private move = (e: PointerEvent) => {
+    const p = point(e.clientX, e.clientY)
+    if (!this.fingers.has(e.pointerId)) {
+      if (this.editor.start && !this.editor.edit) this.editor.hover = pick(this.view, this.editor.plan, p, 23)
+      return
+    }
+    if (this.pinch) {
+      const prev = this.fingers.get(e.pointerId)!
+      this.fingers.set(e.pointerId, p)
+      const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1]
+      if (!other) return
+      const before = Math.sqrt(dist2(prev, other)), after = Math.sqrt(dist2(p, other))
+      if (Math.min(before, after) < 12) return
+      this.view.pan((p.x - prev.x) / 2, (p.y - prev.y) / 2)
+      this.view.magnify(after / before, (p.x + other.x) / 2, (p.y + other.y) / 2)
+      const angle = (v: Point) => Math.atan2(v.y - other.y, v.x - other.x)
+      this.view.yaw += angle(p) - angle(prev)
+      this.view.update()
+      return
+    }
+    this.fingers.set(e.pointerId, p)
+    const g = this.gesture
+    if (!g || (!g.moved && dist2(p, g.down) < 25)) return
+    const ed = this.editor
+    if (g.kind === 'pan') this.view.pan(p.x - g.last.x, p.y - g.last.y)
+    if (g.kind === 'turn') this.view.yaw += (p.x - g.last.x) * 0.009
+    if (g.kind === 'draw') {
+      if (!g.moved && ed.start === undefined) ed.begin(g.target)
+      const to = pick(this.view, ed.plan, p, g.radius)
+      ed.prepare({ kind: 'build', from: ed.start ?? g.target, to, bend: 0 })
+    }
+    if (g.kind === 'handle') ed.moveHandle(pick(this.view, ed.plan, p, g.radius), this.at(p))
+    g.moved = true
+    g.last = p
+  }
+
+  private up = (e: PointerEvent) => {
+    this.fingers.delete(e.pointerId)
+    if (this.pinch) {
+      if (!this.fingers.size) { this.pinch = false; this.updateUI() }
+      return
+    }
+    const g = this.gesture
+    this.gesture = undefined
+    if (!g) return
+    if (g.moved) {
+      if (g.kind === 'draw' && this.editor.edit?.kind === 'build') {
+        const a = location(this.editor.plan, this.editor.edit.from)
+        const b = location(this.editor.plan, this.editor.edit.to)
+        if (a && b && dist2(a, b) < 100 ** 2) this.editor.clear()
+      }
+    } else if (g.kind === 'draw') this.editor.begin(g.target)
+    else if (g.kind === 'pick') this.hit(g.down, g.radius)
+    else if (g.kind === 'pan' && !this.editor.edit && e.button === 0) {
+      const p = this.world.locomotive
+      if (dist2(g.down, this.view.project(p.x, p.y, 0.85)) <= Math.max(24, this.view.scale) ** 2) this.follow()
+    }
+    if (g.kind === 'draw' || g.kind === 'pick' || g.kind === 'handle') this.frameEdit()
+    this.updateUI()
+  }
+
+  private hit(screen: Point, radius: number) {
+    const ed = this.editor
+    const hits = nearestEdges(this.view, ed.plan, screen, radius * 0.85)
+    const eligible = hits.filter(h => !h.edge.fixed)
+    if (eligible.length > 1 && eligible[1]!.distance - eligible[0]!.distance < 85) ed.ambiguous = eligible.map(h => h.edge)
+    else if (hits.length) ed.inspect(eligible[0]?.edge ?? hits[0]!.edge)
+    else ed.note = 'Choose a track section.'
+    this.updateUI()
+  }
+
+  private interrupt = () => {
+    if (this.gesture?.kind === 'draw' && this.gesture.moved) this.editor.clear()
+    this.fingers.clear()
+    this.pinch = false
+    this.gesture = this.held = undefined
+    this.updateUI()
+  }
+
+  private key = (e: KeyboardEvent) => {
+    if (this.rebinding) {
+      e.preventDefault()
+      if (e.code !== 'Escape' && /^(Key[A-Z]|Digit[0-9]|Space|Minus|Equal|Comma|Period|Slash|BracketLeft|BracketRight)$/.test(e.code)) {
+        const other = (Object.keys(this.bindings) as Binding[]).find(k => this.bindings[k] === e.code)
+        if (other) this.bindings[other] = this.bindings[this.rebinding]
+        this.bindings[this.rebinding] = e.code
+      }
+      this.rebinding = undefined
+      this.updateUI()
+      return
+    }
+    if (this.panel || e.altKey || this.lost) return
+    const ed = this.editor
+    const target = e.target
+    if (target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
+    if (target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return
+    if (e.ctrlKey || e.metaKey) {
+      if (e.code !== 'KeyZ' && e.code !== 'KeyY') return
+      this.history(e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo')
+    } else if (e.code === 'Escape') {
+      ed.cursor = undefined
+      ed.cancel()
+    } else if (e.code === 'Enter') {
+      if (ed.edit) ed.confirm()
+      else if (this.session.planning) {
+        if (!ed.cursor) ed.snapNext(1)
+        const screen = marker(this.view, ed.cursor!)
+        if (ed.mode === 'remove' || ed.mode === 'adjust') this.hit(screen, 20)
+        else ed.begin(pick(this.view, ed.plan, screen, 14))
+      }
+    } else if (e.code.startsWith('Arrow')) {
+      const dx = +(e.code === 'ArrowRight') - +(e.code === 'ArrowLeft')
+      const dy = +(e.code === 'ArrowDown') - +(e.code === 'ArrowUp')
+      if (ed.edit) ed.nudge(dx - dy, e.shiftKey)
+      else if ((ed.mode === 'build' || ed.cursor) && this.session.planning) {
+        const at = ed.cursor ?? anchor(ed.plan, 'west')
+        const delta = e.shiftKey ? 100 : 500
+        const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
+        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, 15500),
+          clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
+        ed.hover = ed.cursor
+        this.keepVisible(ed.cursor)
+      } else this.view.pan(-dx * 35, -dy * 35)
+    } else {
+      const key = (Object.keys(this.bindings) as Binding[]).find(k => this.bindings[k] === e.code)
+      if (!key) return
+      if (e.repeat && key !== 'in' && key !== 'out') { e.preventDefault(); return }
+      // A board shortcut transfers control back from the last toolbar
+      // button. Plain Enter and Space still activate a tab-focused button.
+      if (this.session.planning && ['snap', 'handle', 'junction', 'view', 'build', 'adjust', 'remove'].includes(key)) {
+        this.canvas.focus({ preventScroll: true })
+      }
+      if (key === 'left' || key === 'right') {
+        const dir = key === 'right' ? 1 : -1
+        if (this.reduced) this.rotate(dir)
+        else this.held = { code: e.code, dir, time: 0 }
+      } else if (key === 'snap') {
+        ed.snapNext(e.shiftKey ? -1 : 1)
+        if (ed.cursor) this.keepVisible(ed.cursor)
+      } else if (key === 'handle') ed.nextHandle(e.shiftKey ? -1 : 1)
+      else if (key === 'in' || key === 'out') this.view.magnify(key === 'in' ? 1.25 : 0.8)
+      else if (key === 'home') this.home()
+      else if (key === 'follow') this.follow()
+      else if (key === 'settings' || key === 'network') this.togglePanel(key)
+      else if (key === 'dispatch') this.dispatch()
+      else if (key === 'junction') this.junction()
+      else if (key === 'normal' || key === 'double' || key === 'fast') this.session.setSpeed(({ normal: 1, double: 2, fast: 4 })[key] as Speed)
+      else ed.select(key)
+    }
+    if (ed.edit && (e.code.startsWith('Arrow') || e.code === 'Enter')) this.frameEdit()
+    e.preventDefault()
+    this.updateUI()
+  }
+
+  private release = (e: KeyboardEvent) => {
+    if (this.held?.code !== e.code) return
+    if (this.held.time < 170) this.rotate(this.held.dir)
+    else if (this.view.snap) this.rotation = Math.round(this.view.yaw * 4 / Math.PI) * Math.PI / 4 - this.view.yaw
+    this.held = undefined
+  }
+
+  keepVisible(point: Point) {
+    const p = marker(this.view, point)
+    if (p.x < 44 || p.y < 90 || p.x > this.view.width - 64 || p.y > this.view.height - 115) {
+      this.view.focus(point.x / 1000, point.y / 1000)
+    }
+  }
+}

@@ -1,0 +1,134 @@
+# Isometric Steam Locomotive — Multi-part watertight assembly for Sculta -> BoneDry -> Sprite-Stack
+# Facing +X, right-handed Z-up, units in meters (compact chunky game proportions)
+units("m")
+
+# --- 1. CHASSIS (iron underframe + running boards + rear coupler + cowcatcher prow) ---
+# Main frame sits cleanly between left/right wheel planes (y in [-0.25, 0.25], wheels inner face at ±0.29)
+_frame = box(1.76, 0.50, 0.30, z0=0.20)
+  | bevel(vertical, 0.03, segs=1)
+
+# Front buffer beam & rear coupler beam (full width, clear of wheels in X: wheels max X=0.66, min X=-0.58)
+_front_beam = box(0.14, 0.88, 0.16, z0=0.20)
+  | bevel(vertical, 0.02, segs=1)
+  | move(0.88, 0, 0)
+
+_rear_beam = box(0.14, 0.86, 0.16, z0=0.20)
+  | bevel(vertical, 0.02, segs=1)
+  | move(-0.88, 0, 0)
+
+# Cowcatcher prow extending in front of front beam (extruded wedge)
+_cowcatcher = extrude2d([(0.93, -0.36), (1.22, 0.0), (0.93, 0.36)], 0.06, 0.26)
+_cow_top = extrude2d([(0.93, -0.30), (1.14, 0.0), (0.93, 0.30)], 0.24, 0.32)
+
+# Full deck + side running boards cleanly above wheels (wheels top z=0.48 -> deck z0=0.49..0.55)
+_deck = box(1.82, 0.90, 0.06, z0=0.49)
+  | bevel(vertical, 0.02, segs=1)
+
+# Rear coupler hook
+_coupler = box(0.16, 0.14, 0.10, z0=0.23) | move(-0.98, 0, 0)
+
+chassis = _frame
+  | add(_front_beam)
+  | add(_rear_beam)
+  | add(_cowcatcher)
+  | add(_cow_top)
+  | add(_deck)
+  | add(_coupler)
+  | mat("iron_dark", color=(0.15, 0.16, 0.19), metallic=0.65, roughness=0.48)
+
+# --- 2. BOILER (crimson barrel + dark smokebox + smokestack + brass domes) ---
+# Sits cleanly above deck (deck top z=0.55 -> z0=0.555)
+_boiler_barrel = cyl(0.30, 0.94, segs=24, axis=x)
+  | move(0.12, 0, 0.855)
+
+_boiler_saddle = box(0.88, 0.44, 0.22, z0=0.555)
+  | move(0.12, 0, 0)
+
+boiler = _boiler_barrel
+  | add(_boiler_saddle)
+  | mat("loco_crimson", color=(0.68, 0.16, 0.15), metallic=0.25, roughness=0.42)
+
+# Front smokebox + flared chimney stack (clean 0.01m seam at x=0.60, bottom z=0.555)
+_smokebox = cyl(0.305, 0.32, segs=24, axis=x)
+  | move(0.76, 0, 0.855)
+_smokebox_door = cyl(0.22, 0.06, segs=20, axis=x)
+  | move(0.93, 0, 0.855)
+_smokebox_saddle = box(0.28, 0.44, 0.22, z0=0.555)
+  | move(0.75, 0, 0)
+_stack_shaft = cyl(0.085, 0.36, segs=18, z0=1.105)
+  | move(0.76, 0, 0)
+_stack_flare = cone(0.09, 0.145, 0.14)
+  | move(0.76, 0, 1.505)
+
+smokebox = _smokebox
+  | add(_smokebox_door)
+  | add(_smokebox_saddle)
+  | add(_stack_shaft)
+  | add(_stack_flare)
+  | mat("smokebox_charcoal", color=(0.18, 0.19, 0.22), metallic=0.55, roughness=0.55)
+
+# Brass steam dome + sand dome (seated cleanly above boiler top z=1.155 -> z0=1.16)
+steam_dome = cyl(0.13, 0.18, segs=20, z0=1.16)
+  | add(sphere(0.13, segs=20, rings=12) | move(0, 0, 1.33))
+  | move(0.24, 0, 0)
+  | mat("polished_brass", color=(0.86, 0.68, 0.26), metallic=0.88, roughness=0.26)
+
+sand_dome = cyl(0.11, 0.14, segs=18, z0=1.16)
+  | bevel(top_rim, 0.03, segs=2)
+  | move(-0.10, 0, 0)
+  | mat("polished_brass", color=(0.86, 0.68, 0.26), metallic=0.88, roughness=0.26)
+
+# Warm glowing headlamp perched cleanly in front of smokebox door (x_max=0.96 -> headlamp x_min=0.965)
+headlamp = cyl(0.085, 0.10, segs=16, axis=x)
+  | move(1.015, 0, 1.075)
+  | mat("lamp_warm", color=(1.0, 0.88, 0.42), emissive=(1.0, 0.82, 0.30), emissive_strength=2.2)
+
+# --- 3. ENGINEER CAB (deep forest-teal walls + recessed windows + overhanging roof) ---
+# Sits cleanly behind boiler (x in [-0.90, -0.36], z0=0.555)
+_cab_box = box(0.54, 0.82, 0.72, z0=0.555)
+  | bevel(vertical, 0.03, segs=1)
+  | move(-0.63, 0, 0)
+_win_side_cut = box(0.28, 0.90, 0.26, at=(-0.63, 0, 1.025))
+_win_back_cut = box(0.20, 0.44, 0.24, at=(-0.90, 0, 1.025))
+
+cab = _cab_box
+  | cut(_win_side_cut)
+  | cut(_win_back_cut)
+  | mat("cab_teal", color=(0.14, 0.38, 0.38), metallic=0.20, roughness=0.52)
+
+# Overhanging arched cab roof (cleanly above cab top z=1.275 -> z0=1.28)
+_roof_base = box(0.68, 0.96, 0.07, z0=1.28)
+  | bevel(vertical, 0.03, segs=1)
+  | move(-0.63, 0, 0)
+_roof_crown = box(0.64, 0.74, 0.07, z0=1.34)
+  | bevel(top_rim, 0.03, segs=1)
+  | move(-0.63, 0, 0)
+
+cab_roof = _roof_base
+  | add(_roof_crown)
+  | mat("roof_slate", color=(0.24, 0.26, 0.30), metallic=0.35, roughness=0.60)
+
+# Warm glowing interior furnace/lantern core sitting cleanly inside window cutout
+cab_glow = box(0.22, 0.40, 0.18, z0=0.93)
+  | move(-0.63, 0, 0)
+  | mat("cab_lantern", color=(1.0, 0.72, 0.28), emissive=(1.0, 0.65, 0.20), emissive_strength=1.8)
+
+# --- 4. FOUR ROTATING DRIVE WHEELS (radius 0.24m, center z=0.24, ground contact z=0.0!) ---
+def make_wheel(cx, cy) = (
+  cyl(0.24, 0.09, segs=20, axis=y)
+    | cut(cyl(0.15, 0.14, segs=16, axis=y))
+    | add(cyl(0.08, 0.10, segs=14, axis=y))
+    | add(box(0.42, 0.05, 0.055))
+    | add(box(0.055, 0.05, 0.42))
+    | add(box(0.11, 0.07, 0.10, at=(0.11, 0, 0)))
+    | move(cx, cy, 0.24)
+)
+
+wheel_fl = make_wheel(0.42, 0.34)
+  | mat("wheel_crimson", color=(0.74, 0.20, 0.16), metallic=0.55, roughness=0.38)
+wheel_fr = make_wheel(0.42, -0.34)
+  | mat("wheel_crimson", color=(0.74, 0.20, 0.16), metallic=0.55, roughness=0.38)
+wheel_rl = make_wheel(-0.34, 0.34)
+  | mat("wheel_crimson", color=(0.74, 0.20, 0.16), metallic=0.55, roughness=0.38)
+wheel_rr = make_wheel(-0.34, -0.34)
+  | mat("wheel_crimson", color=(0.74, 0.20, 0.16), metallic=0.55, roughness=0.38)

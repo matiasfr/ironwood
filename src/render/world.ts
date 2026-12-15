@@ -1,0 +1,202 @@
+import { Frustum, LinearFilter, Matrix4, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type Texture } from 'three'
+import { type Session } from '../session/session.ts'
+import { pose, wheels } from '../sim/motion.ts'
+import { type Plan } from '../sim/network.ts'
+import { View } from './camera.ts'
+import { attachment, engine } from './engine.ts'
+import { LayerBatch, loadPage, readStack, type Placement, type Stack } from './stack.ts'
+import { railHeight, Track } from './track.ts'
+import { Blocks } from './blocks.ts'
+import stockUrl from '../../assets/baked/railway.png'
+import stock from '../../assets/baked/railway.json'
+import terrainUrl from '../../assets/baked/terrain.png'
+import woodUrl from '../../assets/baked/walnut.png'
+import roomUrl from '../../assets/workshop.png'
+import { Plinth } from './plinth.ts'
+import decorUrl from '../../assets/baked/decor.png'
+import { Scenery } from './scenery.ts'
+import { daylight, Effects } from './effects.ts'
+import { glows, landmarks } from './landmarks.ts'
+
+const open = readStack(stock.models.open, stock.size), van = readStack(stock.models.van, stock.size)
+const station = readStack(stock.models.station, stock.size)
+
+type Sheet = { url: string; frames: Stack[] }
+export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled' | 'phase'> & {
+  run?: { speed: number }
+}
+
+export class World {
+  readonly scene = new Scene()
+  readonly view = new View()
+  readonly renderer: WebGLRenderer
+  readonly daylight = new Vector3(1, 1, 1)
+  private visible = new Frustum()
+  private matrix = new Matrix4()
+  private focus = new Vector3()
+  private track: Track
+  private engineBatch: LayerBatch
+  private wagons: LayerBatch
+  private stations: LayerBatch
+  private detail: Blocks
+  private table: Blocks
+  private plinth: Plinth
+  private greenery: Scenery
+  private fx = new Effects(this.scene)
+  private lastRun = false
+  private pages: Texture[]
+  private frames: Stack[]
+  private plan?: Plan
+  scenery = true
+  effects = true
+  overview = false
+  locomotive: Placement = { x: 0, y: 0, z: 0, yaw: 0 }
+  metrics = { draws: 0, layers: 0, dirty: 0, bytes: 0, vehicles: 0 }
+  get locomotivePage() { return this.pages[0]! }
+  get wagonPage() { return this.pages[1]! }
+  get terrainPage() { return this.pages[2]! }
+
+  static async create(canvas: HTMLCanvasElement, sheet: Sheet = engine) {
+    const context = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
+    if (!context) throw new Error('Ironwood needs WebGL 2. Enable hardware acceleration or try a supported browser.')
+    const limit = context.getParameter(context.MAX_TEXTURE_SIZE) as number
+    if (limit < 4096) throw new Error('This graphics device needs support for 4096-pixel textures.')
+    const pages = await Promise.all([sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl].map(url => loadPage(url, limit)))
+    return new World(new WebGLRenderer({ canvas, context, alpha: false, antialias: false }), pages, sheet.frames)
+  }
+
+  private constructor(renderer: WebGLRenderer, pages: Texture[], frames: Stack[]) {
+    this.renderer = renderer
+    this.pages = pages
+    this.frames = frames
+    // Keep the blurred room on the GPU. Compositing a full-page CSS image
+    // behind a transparent GL canvas forces costly repaints in WebKit.
+    const room = this.scene.background = pages[5]!
+    room.colorSpace = SRGBColorSpace
+    room.minFilter = room.magFilter = LinearFilter
+    room.flipY = true
+    room.needsUpdate = true
+    this.track = new Track(this.scene, this.daylight)
+    this.engineBatch = new LayerBatch(pages[0]!, 41, this.daylight, true)
+    this.wagons = new LayerBatch(pages[1]!, 80, this.daylight, true)
+    this.stations = new LayerBatch(pages[1]!, 144, this.daylight)
+    this.stations.reveal(this.focus, true)
+    this.scene.add(this.engineBatch.mesh, this.wagons.mesh, this.stations.mesh)
+    this.stations.stack(station, { x: -5.55, y: -3.08, z: 0.11, yaw: 0 })
+    this.stations.stack(readStack(stock.models.ridge, stock.size), { x: 4.6, y: 7.26, z: 0.11, yaw: 0 }, .93)
+    this.stations.upload()
+    this.detail = new Blocks(this.scene, this.daylight, 96, true)
+    this.table = new Blocks(this.scene, this.daylight, 3600)
+    this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
+    this.greenery = new Scenery(this.scene, this.daylight, pages[4]!)
+    landmarks(this.table)
+    this.table.batch.upload()
+    this.metrics.bytes = pages.reduce((sum, p) => {
+      const image = p.image as HTMLImageElement
+      return sum + image.width * image.height * 4
+    }, this.track.bytes + this.table.page.rgba.byteLength + this.detail.page.rgba.byteLength)
+  }
+
+  resize(width: number, height: number, top: number, bottom: number) {
+    this.view.resize(width, height, top, bottom)
+    const room = this.pages[5]!
+    const ratio = width / Math.max(1, height) / 1.6
+    room.repeat.set(Math.min(1, ratio), Math.min(1, 1 / ratio))
+    room.offset.set((1 - room.repeat.x) * .5, (1 - room.repeat.y) * .6)
+    const divisor = width >= 1680 ? 2 : 1
+    this.renderer.setSize(Math.round(width / divisor), Math.round(height / divisor), false)
+  }
+
+  render(session: FrameState, ms: number, reduced: boolean) {
+    this.metrics.dirty = 0
+    if (this.plan !== session.plan) {
+      this.plan = session.plan
+      this.track.rebuild(session.plan)
+      this.greenery.rebuild(session.plan)
+      this.metrics.dirty = this.track.dirty
+    }
+    const view = this.view
+    const path = session.path, d = session.distance
+    const p = pose(path, d, 0)
+    const tail = pose(path, d, 2)
+    this.locomotive = p
+    if (view.follow) {
+      // Bias toward the engine while fitting the guard van on a phone.
+      view.x = p.x * .65 + tail.x * .35 - Math.sin(view.yaw) * 1.19
+      view.y = p.y * .65 + tail.y * .35 + Math.cos(view.yaw) * 1.19
+    }
+    view.update()
+    this.visible.setFromProjectionMatrix(this.matrix.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse))
+    this.track.cull(this.visible)
+    const frame = wheels(session.travelled, engine.wheelRadius * 1000, this.frames.length)
+    this.overview = view.zoom < (this.overview ? 0.78 : 0.68)
+    this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
+    const vehicles = [p, pose(path, d, 1), tail]
+    for (const v of vehicles) v.z += railHeight
+    if (this.lastRun && !session.run) this.fx.reset()
+    this.lastRun = !!session.run
+    daylight(this.daylight, session.run ? d / path.length : .18)
+    const inHill = (v: Placement) => Math.abs(v.y - 5.1) < .95 && Math.abs(v.x + 4.55) < 3.4
+    const cutaway = view.follow && vehicles.some(v => Math.abs(v.y - 5.1) < 1.3 && Math.abs(v.x + 4.55) < 4.65)
+    if (view.follow) this.focus.set(p.x, p.y, p.z + .75).applyMatrix4(view.camera.matrixWorldInverse)
+    else this.focus.set(0, 0, 0)
+    this.fx.enabled = this.effects
+    const decorLayers = this.greenery.cull(this.visible, cutaway, view.yaw, this.fx, this.scenery, this.focus)
+    glows(this.fx, session.run ? Math.max(0, (d / path.length - .65) / .35) : 0)
+    this.fx.shadow(-5.33, -2.8, 0, 7.4, 4.86, 0, .63)
+    this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
+    if (!this.overview) {
+      this.engineBatch.stack(this.frames[frame]!, p)
+      this.wagons.stack(open, vehicles[1]!)
+      this.wagons.stack(van, vehicles[2]!)
+      this.runningGear(vehicles, frame)
+      this.fx.rolling(vehicles)
+      this.fx.steam(p, session.phase === 'paused' ? 0 : ms / 1000, session.run?.speed ?? 0,
+        reduced, view.camera, inHill(p))
+    }
+    this.fx.finish()
+    this.engineBatch.upload()
+    this.wagons.upload()
+    this.detail.batch.upload()
+    this.renderer.render(this.scene, view.camera)
+    this.metrics.vehicles = this.overview ? 0 : vehicles.filter(v => {
+      const p = view.project(v.x, v.y, v.z)
+      return p.x >= 0 && p.y >= 0 && p.x < view.width && p.y < view.height
+    }).length
+    this.metrics.draws = this.renderer.info.render.calls
+    this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count +
+      this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5
+  }
+
+  private runningGear(vehicles: Placement[], frame: number) {
+    const p = vehicles[0]!
+    const phase = frame * Math.PI / 6
+    for (const sign of [-1, 1]) {
+      const x = Math.cos(phase) * 0.115, z = 0.24 - Math.sin(phase) * 0.115
+      this.detail.local(p, x, sign * 0.414, z - 0.029, 0.81, 0.055, 0.058, 0xd69a50)
+      for (const centre of [-0.38, 0.38]) {
+        this.detail.local(p, x + centre, sign * 0.438, z - 0.045, 0.085, 0.04, 0.09, 0xffda86)
+      }
+    }
+    for (let n = 1; n < vehicles.length; n++) {
+      const a = vehicles[n - 1]!, b = vehicles[n]!
+      const rear = attachment(a, n === 1 ? engine.rear : stock.vehicles.open.rear)
+      const front = attachment(b, n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front)
+      const dx = rear.x - front.x, dy = rear.y - front.y, dz = rear.z - front.z
+      const bar = {
+        x: (rear.x + front.x) / 2, y: (rear.y + front.y) / 2, z: (rear.z + front.z) / 2,
+        yaw: Math.atan2(dy, dx), grade: Math.atan2(dz, Math.hypot(dx, dy)),
+      }
+      this.detail.local(bar, 0, 0, -.04, Math.hypot(dx, dy, dz) + 0.15, 0.105, 0.08, 0x302526)
+    }
+  }
+
+  dispose() {
+    this.plinth.dispose()
+    this.fx.dispose()
+    this.greenery.dispose()
+    for (const layer of [this.engineBatch, this.wagons, this.stations, this.track, this.detail, this.table]) layer.dispose()
+    for (const page of this.pages) page.dispose()
+    this.renderer.dispose()
+  }
+}

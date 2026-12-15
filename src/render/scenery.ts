@@ -1,0 +1,160 @@
+import { Box3, type Scene, type Vector3, type Texture, type Frustum } from 'three'
+import { type Plan } from '../sim/network.ts'
+import { next, stream } from '../sim/seed.ts'
+import decor from '../../assets/baked/decor.json'
+import { LayerBatch, readStack, type Stack } from './stack.ts'
+import { type Effects } from './effects.ts'
+
+type Species = keyof typeof decor.models
+type Item = { name: Species; x: number; y: number; z: number; scale: number; yaw: number; radius: number }
+const models = new Map<Species, Stack>()
+for (const name of Object.keys(decor.models) as Species[]) models.set(name, readStack(decor.models[name], decor.size))
+
+function planting() {
+  const items: Item[] = []
+  let seed = stream(1830, 'planting')
+  const random = () => (seed = next(seed)) / 4294967296
+  function add(name: Species, x: number, y: number, scale = 1, yaw = 0, z = 0) {
+    const m = models.get(name)!
+    const radius = m.width * scale * m.pitch * .5
+    items.push({ name, x, y, z, yaw, radius, scale })
+  }
+  add('tunnel', -4.55, 5.1)
+  add('fir', -5.05, 5.35, .75, .5, 3.05)
+  add('spruce', -4.14, 4.83, .6, .12, 3.04)
+  add('rock', -3.6, 5.48, .51, .33, 2.98)
+  add('bush', -5.37, 4.55, .63, .5, 3.1)
+  add('fir', -5.92, 4.71, .45, .27, 2.84)
+  add('cottage', -8.42, 1.83, .91, -.12)
+  add('lodge', 9.48, 6.69, 1.13, -.28)
+  add('cottage', 11.76, 6.33, .86, -.55)
+  add('cottage', -12.89, 6.03, 1.02, -.24)
+  const groves: [number, number, number, number, number][] = [
+    [-13.45, 6.11, 2.15, 3.1, 10], [-9.2, 3.05, 1.95, 1.45, 6],
+    [-4.5, 7.7, 3.64, 1.35, 11], [-1.7, 2.53, 1.78, .99, 4],
+    [-13.84, -5.91, 1.4, 2.45, 7], [-9.8, -7.4, 2.31, 1.23, 5],
+    [1.55, 7.86, 2.53, 1.3, 5], [13.4, 5.95, 1.65, 2.8, 9],
+    [13.9, -5.4, 1.43, 3.13, 9], [10.48, -7.16, 2.46, 1.07, 5],
+    [8.73, -1.77, 1.55, .83, 4],
+  ]
+  const forest: Species[] = ['fir','spruce','spruce','fir','amber','oak','rowan','spruce']
+  const tree = (x: number, y: number, scale: number, name: Species) => {
+    if (items.some(a => Math.hypot(x - a.x, y - a.y) < (.89 * a.radius + .5 * scale))) return false
+    add(name, x, y, scale, random() * 6)
+    return true
+  }
+  tree(-10.12, -2.67, .95, 'amber')
+  tree(7.69, 7.29, 1.17, 'rowan')
+  tree(-2.7, -.05, 1.05, 'amber')
+  tree(1.28, 1.76, .9, 'oak')
+  tree(10.77, -.96, .78, 'amber')
+  tree(7.51, -7.75, .68, 'rowan')
+  for (const [x, y, w, h, n] of groves) {
+    let placed = 0
+    for (let trial = 0; trial < 50 && placed < n; trial++) {
+      const u = x + (random() * 2 - 1) * w, v = y + (random() * 2 - 1) * h
+      const scale = (.49 + random() * .58) * (v < -5 ? .75 : 1)
+      if (Math.abs(u) > 15.03 || Math.abs(v) > 8.87) continue
+      if (tree(u, v, scale, forest[Math.floor(random() * forest.length)]!)) placed++
+    }
+  }
+  for (const [x, y, length, angle] of [
+    [-14, 2, 3, 1.6], [-7.46, 3.14, 4, -.19], [-6.84, -.21, 3, -.19],
+    [-11.26, -7.85, 6, .1], [-4.6, -7.41, 2.4, -.34], [1, -8.27, 5.8, .12],
+    [8, -3.41, 2.5, .1], [10.7, 1.68, 2, 1.29], [12.6, 7.31, 2.2, 0],
+    [.14, 6.41, 1.62, 0], [1.93, 7.7, .7, 0], [8.26, 5.97, 2.3, .22],
+    [-12.3, 8.6, 6.6, 0], [6.9, -2.04, 2, -.31],
+  ] as const) {
+    for (let i = 0; i < length; i += .42 + .24 * random()) {
+      add(random() < .32 ? 'rock' : 'bush', x + Math.cos(angle) * i, y + Math.sin(angle) * i + random() * .38,
+        .38 + random() * .62, i)
+    }
+  }
+  for (let i = 0; i < 21; i++) {
+    const a = i * 2.411
+    if (Math.cos(a) > .87 || (Math.sin(a) < -.37 && Math.cos(a) < 0)) continue
+    add(i % 3 ? 'rock' : 'bush', 4.8 + Math.cos(a) * 3.36, Math.sin(a) * 2.24, .28 + .49 * random(), a, -.06)
+  }
+  for (let i = 0; i < 220; i++) {
+    const x = random() * 29.8 - 14.9, y = random() * 17.5 - 8.75
+    if (((x - 4.8) / 3.8) ** 2 + (y / 2.4) ** 2 < 1 || (x > 7 && Math.abs(y) < 1.24) ||
+      (Math.abs(x + 5.55) < 2.54 && Math.abs(y + 3.06) < 1.6) ||
+      (Math.abs(x - 4.6) < 2.54 && Math.abs(y - 7.28) < 1.6)) continue
+    add(random() < .34 ? 'poppy' : 'flowers', x, y, random() * .58 + .55, random() * 6)
+  }
+  return items
+}
+
+function blocksTrain(p: Item, plan: Plan) {
+  if (p.z > 2 || p.name === 'tunnel') return false
+  const margin = p.radius * .78 + .72
+  return plan.edges.some(e => e.samples.some(t => {
+    const x = p.x - t.x / 1000, y = p.y - t.y / 1000
+    return x * x + y * y < margin ** 2
+  }))
+}
+
+type Patch = { batch: LayerBatch; box: Box3; items: Item[]; active: Item[]; tunnel: boolean }
+export class Scenery {
+  private patches: Patch[] = []
+
+  constructor(scene: Scene, tint: Vector3, page: Texture) {
+    const cells = new Map<string, Item[]>()
+    for (const p of planting()) {
+      const key = p.z > 2 || p.name === 'tunnel' ? 'tunnel' : Math.floor(p.x / 8) + ',' + Math.floor(p.y / 6)
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key)!.push(p)
+    }
+    for (const [key, items] of cells) {
+      const cap = items.reduce((n, p) => n + models.get(p.name)!.layers.length, 0)
+      const batch = new LayerBatch(page, cap, tint)
+      const box = new Box3()
+      for (const p of items) {
+        const r = p.radius + .2
+        box.min.x = Math.min(box.min.x, p.x - r)
+        box.min.y = Math.min(box.min.y, p.y - r)
+        box.max.x = Math.max(box.max.x, p.x + r)
+        box.max.y = Math.max(box.max.y, p.y + r)
+      }
+      box.min.z = -.2
+      box.max.z = 6
+      scene.add(batch.mesh)
+      this.patches.push({ batch, box, items, active: [], tunnel: key === 'tunnel' })
+    }
+  }
+
+  rebuild(plan: Plan) {
+    for (const cell of this.patches) {
+      const next = cell.items.filter(p => !blocksTrain(p, plan))
+      if (next.length === cell.active.length && next.every((p, i) => p === cell.active[i])) continue
+      cell.active = next
+      cell.batch.count = 0
+      for (const p of next) cell.batch.stack(models.get(p.name)!, p, p.scale)
+      cell.batch.upload()
+    }
+  }
+
+  cull(frustum: Frustum, cutaway: boolean, yaw: number, fx: Effects, scenery: boolean, focus: Vector3) {
+    let layers = 0
+    for (const cell of this.patches) {
+      const mesh = cell.batch.mesh
+      mesh.visible = (scenery || cell.tunnel) && frustum.intersectsBox(cell.box)
+      if (!mesh.visible) continue
+      if (cell.tunnel) cell.batch.cutaway(cutaway ? 5.1 : 0, Math.cos(yaw))
+      cell.batch.reveal(focus)
+      layers += cell.batch.count
+      for (const p of cell.active) {
+        if (cell.tunnel && cutaway && p.z > 2) continue
+        if (p.name === 'flowers' || p.name === 'poppy') continue
+        const r = p.radius
+        const fir = p.name === 'spruce' || p.name === 'fir'
+        fx.shadow(p.x, p.y, p.z, r * 2.66, r * 2.38, 0, .46)
+        if (r > .47) fx.shadow(p.x + r * .77, p.y + r * .36, p.z,
+          r * (fir ? 4.2 : 3.5), r * 2.35, .46, .34)
+      }
+    }
+    return layers
+  }
+
+  dispose() { for (const cell of this.patches) cell.batch.dispose() }
+}

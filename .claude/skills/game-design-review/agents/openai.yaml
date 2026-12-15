@@ -1,0 +1,5 @@
+interface:
+  display_name: "Game Design Review"
+  short_description: "Review a game design for risks and consistency"
+policy:
+  allow_implicit_invocation: false

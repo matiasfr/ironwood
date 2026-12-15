@@ -1,0 +1,116 @@
+"""Hand-authored landscape for Willowmere. Source coordinates use metres, Z up.
+Generates horizontal terrain and tiny scenery slices offline, never at launch.
+"""
+import math
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+
+def rgba(hexcolor):
+    return [int(hexcolor[i:i+2], 16) for i in (0, 2, 4)] + [255]
+
+
+def palette(*colors):
+    return np.array([rgba(c) for c in colors], dtype=np.uint8)
+
+
+def noise(rng, h, w, scale):
+    cols, rows = math.ceil(w / scale), math.ceil(h / scale)
+    field = rng.normal(size=(rows, cols)).astype(np.float32)
+    return np.array(Image.fromarray(field).resize((w, h), Image.Resampling.BILINEAR))
+
+
+def path_distance(x, y, points):
+    d = np.full_like(x, 99.)
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        dx, dy = bx - ax, by - ay
+        t = np.clip(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1)
+        d = np.minimum(d, np.hypot(x - ax - dx * t, y - ay - dy * t))
+    return d
+
+
+def meadow():
+    rng = np.random.default_rng(1830)
+    h, w = 296, 496
+    j, i = np.indices((h, w))
+    x, y = (i + .5 - w / 2) / 16, (h / 2 - j - .5) / 16
+    slope, patch, small, speck = [noise(rng, h, w, k) for k in (58, 16, 4, 1)]
+    lake = (np.hypot((x - 4.8) / 3.15, y / 2.04) - 1) * 2.1
+    stream = np.maximum(6.5 - x, abs(y - .10 - .22 * np.sin((x - 8) * 2)) - .69)
+    bank = np.minimum(lake, stream) + .12 * patch + .06 * small + .02 * speck
+    tone = slope * .82 + .62 * patch + .35 * small + .14 * speck + .26 * np.sin(x * 1.5 - y)
+    tone += np.clip(.6 - abs(y + 5.25) / 3, 0, .5)
+    tone -= np.maximum(0, .9 - abs(bank)) + np.clip((abs(y) - 7.5) * .43, 0, .8)
+    grass = palette('5b814d', '729553', '87a455', '98af59', 'a8bb60', 'bac868', 'cad374')
+    ground = grass[np.digitize(tone, [-1.6, -.95, -.25, .4, 1.1, 1.7])]
+    # Golden pasture on either side of the station footpaths.
+    for cx, cy, w2, h2, angle in [(9.1, 2.7, 1.35, .93, .11), (-9.17, 7.22, 1.7, .98, -.10)]:
+        u, v = x - cx + (y - cy) * angle, y - cy - (x - cx) * angle
+        field = (abs(u) < w2) & (abs(v) < h2)
+        straw = palette('a07635', 'c5943e', 'd9a844', 'ebc457', 'f5d87a')
+        furrow = np.floor((u + 10) * 16) % 5 + small * .8
+        ground[field] = straw[np.clip(furrow[field], 0, 4).astype(int)]
+    trails = [
+        ([(-8.4, -2.1), (-10, -1.2), (-10.5, -.27), (-15.5, -.27)], .27),
+        ([(-4.1, -3.9), (-2.7, -3.6), (-1.9, -2.45), (-1.5, -.7), (-.45, .3),
+          (-.3, 1.2), (.85, 2.66), (2.4, 3.6), (3.25, 4.37), (3.25, 6.2)], .33),
+        ([(-1.9, -2.45), (-.5, -2.17), (1.6, -2.6), (2.36, -1.97)], .19),
+        ([(-1.5, -.7), (-4.7, .26), (-7.15, .38), (-9, -1.6)], .18),
+        ([(6.4, 6.6), (7.6, 6.76), (9.75, 7.76), (10.6, 9.3)], .22),
+    ]
+    paths = np.minimum.reduce([path_distance(x, y, p) - size for p, size in trails]) + .036 * (small + speck)
+    pebbles = palette('af874e', 'caa467', 'daba7a', 'e3c688', 'ebd198')
+    worn = np.digitize(patch * .4 + speck * .64 - np.maximum(paths + .08, 0) * 14, [-1.3, -.62, .13, .94])
+    ground[paths < .07] = pebbles[worn[paths < .07]]
+    # A few miniature wildflower patches and sunlit grass flecks.
+    for _ in range(1300):
+        py, px = rng.integers([2, 2], [h - 3, w - 3])
+        if bank[py, px] < .18 or paths[py, px] < .05:
+            continue
+        for _ in range(rng.integers(2, 7)):
+            dy, dx = rng.integers(-2, 3, size=2)
+            ground[py + dy, px + dx] = grass[rng.choice((1, 2, 4, 5, 6))]
+    # The water lies four steps below turf. Separate bank strata preserve its
+    # silhouette even at a grazing angle through the timber trestle.
+    blues = palette('276c79', '307e88', '36949a', '46a5a4', '62b7ad', '86c5b3', 'b8d8b1')
+    water = blues[np.digitize(bank + .085 * patch + .044 * small, [-1.2, -.84, -.59, -.34, -.23, -.11])]
+    for _ in range(1800):
+        py, px = rng.integers([1, 1], [h - 1, w - 6])
+        if bank[py, px] > -.25:
+            continue
+        water[py, px:px+rng.integers(1, 6)] = rgba(rng.choice(('71cfca', '8ad9c5', 'e6f4ce', '4ebabe')))
+    layers = np.zeros((5, h, w, 4), np.uint8)
+    layers[0] = water
+    layers[0, bank > .6] = 0
+    for z, rim in enumerate(('896341', 'bc985b', 'dfbf7d'), start=1):
+        layers[z, (bank >= .04 * (z - 1)) & (bank <= .67)] = rgba(rim)
+    layers[4, bank >= .12] = ground[bank >= .12]
+    layers[4, (bank >= .12) & (bank < .25)] = rgba('e1ca84')
+    return layers
+
+
+def wood(output: Path):
+    rng = np.random.default_rng(1849)
+    h, w = 80, 1024
+    y, x = np.indices((h, w))
+    veins = y + 1.3 * np.sin(x * .024 + y * .075) + .88 * np.sin(x * .013 - y * .18)
+    disorder = noise(rng, h, w, 4) * .4 + noise(rng, h, w, 22) * 1.5
+    grain = np.sin(veins * 1.56 + disorder) + np.cos(veins * .6 + disorder) * .42
+    grain += rng.normal(size=(h, w)) * .15 + np.sin(veins * .23 + 2) * .67
+    colors = np.array([145., 79., 41.]) + grain[..., None] * np.array([12, 9, 5])
+    Image.fromarray(np.clip(colors, 0, 255).astype(np.uint8)).save(output / "walnut.png")
+
+
+def landscape(Page, output):
+    from props import plants, buildings
+
+    terrain = Page(1000)
+    terrain.add("meadow", meadow(), 16, pivot=[248, 148, 4.75])
+    terrain.save("terrain")
+    wood(output)
+    decor = Page(1024)
+    buildings(decor)
+    plants(decor)
+    decor.save("decor")

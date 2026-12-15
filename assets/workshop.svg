@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="wall" x2="0" y2="1">
+   <stop stop-color="#39251c"/><stop offset=".43" stop-color="#624329"/><stop offset="1" stop-color="#261b18"/>
+  </linearGradient>
+  <linearGradient id="desk" x2=".36" y2="1">
+   <stop stop-color="#b17041"/><stop offset=".58" stop-color="#6d4025"/><stop offset="1" stop-color="#38211a"/>
+  </linearGradient>
+  <linearGradient id="glass" x2="0" y2="1">
+   <stop stop-color="#fff3c9"/><stop offset=".59" stop-color="#ffc868"/><stop offset="1" stop-color="#b08445"/>
+  </linearGradient>
+  <radialGradient id="sun">
+   <stop stop-color="#fff3ce" stop-opacity=".8"/><stop offset=".39" stop-color="#ffb54e" stop-opacity=".27"/><stop offset="1" stop-color="#ffab47" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="blur" x="-.06" y="-.08" width="1.12" height="1.16"><feGaussianBlur stdDeviation="11"/></filter>
+  <g id="books">
+    <rect width="410" height="129" fill="#221811"/><path d="M0 123H416" stroke="#8b5331" stroke-width="13"/>
+    <path fill="#755234" d="M6 12h24v105H6zM33 22h18v97H33zM55 9h24v111H55z"/>
+    <path fill="#4c5c44" d="M83 29h34v92H83zM120 20h18v101h-18zM142 8h20v111h-20z"/>
+    <path fill="#963e29" d="m164 11 25-4 28 109-27 6zM281 33h22v88h-22zM306 18h29v101h-29z"/>
+    <path d="M234 113h41M230 100h48M342 107h48M340 83h49" stroke="#c28f59" stroke-width="9"/>
+    <path d="M12 45h54m103-13h19m100 25h39" stroke="#dbab60" stroke-width="6"/>
+    <rect x="-16" y="-13" width="21" height="156" fill="#3c2518"/>
+  </g>
+  <g id="boards">
+    <path stroke="#2d1913" stroke-width="12" d="M-120 42H1990M-120 139H1990M-120 248H1990M-120 372H1990M-120 514H1990M-120 679H1990M-120 880H1990"/>
+    <path stroke="#d4894b" stroke-width="6" d="M-120 32H1990M-120 127H1990M-120 236H1990M-120 359H1990M-120 501H1990M-120 663H1990M-120 861H1990"/>
+  </g>
+ </defs>
+ <rect width="1600" height="1000" fill="url(#wall)"/>
+ <g filter="url(#blur)">
+   <path stroke="#553722" stroke-width="16" d="M0 48H1610M0 213H1610M0 387H1610"/>
+   <g transform="translate(-224 -34)">
+    <use xlink:href="#books"/><use xlink:href="#books" y="144"/><use xlink:href="#books" y="288"/>
+   </g>
+   <g transform="translate(1090 -49)">
+    <use xlink:href="#books"/><use xlink:href="#books" y="138"/><use xlink:href="#books" y="276"/>
+    <use xlink:href="#books" x="411"/><use xlink:href="#books" x="411" y="138"/><use xlink:href="#books" x="411" y="276"/>
+   </g>
+   <rect x="233" y="-55" width="400" height="345" rx="4" stroke="#3b251d" stroke-width="46" fill="url(#glass)"/>
+   <path d="M220 77H656M226 199H655M330 -42V294M433 -42V294M544 -42V294" stroke="#6c4020" stroke-width="22"/>
+   <path d="M179 296H648M223 4V340M646 0V326" stroke="#874e29" stroke-width="32"/>
+   <path d="M700 -34h308v221H700z" stroke="#ac7642" stroke-width="28" fill="#311c16"/>
+   <path d="M729 -25h248v185H729z" fill="#aa8d61"/>
+   <path d="M732 100 801 53l38 12 56-42 77 64v75H732" fill="#55533d"/>
+   <path d="M-180 377 527 229 1794 360v866H-180Z" fill="url(#desk)"/>
+   <g transform="translate(-75 305) rotate(6)" opacity=".67"><use xlink:href="#boards"/></g>
+   <g opacity=".74">
+    <path d="M384 165 100 840 177 816 448 177zM487 160 214 798 289 791 520 175Z" fill="#ffbf71" opacity=".3"/>
+    <ellipse cx="420" cy="114" rx="620" ry="493" fill="url(#sun)"/>
+   </g>
+   <g transform="translate(1440 242)">
+    <ellipse rx="129" ry="99" cy="43" fill="url(#sun)"/>
+    <path d="M0 28v98M-51 130H55" stroke="#a97336" stroke-width="15"/>
+    <path d="M-86 29Q-77-38 0-38t80 67Z" fill="#274538"/>
+    <ellipse rx="81" ry="13" cy="29" fill="#ffda80"/>
+   </g>
+   <g transform="translate(5 570) rotate(-15)">
+     <ellipse rx="118" ry="78" fill="#230f0b" opacity=".7"/><ellipse rx="99" ry="56" cy="-31" fill="#a0714f"/>
+     <path d="M66-98q93-5 21 67" stroke="#b68a57" fill="none" stroke-width="21"/>
+     <path d="M-66-111h137v72Q2 6-64-39Z" fill="#be9566"/><ellipse rx="68" ry="38" cy="-110" fill="#56321c" stroke="#dfb379" stroke-width="12"/>
+   </g>
+ </g>
+</svg>

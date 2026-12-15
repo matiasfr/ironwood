@@ -1,0 +1,250 @@
+import { type Point, dist2, mmLength, point, quantize, sub, unit, dot, clamp } from '../sim/geometry.ts'
+import {
+  anchor, type Edge, type Edit, type Target, type Proposal, gap,
+  incident, location, propose, section, minLength, type Plan,
+} from '../sim/network.ts'
+import { type Session } from '../session/session.ts'
+import { type View } from '../render/camera.ts'
+import { railHeight } from '../render/track.ts'
+
+export type Mode = 'view' | 'build' | 'adjust' | 'remove'
+export type Handle = 'from' | 'to' | 'bend'
+export const modeNames: Record<Mode, string> = { view: 'Pan', build: 'Lay track', adjust: 'Adjust', remove: 'Remove' }
+
+export function marker(view: View, p: Point & { z?: number }) {
+  return view.project(p.x / 1000, p.y / 1000, railHeight + (p.z ?? 0) / 1000)
+}
+
+export function ends(plan: Plan) {
+  return plan.anchors.filter(n => incident(plan, n.id).length < 2)
+}
+
+export function nearestEdges(view: View, plan: Plan, screen: Point, radius = 16) {
+  const hits: { edge: Edge; index: number; distance: number }[] = []
+  for (const edge of plan.edges) {
+    let distance = radius ** 2, index = -1
+    for (let i = 0; i < edge.samples.length; i++) {
+      const p = edge.samples[i]!
+      const d = dist2(screen, marker(view, p))
+      if (d < distance) { distance = d; index = i }
+    }
+    if (index !== -1) hits.push({ edge, index, distance })
+  }
+  return hits.sort((a, b) => a.distance - b.distance)
+}
+
+export function pick(view: View, plan: Plan, screen: Point, radius: number): Target {
+  // Unfinished ends have larger magnets than existing junctions. All hit
+  // distances are measured in CSS pixels, independent of the render target.
+  let closest: string | undefined
+  let best = Infinity
+  for (const n of plan.anchors) {
+    const d = dist2(screen, marker(view, n))
+    if (d < best && d <= (incident(plan, n.id).length < 2 ? radius : radius * 0.65) ** 2) {
+      closest = n.id
+      best = d
+    }
+  }
+  if (closest) return closest
+  const hit = nearestEdges(view, plan, screen, radius * 0.55)[0]
+  if (hit && !hit.edge.fixed) {
+    const p = hit.edge.samples[hit.index]!
+    if (mmLength(p, hit.edge.samples[0]!) < minLength) return hit.edge.a
+    if (mmLength(p, hit.edge.samples.at(-1)!) < minLength) return hit.edge.b
+    return { edge: hit.edge.id, index: hit.index }
+  }
+  const p = view.ground(screen.x, screen.y, railHeight)
+  return point(quantize(p.x * 1000), quantize(p.y * 1000))
+}
+
+export class Editor {
+  session: Session
+  mode: Mode = 'build'
+  start?: Target
+  edit?: Edit
+  preview?: Proposal
+  handle: Handle = 'bend'
+  cursor?: Point
+  hover?: Target
+  ambiguous: Edge[] = []
+  note = ''
+  update: () => void
+
+  constructor(session: Session, update: () => void) {
+    this.session = session
+    this.update = update
+  }
+
+  get plan() { return this.session.plan }
+  get curve() { return this.preview?.edge }
+  get open() { return ends(this.plan) }
+  get pending() { return this.start !== undefined || !!this.edit || !!this.ambiguous.length }
+
+  clear() {
+    this.note = ''
+    this.edit = this.preview = this.start = this.hover = undefined
+    this.handle = 'bend'
+    this.ambiguous = []
+    this.cursor = undefined
+  }
+
+  select(mode: Mode) {
+    if (!this.session.planning) return
+    this.clear()
+    this.mode = mode
+    this.update()
+  }
+
+  cancel() {
+    this.select(this.pending ? this.mode : 'view')
+  }
+
+  prepare(edit: Edit) {
+    if (!this.session.planning) return
+    this.note = ''
+    this.ambiguous = []
+    this.cursor = undefined
+    this.start = edit.kind === 'build' ? edit.from : undefined
+    this.edit = edit
+    this.preview = propose(this.plan, edit)
+    this.update()
+  }
+
+  begin(target: Target) {
+    if (!this.session.planning) return
+    this.mode = 'build'
+    if (this.start === undefined) {
+      const cursor = this.cursor
+      this.clear()
+      this.cursor = cursor
+      this.start = target
+      this.update()
+    } else {
+      const a = location(this.plan, this.start), b = location(this.plan, target)
+      if (a && b && dist2(a, b) < 100 ** 2) { this.clear(); this.update(); return }
+      this.prepare({ kind: 'build', from: this.start, to: target, bend: 0 })
+    }
+  }
+
+  inspect(edge: Edge) {
+    if (edge.fixed) {
+      this.note = edge.name + ' is fixed. Choose another section.'
+      this.ambiguous = []
+      this.update()
+      return
+    }
+    this.prepare(this.mode === 'remove' ? { kind: 'remove', id: edge.id } :
+      { kind: 'reshape', id: edge.id, bend: edge.bend })
+  }
+
+  junction() {
+    if (!this.session.planning) return
+    this.clear()
+    this.mode = 'build'
+    const candidates = this.plan.edges.filter(e => !e.fixed).sort((a, b) => b.length - a.length)
+    const main = candidates.find(e => (e.a === 'west' && e.b === 'east') || (e.b === 'west' && e.a === 'east'))
+    if (!main && !this.session.routes.length) {
+      this.note = 'Close the gap first, then add a passing loop.'
+    } else {
+      for (const edge of main ? [main, ...candidates.filter(e => e !== main)] : candidates) {
+        for (const bend of [-1400, 1400, -1300, 1300]) {
+          const edit = { ...gap, from: edge.a, to: edge.b, bend }
+          if (!propose(this.plan, edit).ok) continue
+          this.start = edit.from
+          this.prepare(edit)
+          return
+        }
+      }
+      this.note = 'Start on an existing rail to draw a new branch.'
+    }
+    this.update()
+  }
+
+  handles() {
+    const edit = this.edit, edge = this.curve
+    if (!edit || edit.kind === 'remove') return []
+    const result: { id: Handle; at: Point }[] = []
+    if (edge?.length) result.push({ id: 'bend', at: edge.samples[Math.floor(edge.samples.length / 2)]! })
+    if (edit.kind === 'build') {
+      result.push({ id: 'from', at: location(this.plan, edit.from)! }, { id: 'to', at: location(this.plan, edit.to)! })
+    }
+    return result
+  }
+
+  nextHandle(dir: number) {
+    const handles = this.handles()
+    if (!handles.length) return
+    const i = handles.findIndex(h => h.id === this.handle)
+    this.handle = handles[(i + dir + handles.length) % handles.length]!.id
+    this.note = ''
+    this.update()
+  }
+
+  moveHandle(target: Target, world: Point) {
+    const edit = this.edit
+    if (!edit || edit.kind === 'remove') return
+    if (edit.kind === 'build' && this.handle !== 'bend') {
+      this.prepare({ ...edit, [this.handle]: target })
+      return
+    }
+    const e = this.curve
+    if (!e || !e.length) return
+    const a = e.samples[0]!, b = e.samples.at(-1)!
+    const mid = e.samples[Math.floor(e.samples.length / 2)]!
+    const n = unit(point(a.y - b.y, b.x - a.x))
+    const bend = clamp(quantize(edit.bend + dot(n, sub(world, mid)) / 1000), -6000, 6000)
+    if (edit.bend !== bend) this.prepare({ ...edit, bend })
+  }
+
+  nudge(dir: number, fine = false) {
+    const edit = this.edit
+    if (!edit || edit.kind === 'remove') return
+    if (edit.kind === 'build' && this.handle !== 'bend') {
+      const targets = this.plan.anchors
+      const pos = targets.findIndex(n => n.id === edit[this.handle as 'from' | 'to'])
+      this.prepare({ ...edit, [this.handle]: targets[(pos + dir + targets.length) % targets.length]!.id })
+    } else {
+      this.prepare({ ...edit, bend: clamp(edit.bend + dir * (fine ? 100 : 200), -6000, 6000) })
+    }
+  }
+
+  confirm() {
+    if (!this.edit || !this.session.planning || !this.preview?.ok) return
+    const edit = this.edit
+    this.clear()
+    this.mode = 'view'
+    const error = this.session.commit(edit)
+    if (error) this.note = error
+    this.update()
+  }
+
+  history(action: 'undo' | 'redo' | 'reset') {
+    if (!this.session.planning) return
+    this.clear()
+    this.session[action]()
+    this.mode = this.open.length ? 'build' : 'view'
+    this.update()
+  }
+
+  snapNext(dir: number) {
+    if (!this.session.planning || this.edit) return
+    const open = this.open
+    const all = [...open, ...this.plan.anchors.filter(n => !open.includes(n))]
+    const i = all.findIndex(n => this.cursor && dist2(n, this.cursor) < 100 ** 2)
+    const node = all[(i < 0 ? (dir > 0 ? 0 : all.length - 1) : (i + dir + all.length) % all.length)]!
+    this.cursor = anchor(this.plan, node.id)
+    this.hover = node.id
+    this.note = 'Snapped to ' + this.describe(node.id) + '.'
+    this.update()
+  }
+
+  describe(id: string) {
+    if (id === 'west') return 'left track end'
+    if (id === 'east') return 'right track end'
+    return incident(this.plan, id).map(s => s.name).join(' and ') || id
+  }
+
+  get selectedEdge() {
+    return this.edit && this.edit.kind !== 'build' ? section(this.plan, this.edit.id) : undefined
+  }
+}

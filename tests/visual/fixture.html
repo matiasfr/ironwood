@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ironwood · Engineering fixture</title>
+    <link rel="icon" href="/assets/ironwood.svg" />
+    <style>
+      body { margin: 0; overflow: hidden; background: #33251b }
+      canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated }
+      #hashes { position: absolute; left: -10000px }
+      .marker { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; background: #ffe292; color: #173e32; border: 2px solid #214237; padding: 0 }
+      .marker::before { content: '▲'; font: 700 14px/1 sans-serif }
+      .marker[data-queue]::after { content: attr(data-queue); background: #233736; color: #fff; border: 1px solid; position: absolute; font: bold 12px/1 sans-serif; padding: 2px 4px; border-radius: 8px }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="Engineering fixture"></canvas>
+    <output id="hashes"></output>
+    <script type="module" src="./fixture.ts"></script>
+  </body>
+</html>

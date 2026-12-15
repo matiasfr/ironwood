@@ -1,0 +1,143 @@
+import { type Controls, keyName } from '../input/controls.ts'
+import { type Mode, modeNames } from '../input/editor.ts'
+import { MapLayer } from './map.tsx'
+import { Crest, Icon, type SymbolName } from './icons.tsx'
+import { Drawer } from './panels.tsx'
+
+export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
+  icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
+}) {
+  return <button type="button" class={'tool ' + extra} title={label} aria-label={label}
+    onClick={run} disabled={disabled} aria-pressed={active}>
+    <Icon name={icon}/>{text && <span>{text}</span>}
+  </button>
+}
+
+function Planning({ game }: { game: Controls }) {
+  const e = game.editor, s = game.session
+  const preview = e.preview
+  if (e.ambiguous.length) return <div class="dock plaque pick-list">
+    <span>Which track?</span>
+    {e.ambiguous.map(edge => <button class="choice" key={edge.id} onClick={() => e.inspect(edge)}>{edge.name}</button>)}
+    <Tool icon="close" label="Cancel" run={() => e.cancel()}/>
+  </div>
+  if (e.edit && preview) {
+    const remove = e.edit.kind === 'remove'
+    const bend = e.edit.kind !== 'remove' ? e.edit.bend : 0
+    return <div class="dock plaque edit-dock">
+      <Tool icon="close" label="Cancel edit" run={() => e.cancel()}/>
+      {remove ? <span class="length">{e.curve?.name}</span> : <>
+        <Tool icon="previous" label="Nudge left" run={() => { e.nudge(-1); game.frameEdit() }}/>
+        <button class="bend" onClick={() => {
+          if (e.handle !== 'bend') { e.handle = 'bend'; game.updateUI() }
+          else if (e.edit && e.edit.kind !== 'remove') e.prepare({ ...e.edit, bend: 0 })
+        }} title={e.handle === 'bend' ? 'Reset bend' : 'Select bend'}
+          aria-label={e.handle === 'bend' ? 'Reset bend' : 'Select bend'}>
+          {e.handle === 'bend' ? (bend === 0 ? 'Default' : (bend / 1000).toFixed(1) + ' m') : e.handle === 'from' ? 'Start' : 'Finish'}
+          <small>{e.handle === 'bend' ? 'Bend' : 'End point'}</small>
+        </button>
+        <Tool icon="chevron" label="Nudge right" run={() => { e.nudge(1); game.frameEdit() }}/>
+        {e.curve && <span class="length">{(e.curve.length / 1000).toFixed(1)} m</span>}
+      </>}
+      <Tool icon={remove ? 'remove' : 'check'} label={remove ? 'Confirm removal' : 'Confirm track'}
+        text={remove ? 'Remove' : 'Confirm'} run={() => e.confirm()} disabled={!preview.ok} extra={'confirm' + (remove ? ' danger' : '')}/>
+    </div>
+  }
+  return <nav aria-label="Track tools" class="dock plaque">
+    {(['view', 'build'] as Mode[]).map(mode =>
+      <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
+    <Tool icon="junction" label="Add junction" text="Junction" run={() => game.junction()}/>
+    {(['adjust', 'remove'] as Mode[]).map(mode =>
+      <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
+    <i/>
+    <Tool icon="undo" label="Undo" disabled={!s.canUndo} run={() => game.history('undo')}/>
+    <Tool icon="redo" label="Redo" disabled={!s.canRedo} run={() => game.history('redo')}/>
+    <Tool icon="reset" label="Reset railway" disabled={s.plan === s.initial.plan} run={() => game.history('reset')}/>
+  </nav>
+}
+
+function status(game: Controls) {
+  const e = game.editor, s = game.session
+  if (!s.planning) {
+    if (s.phase === 'paused') return 'Paused · Inspect the line'
+    if (s.run?.dwell) return 'Chestnut at Pine Ridge'
+    return 'Chestnut to ' + (s.run?.stops.length === 1 ? 'Pine Ridge' : 'Alderbrook')
+  }
+  if (e.note) return e.note
+  if (e.preview && !e.preview.ok) return e.preview.reason
+  if (e.edit?.kind === 'remove') return 'Remove this section?'
+  if (e.edit && e.handle !== 'bend') return e.handle === 'from' ? 'Move the starting point' : 'Move the end point'
+  if (e.edit) return 'Adjust the bend, then confirm'
+  if (e.start !== undefined) return e.open.some(n => n.id === e.start) ? 'Choose the other track end' : 'Choose the end of your track'
+  if (e.mode === 'remove') return 'Select a section to remove'
+  if (e.mode === 'adjust') return 'Select a section to reshape'
+  if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
+  if (s.completed) return 'Circuit complete · Back at Alderbrook'
+  if (s.routes.length) return 'Circuit ready · Pull the lever'
+  return 'Connect the two track ends'
+}
+
+function Lever({ game }: { game: Controls }) {
+  const s = game.session
+  const ready = s.routes.length && !game.editor.pending
+  const label = s.planning ? 'Dispatch' : s.phase === 'paused' ? 'Resume' : 'Pause'
+  return <button class={'lever plaque ' + (!s.planning ? 'pulled' : ready ? 'ready' : 'locked')}
+    onClick={() => game.dispatch()} aria-label={label} aria-disabled={s.planning && !ready}
+    title={s.planning && !ready ? 'Complete the circuit to dispatch' : label + ' (' + keyName(game.bindings.dispatch) + ')'}>
+    <span class="escutcheon" aria-hidden="true"><span class="channel"/><span class="arm"><i/></span><span class="pivot"/></span>
+    <span class="lever-caption"><strong>{label}</strong><small>{s.planning ? ready ? 'Ready' : 'Track open' : 'Viewing'}</small></span>
+  </button>
+}
+
+export function Interface({ game }: { game: Controls }) {
+  const s = game.session, e = game.editor, v = game.view
+  const warning = e.preview && !e.preview.ok
+  return <>
+    <span id="instructions" class="sr">{keyName(game.bindings.snap)} cycles snap points. Enter selects each end, then confirms.{' '}
+      {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape cancels.{' '}
+      {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
+    <MapLayer game={game}/>
+    <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>Willowmere · 1830</small></div></header>
+    <nav class="menus plaque" aria-label="Table menu">
+      <Tool icon="network" label="Railway list" run={() => game.togglePanel('network')}/>
+      <Tool icon={!game.sound.available || game.sound.muted ? 'mute' : 'sound'} disabled={!game.sound.available}
+        label={!game.sound.available ? 'Sound unavailable' : game.sound.muted ? 'Unmute' : 'Mute'} run={() => game.mute()}/>
+      <Tool icon="help" label="How to play" run={() => game.togglePanel('help')}/>
+      <Tool icon="settings" label="Settings" run={() => game.togglePanel('settings')}/>
+    </nav>
+    <div class={'objective' + (warning ? ' warning' : '')}>
+      <Icon name={warning ? 'close' : s.planning ? e.pending || !s.routes.length ? 'build' : 'check' : 'train'} size={20}/>
+      <span role="status" aria-live="polite">{status(game)}</span>
+      {e.start !== undefined && !e.edit && <button onClick={() => e.cancel()} aria-label="Cancel start"><Icon name="close" size={17}/></button>}
+      {s.planning && !e.pending && s.routes.length > 1 &&
+        <button class="route-choice" onClick={() => s.choose((s.choice + 1) % s.routes.length)}>
+          Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
+        </button>}
+    </div>
+    <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
+      onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
+    <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">
+      <Tool icon="follow" label="Follow Chestnut" active={v.follow} run={() => game.follow()}/>
+      <Tool icon="fit" label="Fit table" run={() => game.home()}/>
+      <i/>
+      <Tool icon="plus" label="Zoom in" run={() => v.magnify(1.3)}/>
+      <Tool icon="minus" label="Zoom out" run={() => v.magnify(1 / 1.3)}/>
+    </nav>
+    <nav class={'rotation plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Rotate table">
+      <Tool icon="left" label="Rotate left" run={() => game.rotate(-1)}/>
+      <Tool icon="right" label="Rotate right" run={() => game.rotate(1)}/>
+    </nav>
+    {s.planning ? <Planning game={game}/> : <nav class="dock plaque playback" aria-label="Playback">
+      <Tool icon="follow" label="Follow train" text="Follow" active={v.follow} run={() => game.follow()}/>
+      <i/>
+      {([1, 2, 4] as const).map(n => <button key={n} class="tool" aria-pressed={s.speed === n}
+        title={n + '× speed'} onClick={() => s.setSpeed(n)}>{n}×</button>)}
+      <i/>
+      <Tool icon="end" label="End run" text="End run" run={() => s.end()}/>
+      <progress value={s.run?.distance} max={s.run?.route.length} aria-label="Circuit progress"/>
+    </nav>}
+    <Lever game={game}/>
+    {game.panel && <Drawer game={game} panel={game.panel}/>}
+    {game.lost && <div class="loading plaque" role="alert">Graphics paused. Restoring the table…</div>}
+  </>
+}

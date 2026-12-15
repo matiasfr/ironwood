@@ -1,0 +1,12 @@
+{
+  "wrong-planner-jit": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "C:\\Python314\\python.exe ./hooks/jit_router.py",
+        "timeout": 2
+      }
+    ]
+  }
+}

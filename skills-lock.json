@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "brainstorm": {
+      "commit": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+      "computedHash": "02bcf9296fc2528565ef1e0eda9a8f554a3c1803bf5f915a39146ecaf7c70d07",
+      "skillPath": ".claude/skills/brainstorm/SKILL.md",
+      "source": "Donchitos/Claude-Code-Game-Studios",
+      "sourceType": "github"
+    },
+    "game-design-review": {
+      "commit": "a99ad513b438021ed384c60b0a6bdf650afe0a2a",
+      "computedHash": "9f4ba0e83cbba9db099f5f1edca5703ca3fa376377e1b46868858cfc3d54f6fc",
+      "skillPath": "SkillHub/skills/game-design-review/SKILL.md",
+      "source": "NVlabs/Skill2Env",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "665a2d04a818b88e57e5f535f958794134857c25",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "665a2d04a818b88e57e5f535f958794134857c25",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "handoff": {
+      "commit": "665a2d04a818b88e57e5f535f958794134857c25",
+      "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "sprite-stacking-stack": {
+      "commit": "e7fd434cec6b31982148a5e0b7bde4e1b89a05b4",
+      "computedHash": "aeca854215c5d9de64090f0b276cf388defd8cb93c7a2a9c6acde9fb751cbd6f",
+      "skillPath": "skills/sprite-stacking-stack/SKILL.md",
+      "source": "wrong-nebula/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

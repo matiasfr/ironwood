@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.vite/
+__pycache__/
+*.tsbuildinfo
+.local/
+tools/bin/*.exe
+
