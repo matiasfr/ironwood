@@ -1,0 +1,39 @@
+# Alderbrook depot workbench and tool rack, 1.1 m wide. Banded crate, brass oil cans,
+# a peg rail with spanner and rope, a coal scuttle and an iron shovel leaning on the end.
+units("m")
+u = 1/26
+
+legs = box(1.7*u, 1.7*u, 10.4*u, at=[(-11.5*u,-3.6*u,5.2*u),(11.5*u,-3.6*u,5.2*u),(-11.5*u,3.6*u,5.2*u),(11.5*u,3.6*u,5.2*u)])
+  | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+shelf = box(22.6*u, 7.4*u, 0.8*u, at=(0,0,3.5*u)) | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+top = box(26.6*u, 10.2*u, 1.6*u, at=(0,0,11.0*u)) | bevel(vertical, 0.5*u, segs=1) | mat("timber", color=(0.78,0.52,0.28), roughness=0.8)
+apron = box(24.0*u, 0.9*u, 1.8*u, at=(0,-4.3*u,9.4*u)) | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+uprights = box(1.5*u, 1.2*u, 14.4*u, at=[(-12.0*u,4.4*u,18.8*u),(12.0*u,4.4*u,18.8*u)]) | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+rails = box(26.0*u, 1.0*u, 1.8*u, at=[(0,4.3*u,17.5*u),(0,4.3*u,24.5*u)]) | mat("timber", color=(0.78,0.52,0.28), roughness=0.8)
+back = box(22.6*u, 0.8*u, 5.2*u, at=(0,4.7*u,21.0*u)) | mat("board", color=(0.63,0.40,0.22), roughness=0.8)
+
+# On the bench: a banded crate and two brass oil cans.
+crate = box(8.2*u, 6.6*u, 5.8*u, at=(-7.2*u,-0.4*u,14.7*u)) | mat("crate", color=(0.86,0.63,0.36), roughness=0.8)
+bands = box(1.0*u, 7.0*u, 6.2*u, at=[(-9.6*u,-0.4*u,14.75*u),(-4.8*u,-0.4*u,14.75*u)]) | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)
+lid = box(8.8*u, 7.2*u, 0.8*u, at=(-7.2*u,-0.4*u,18.0*u)) | mat("timber", color=(0.78,0.52,0.28), roughness=0.8)
+can = cone(1.9*u, 1.0*u, 3.0*u, segs=12, z0=11.8*u) | move(3.2*u,-1.2*u,0)
+  | add(cyl(0.6*u, 1.2*u, segs=8, z0=14.6*u) | move(3.2*u,-1.2*u,0))
+  | add(tube([(3.6*u,-1.2*u,13.4*u),(6.6*u,-1.2*u,16.6*u)], r=0.55*u))
+  | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+can_small = cone(1.4*u, 0.8*u, 2.2*u, segs=10, z0=11.8*u) | move(8.4*u,1.4*u,0)
+  | add(tube([(8.6*u,1.4*u,13.0*u),(8.6*u,-1.0*u,15.2*u)], r=0.55*u))
+  | mat("copper", color=(0.92,0.50,0.24), metallic=0.5, roughness=0.35)
+rag = box(3.0*u, 2.2*u, 0.8*u, at=(6.0*u,-3.4*u,12.2*u)) | mat("signal_red", color=(0.84,0.17,0.13), roughness=0.9)
+
+# On the peg rail: a spanner and a coil of rope.
+spanner = box(0.9*u, 0.8*u, 6.4*u, at=(2.6*u,3.5*u,20.6*u)) | add(box(2.2*u, 0.8*u, 1.6*u, at=(2.6*u,3.5*u,23.6*u)))
+  | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)
+rope = torus(2.0*u, 0.85*u, segs=14, rings=6) | rot(90,0,0) | move(7.6*u,3.5*u,21.4*u) | mat("rope", color=(0.88,0.74,0.50), roughness=0.9)
+pegs = box(0.8*u, 1.6*u, 0.8*u, at=[(2.6*u,3.6*u,24.5*u),(7.6*u,3.6*u,24.5*u),(-3.0*u,3.6*u,24.5*u)]) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+
+# Below and beside: a scuttle of coal and the fireman's shovel.
+scuttle = cone(2.5*u, 3.3*u, 4.4*u, segs=12, z0=4.0*u) | move(3.5*u,0,0) | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)
+coal = sphere(1.3*u, segs=6, rings=4, at=[(2.6*u,0.6*u,8.5*u),(4.4*u,-0.4*u,8.6*u),(3.4*u,-1.0*u,8.9*u),(3.8*u,1.2*u,8.3*u)]) | mat("coal", color=(0.09,0.09,0.11), roughness=0.3)
+shaft = tube([(15.6*u,-1.0*u,4.0*u),(13.6*u,0.6*u,22.6*u)], r=0.75*u) | mat("ash", color=(0.84,0.60,0.33), roughness=0.7)
+grip = box(3.0*u, 1.1*u, 1.2*u, at=(13.5*u,0.7*u,23.2*u)) | mat("ash", color=(0.84,0.60,0.33), roughness=0.7)
+scoop = box(1.3*u, 5.0*u, 6.4*u, at=(15.9*u,-1.3*u,3.3*u)) | rot(0,-6,0) | bevel(vertical, 0.3*u, segs=1) | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)

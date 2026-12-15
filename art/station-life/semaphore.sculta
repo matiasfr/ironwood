@@ -1,0 +1,40 @@
+# Platform semaphore, 2.2 m. The blade lies along +X and its pivot is the Y axis, so
+# both the blade and the lit spectacle glass read broadside from either side in Y.
+# Rest pose is danger: blade level, red glass before the lamp. semaphore.bd drops
+# the blade 45 degrees, which lifts the green glass into the lamp's place.
+units("m")
+u = 1/26
+def rung(z) = box(4.6*u, 0.8*u, 0.8*u, at=(0,4.0*u,z))
+
+plinth = box(9.2*u, 9.2*u, 2.6*u, z0=0) | bevel(vertical, 1.4*u, segs=1) | mat("stone", color=(0.66,0.61,0.54), roughness=0.9)
+step = box(6.6*u, 6.6*u, 1.7*u, z0=2.5*u) | bevel(vertical, 1.0*u, segs=1) | mat("stone_cap", color=(0.76,0.71,0.62), roughness=0.9)
+post_foot = cone(2.5*u, 2.0*u, 8.6*u, segs=8, z0=4.1*u) | mat("teal_iron", color=(0.14,0.30,0.30), roughness=0.5)
+post = cone(1.95*u, 1.3*u, 38.2*u, segs=8, z0=12.6*u) | mat("post", color=(0.97,0.91,0.76), roughness=0.6)
+collar = cyl(2.5*u, 0.8*u, segs=8, z0=12.1*u) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+cap = cone(1.9*u, 0.7*u, 2.4*u, segs=8, z0=50.6*u) | mat("teal_iron", color=(0.14,0.30,0.30), roughness=0.5)
+finial = sphere(1.25*u, segs=12) | move(0,0,54.0*u) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+
+# Lamp case behind the spectacle, with a small warm back light.
+housing = box(3.6*u, 3.4*u, 3.8*u, at=(-5.0*u,1.0*u,46.0*u)) | bevel(vertical, 0.6*u, segs=1)
+  | mat("case", color=(0.13,0.20,0.20), roughness=0.4)
+vent = cone(1.5*u, 0.6*u, 1.5*u, segs=8, z0=47.8*u) | move(-5.0*u,1.0*u,0) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+back_light = box(1.6*u, 0.8*u, 1.6*u, at=(-5.0*u,2.75*u,46.0*u)) | mat("lamp_back", color=(1.0,0.84,0.44), emissive=(1.0,0.66,0.22))
+bracket = box(5.6*u, 1.2*u, 0.8*u, at=(-2.6*u,1.0*u,44.5*u)) | mat("teal_iron", color=(0.14,0.30,0.30), roughness=0.5)
+
+# Timber landing and ladder for the lampman.
+landing = box(7.0*u, 5.4*u, 0.8*u, at=(0,3.2*u,36.5*u)) | mat("timber", color=(0.74,0.48,0.26), roughness=0.8)
+stiles = box(0.8*u, 0.8*u, 32.6*u, at=[(-2.0*u,4.0*u,20.4*u),(2.0*u,4.0*u,20.4*u)]) | mat("timber_dark", color=(0.52,0.31,0.18), roughness=0.8)
+rungs = [rung((7.5+4*i)*u) for i in range(7)] | mat("timber", color=(0.74,0.48,0.26), roughness=0.8)
+
+# The arm: hub, red blade with a cream stripe, and the two-glass spectacle.
+hub = cyl(1.3*u, 5.2*u, segs=12, axis=y, at=(0,-0.6*u,46.0*u)) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+blade_inner = box(10.0*u, 1.5*u, 3.8*u, at=(5.4*u,-2.4*u,46.0*u)) | mat("signal_red", color=(0.86,0.15,0.12), roughness=0.5)
+blade_stripe = box(2.4*u, 1.5*u, 3.8*u, at=(11.6*u,-2.4*u,46.0*u)) | mat("signal_cream", color=(1.0,0.94,0.76), roughness=0.5)
+blade_tip = box(3.6*u, 1.5*u, 3.8*u, at=(14.6*u,-2.4*u,46.0*u)) | mat("signal_red", color=(0.86,0.15,0.12), roughness=0.5)
+spectacle = box(7.6*u, 1.1*u, 2.2*u, at=(-3.4*u,-2.4*u,46.0*u))
+  | add(cyl(2.3*u, 1.1*u, segs=14, axis=y, at=(-5.0*u,-2.4*u,46.0*u)))
+  | add(cyl(2.3*u, 1.1*u, segs=14, axis=y, at=(-3.54*u,-2.4*u,42.46*u)))
+  | add(box(2.2*u, 1.1*u, 3.6*u, at=(-2.0*u,-2.4*u,44.3*u)))
+  | mat("frame", color=(0.13,0.14,0.16), roughness=0.4)
+lens_red = cyl(1.7*u, 1.9*u, segs=12, axis=y, at=(-5.0*u,-2.4*u,46.0*u)) | mat("lens_red", color=(1.0,0.30,0.20), emissive=(1.0,0.20,0.10))
+lens_green = cyl(1.7*u, 1.9*u, segs=12, axis=y, at=(-3.54*u,-2.4*u,42.46*u)) | mat("lens_green", color=(0.36,0.96,0.56), emissive=(0.20,0.90,0.45))

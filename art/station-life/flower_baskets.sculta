@@ -1,0 +1,36 @@
+# Pine Ridge flowers, 1.0 m wide: an oak half-barrel planter and a three-tier rustic
+# stand of terracotta pots, in Willowmere's marigold, crimson and cream.
+units("m")
+u = 1/26
+bx = -6.6*u
+sx = 7.0*u
+def ring(n, r, z, t0=0) = [(bx + r*cos(t0 + 2*pi*i/n), r*sin(t0 + 2*pi*i/n), z) for i in range(n)]
+def row(n, x0, dx, y, z) = [(sx + x0 + dx*i, y, z) for i in range(n)]
+
+# Barrel planter.
+barrel = revolve([(0,0),(4.5*u,0),(5.3*u,2.4*u),(5.6*u,4.6*u),(5.3*u,7.0*u),(4.8*u,8.9*u),(0,8.9*u)], segs=20) | move(bx,0,0)
+  | mat("oak", color=(0.66,0.40,0.21), roughness=0.8)
+hoops = cyl(5.55*u, 0.8*u, segs=20, at=[(bx,0,2.5*u),(bx,0,6.5*u)]) | mat("iron", color=(0.22,0.20,0.21), roughness=0.4)
+soil = cyl(4.3*u, 0.8*u, segs=16, z0=8.6*u) | move(bx,0,0) | mat("soil", color=(0.28,0.18,0.12), roughness=1.0)
+bush = sphere(5.0*u, segs=14, rings=8) | scale(1.05,1.05,0.62) | move(bx,0,10.6*u) | mat("leaf", color=(0.31,0.52,0.24), roughness=0.9)
+bush_top = sphere(3.2*u, segs=12, rings=8) | scale(1,1,0.8) | move(bx+0.4*u,-0.3*u,13.2*u) | mat("leaf_light", color=(0.44,0.62,0.27), roughness=0.9)
+marigolds = sphere(1.15*u, segs=8, rings=6, at=ring(5, 4.3*u, 11.5*u) + ring(3, 2.2*u, 14.6*u, 0.5)) | mat("marigold", color=(1.0,0.66,0.13), roughness=0.8)
+crimsons = sphere(1.15*u, segs=8, rings=6, at=ring(5, 4.5*u, 10.3*u, 0.63) + ring(2, 1.6*u, 15.6*u, 2.4)) | mat("crimson", color=(0.86,0.16,0.14), roughness=0.8)
+creams = sphere(1.0*u, segs=8, rings=6, at=ring(4, 3.4*u, 13.2*u, 1.1) + [(bx+0.3*u,-0.2*u,16.3*u)]) | mat("cream", color=(1.0,0.94,0.74), roughness=0.8)
+
+# Tiered stand: three plank steps on two stringers, rising toward +Y.
+def stringer(j, s) = box(1.2*u, 3.4*u, (4.0+4.0*j)*u, at=(sx + s*5.0*u, (-3.4+3.4*j)*u, (2.0+2.0*j)*u))
+stringers = [stringer(j, -1) for j in range(3)] + [stringer(j, 1) for j in range(3)]
+  | mat("timber_dark", color=(0.50,0.30,0.17), roughness=0.8)
+steps = [box(12.4*u, 3.8*u, 0.8*u, at=(sx, (-3.4+3.4*j)*u, (4.5+4.0*j)*u)) for j in range(3)] | mat("timber", color=(0.78,0.52,0.28), roughness=0.8)
+pots = cone(1.25*u, 1.7*u, 2.3*u, segs=10, at=row(3, -3.9*u, 3.9*u, -3.4*u, 6.0*u) + row(3, -3.9*u, 3.9*u, 0, 10.0*u) + row(3, -3.9*u, 3.9*u, 3.4*u, 14.0*u))
+  | mat("terracotta", color=(0.84,0.42,0.24), roughness=0.8)
+sprigs = sphere(1.7*u, segs=8, rings=6, at=row(3, -3.9*u, 3.9*u, -3.4*u, 8.1*u) + row(3, -3.9*u, 3.9*u, 0, 12.1*u) + row(3, -3.9*u, 3.9*u, 3.4*u, 16.1*u))
+  | mat("leaf", color=(0.31,0.52,0.24), roughness=0.9)
+pot_marigolds = sphere(1.15*u, segs=8, rings=6, at=[(sx-3.9*u,-3.4*u,9.6*u),(sx+3.9*u,0,13.6*u),(sx,3.4*u,17.6*u),(sx-3.0*u,-0.6*u,12.6*u)]) | mat("marigold", color=(1.0,0.66,0.13), roughness=0.8)
+pot_crimsons = sphere(1.15*u, segs=8, rings=6, at=[(sx,-3.4*u,9.6*u),(sx-3.9*u,0,13.6*u),(sx+3.9*u,3.4*u,17.6*u),(sx+4.6*u,-2.8*u,8.4*u)]) | mat("crimson", color=(0.86,0.16,0.14), roughness=0.8)
+pot_creams = sphere(1.15*u, segs=8, rings=6, at=[(sx+3.9*u,-3.4*u,9.6*u),(sx,0,13.6*u),(sx-3.9*u,3.4*u,17.6*u),(sx+0.8*u,2.6*u,16.6*u)]) | mat("cream", color=(1.0,0.94,0.74), roughness=0.8)
+can = cyl(1.5*u, 2.8*u, segs=10, z0=0) | move(sx+2.0*u,-7.2*u,0)
+  | add(tube([(sx+3.2*u,-7.2*u,1.0*u),(sx+5.6*u,-7.2*u,3.4*u)], r=0.55*u))
+  | add(torus(1.2*u, 0.5*u, segs=10, rings=6) | rot(90,0,0) | move(sx+0.6*u,-7.2*u,1.8*u))
+  | mat("teal_iron", color=(0.15,0.36,0.34), roughness=0.5)
