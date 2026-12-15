@@ -1,8 +1,9 @@
 import { type Point, dist2, mmLength, point, quantize, sub, unit, dot, clamp } from '../sim/geometry.ts'
 import {
   anchor, type Edge, type Edit, type Target, gap,
-  incident, location, section, minLength, type Plan,
+  incident, location, section, minLength, propose, quayLinks, type Plan,
 } from '../sim/network.ts'
+import { quayApproach, type Revision } from '../sim/planning.ts'
 import { type Session } from '../session/session.ts'
 import { type View } from '../render/camera.ts'
 import { railHeight } from '../render/track.ts'
@@ -11,12 +12,30 @@ export type Mode = 'view' | 'build' | 'adjust' | 'remove'
 export type Handle = 'from' | 'to' | 'bend'
 export const modeNames: Record<Mode, string> = { view: 'Pan', build: 'Lay track', adjust: 'Adjust', remove: 'Remove' }
 
-export function marker(view: View, p: Point & { z?: number }) {
-  return view.project(p.x / 1000, p.y / 1000, railHeight + (p.z ?? 0) / 1000)
+export function marker(view: View, p: Point & { z?: number }, out?: { x: number; y: number }) {
+  return view.project(p.x / 1000, p.y / 1000, railHeight + (p.z ?? 0) / 1000, out)
 }
 
-export function ends(plan: Plan) {
-  return plan.anchors.filter(n => incident(plan, n.id).length < 2)
+// Show one buildable pair at a time. An existing turnout is a valid end
+// of a new line as well. Manual branches and other loose ends stay usable.
+function suggestedLink(plan: Plan) {
+  if (!plan.expanded) return
+  return quayLinks.find(link => {
+    const first = link.from === 'bend'
+    return incident(plan, first ? link.to : link.from).length === 1 &&
+      incident(plan, first ? link.from : link.to).length < 3
+  })
+}
+
+type Pin = Point & { id: string; target?: Target }
+type Guide = { from: Target; to: string; path: Point[] }
+function ends(plan: Plan, link?: Guide): Pin[] {
+  const loose = plan.anchors.filter(n => incident(plan, n.id).length < 2)
+  if (!link) return loose
+  const start = typeof link.from === 'string' ? anchor(plan, link.from) :
+    { ...location(plan, link.from)!, id: 'shore-cut', target: link.from }
+  return [start, anchor(plan, link.to), ...loose.filter(n =>
+    n.id !== 'landing' && n.id !== 'quay' && n.id !== link.from && n.id !== link.to)]
 }
 
 export function nearestEdges(view: View, plan: Plan, screen: Point, radius = 16) {
@@ -33,14 +52,19 @@ export function nearestEdges(view: View, plan: Plan, screen: Point, radius = 16)
   return hits.sort((a, b) => a.distance - b.distance)
 }
 
-export function pick(view: View, plan: Plan, screen: Point, radius: number): Target {
+export function pick(view: View, plan: Plan, screen: Point, radius: number, guide?: Guide): Target {
   // Unfinished ends have larger magnets than existing junctions. All hit
   // distances are measured in CSS pixels, independent of the render target.
-  let closest: string | undefined
+  const link = guide ?? suggestedLink(plan)
+  let closest: Target | undefined
   let best = Infinity
+  if (link && typeof link.from === 'object') {
+    const d = dist2(screen, marker(view, location(plan, link.from)!))
+    if (d <= radius ** 2) { best = d; closest = link.from }
+  }
   for (const n of plan.anchors) {
     const d = dist2(screen, marker(view, n))
-    if (d < best && d <= (incident(plan, n.id).length < 2 ? radius : radius * 0.65) ** 2) {
+    if (d < best && d <= (n.id === link?.from || n.id === link?.to || incident(plan, n.id).length < 2 ? radius : radius * 0.65) ** 2) {
       closest = n.id
       best = d
     }
@@ -77,7 +101,25 @@ export class Editor {
 
   get plan() { return this.session.plan }
   get curve() { return this.preview?.edge }
-  get open() { return ends(this.plan) }
+  private guidedRevision?: Revision
+  private guide?: Guide
+  get connection() {
+    if (this.guidedRevision !== this.session.revision) {
+      this.guidedRevision = this.session.revision
+      const pair = suggestedLink(this.plan)
+      const link = pair?.from === 'bend' ? quayApproach(this.guidedRevision) : pair
+      const edge = link && propose(this.plan, link).edge
+      this.guide = link && edge ? { from: link.from, to: link.to,
+        path: edge.samples.filter((_, i, all) => i % 5 === 0 || i === all.length - 1) } : undefined
+    }
+    return this.guide
+  }
+
+  get open() { return ends(this.plan, this.connection) }
+  isOpen(target: Target) { return this.open.some(n => (n.target ?? n.id) === target) }
+  pick(view: View, screen: Point, radius: number) {
+    return pick(view, this.plan, screen, radius, this.connection)
+  }
   get pending() { return this.start !== undefined || !!this.edit || !!this.ambiguous.length }
 
   clear() {
@@ -215,6 +257,7 @@ export class Editor {
     this.mode = 'view'
     const error = this.session.commit(edit)
     if (error) this.note = error
+    else if (edit.kind === 'build' && this.connection) this.mode = 'build'
     this.update()
   }
 
@@ -229,16 +272,23 @@ export class Editor {
   snapNext(dir: number) {
     if (!this.session.planning || this.edit) return
     const open = this.open
-    const all = [...open, ...this.plan.anchors.filter(n => !open.includes(n))]
+    const all: Pin[] = [...open, ...this.plan.anchors.filter(n => !open.includes(n))]
     const i = all.findIndex(n => this.cursor && dist2(n, this.cursor) < 100 ** 2)
     const node = all[(i < 0 ? (dir > 0 ? 0 : all.length - 1) : (i + dir + all.length) % all.length)]!
-    this.cursor = anchor(this.plan, node.id)
-    this.hover = node.id
+    this.cursor = node
+    this.hover = node.target ?? node.id
     this.note = 'Snapped to ' + this.describe(node.id) + '.'
     this.update()
   }
 
   describe(id: string) {
+    if (this.plan.expanded) {
+      if (id === 'shore-cut') return 'Lakeside turnout'
+      if (id === 'bend') return 'Meadow turnout'
+      if (id === 'landing') return 'Copper Quay west pin'
+      if (id === 'quay') return 'Copper Quay east pin'
+      if (id === 'rise') return 'Pine Ridge turnout'
+    }
     if (id === 'west') return 'left track end'
     if (id === 'east') return 'right track end'
     return incident(this.plan, id).map(s => s.name).join(' and ') || id

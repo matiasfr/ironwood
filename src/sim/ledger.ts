@@ -38,7 +38,7 @@ export type Cost = {
   kind: 'running' | 'upkeep'; id: string; tick: number; engine?: EngineId; amount: number
 }
 export type Entry = Delivery | Cost
-export type Ledger = { day: number; entries: Entry[]; operations?: Operation[]; settled: Record<string, string> }
+export type Ledger = { day: number; skipCash?: number; entries: Entry[]; operations?: Operation[]; settled: Record<string, string> }
 
 export const stationPoint = (stop: 'alder' | 'pine') => {
   const [, x, y] = table.anchors.find(a => a[0] === stop)!

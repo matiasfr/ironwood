@@ -1,11 +1,12 @@
 import { Box3, type Frustum, type Scene, Vector3 } from 'three'
 import { type Edge, type Plan } from '../sim/network.ts'
+import { waterCrossing } from '../content/table.ts'
 import { clamp } from '../sim/geometry.ts'
 import { LayerBatch, pixels, type Cell } from './stack.ts'
 
 export const resolution = 26
 export const span = 6
-const side = span * resolution, columns = 7, rows = 4
+const side = span * resolution, columns = 8, rows = 4
 const width = columns * side, height = rows * side
 const pitch = 1 / resolution
 export const railHeight = pitch * 5
@@ -30,14 +31,14 @@ export class Track {
   private chunks: Chunk[] = []
   private boxes = new WeakMap<Edge, Box3>()
   private ranks = new Uint8Array(side * side * top)
-  private visible = -1
+  private visible?: number
   dirty = 0
 
   constructor(scene: Scene, daylight: Vector3) {
     this.batch = new LayerBatch(this.page.texture, rows * columns * top, daylight, false)
     scene.add(this.batch.mesh)
     for (let j = 0; j < rows; ++j) for (let i = 0; i < columns; ++i) {
-      const x = (i - 3) * span, y = (j - rows / 2) * span
+      const x = i * span - 16, y = (j - rows / 2) * span
       this.chunks.push({
         x, y, box: new Box3(new Vector3(x, y, -0.1), new Vector3(x + span, y + span, 0.4)),
         members: [], layers: Array.from({ length: top }, (_, k) => [i * side, j * side + k * height, side, side]),
@@ -57,7 +58,7 @@ export class Track {
     }
     if (this.dirty) {
       this.page.texture.needsUpdate = true
-      this.visible = -1
+      this.visible = undefined
     }
   }
 
@@ -151,8 +152,13 @@ export function rasterize(chunk: Pick<Chunk, 'x' | 'y' | 'members'>,
         const base = heights ? heights[id]! : datum
         const u = chunk.x * resolution + i, v = (chunk.y + span) * resolution - j
         const random = Math.imul(u ^ Math.imul(v, 40503), 12346453) >>> 8
-        const overWater = edge.id === 'trestle' || (edge.id === 'viaduct' && Math.abs(v / resolution - .19) < 1.94)
-        if (r < 18 + random % 3 && !overWater) {
+        // A split, reversed or reshaped harbor crossing carries its deck with it.
+        const bridge = u / resolution >= waterCrossing / 1000 - .75 && Math.abs(v / resolution - .19) < 1.94
+        if (bridge) {
+          const board = Math.floor((a.d + (b.d - a.d) * f) / 200)
+          set(i, j, base, 0x324c49)
+          set(i, j, base + 1, board % 2 ? 0x8e5831 : 0xaa6f36)
+        } else if (r < 18 + random % 3 && edge.id !== 'trestle') {
           set(i, j, base, 0x77634e)
           if (r < 16 + random % 3) set(i, j, base + 1, stones[random % stones.length]!)
         }

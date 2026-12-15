@@ -1,13 +1,13 @@
-import { badges, company, type Badge } from '../content/company.ts'
+import { badges, company, effectOf, slotCount, type Badge, type Era, type Pin, type Rank } from '../content/company.ts'
 import { destination, millPoint, stationPoint, type Delivery, type Ledger } from './ledger.ts'
 import type { Railway, Train } from './day.ts'
 import type { Road, Service } from './traffic.ts'
 import { dist2, mmLength, type Path, type Point } from './geometry.ts'
 import type { EngineId } from '../content/freight.ts'
 
-export const slots = 3
-export type Trigger = { slot: number; badge: Badge; repeat?: Badge; cash: number; factor: number }
-export type Operation = { slot: number; badge: Badge; tick: number; engine: EngineId }
+export const maxTriggers = slotCount(1) + 1
+export type Trigger = { slot: number; badge: Badge; rank: Rank; repeat?: Badge; cash: number; factor: number }
+export type Operation = { slot: number; badge: Badge; rank: Rank; tick: number; engine: EngineId }
 export type Sight = { from: number; to: number; bit: number }
 
 // Compress the two sight circles to actual distance intervals on each
@@ -26,105 +26,118 @@ export function sightLines(path: Path): Sight[] {
 }
 export const scenic = (road: Pick<Road, 'sights'>) => road.sights.reduce((mask, s) => mask | s.bit, 0) === 3
 
-// Each slot has at most one dependency. Reject cycles and chains before
-// scoring. A copy is a single replay of the earlier result, never recursion.
-export function checkCopies(links: readonly (number | null)[]) {
-  if (links.length > slots) throw new Error('Too many badge slots')
-  for (let i = 0; i < links.length; i++) {
-    const seen = new Set<number>([i])
-    let link = links[i]
-    while (link !== null) {
-      if (link === undefined || !Number.isInteger(link) || link < 0 || link >= links.length) throw new Error('Unknown badge slot')
-      if (seen.has(link)) throw new Error('Cyclic badge copy')
-      seen.add(link)
-      link = links[link]
+// A gold Master can consult two neighbours. Copies read only ordinary
+// results. Validate a whole graph before enforcing the one-hop limit.
+type Links = readonly (number | readonly number[] | null)[]
+export function checkCopies(links: Links) {
+  if (links.length > slotCount(1)) throw new Error('Too many badge slots')
+  const graph = links.map(to => to === null ? [] : typeof to === 'number' ? [to] : to)
+  const visit = (slot: number, path: Set<number>) => {
+    if (!Number.isInteger(slot) || !graph[slot]) throw new Error('Unknown badge slot')
+    if (path.has(slot)) throw new Error('Cyclic badge copy')
+    path.add(slot)
+    for (const next of graph[slot]) visit(next, path)
+    path.delete(slot)
+  }
+  graph.forEach((_, i) => visit(i, new Set()))
+  for (const to of graph) {
+    if (to.length > 2 || new Set(to).size !== to.length || to.some(i => graph[i]!.length)) {
+      throw new Error('Only one repeat per neighbour is allowed')
     }
-    if (seen.size > 2) throw new Error('Only one repeat is allowed')
   }
 }
-export function validateStrip(strip: readonly Badge[]) {
-  if (new Set(strip).size !== strip.length || strip.some(id => !Object.hasOwn(badges, id))) throw new Error('Invalid badge strip')
-  checkCopies(strip.map((id, i) => id === 'master' && i ? i - 1 : null))
+function neighbours(strip: readonly Pin[], slot: number) {
+  const offsets = strip[slot]?.rank === 3 ? [-1, 1] : [-1]
+  return offsets.map(d => slot + d).filter(i => strip[i] && badges[strip[i].id].group === 'Prestige')
+}
+export function validateStrip(strip: readonly Pin[], era: Era) {
+  if (strip.length > slotCount(era) || new Set(strip.map(p => p.id)).size !== strip.length ||
+      strip.some(p => !Object.hasOwn(badges, p.id) || ![1, 2, 3].includes(p.rank))) throw new Error('Invalid badge strip')
+  checkCopies(strip.map((p, i) => p.id === 'master' ? neighbours(strip, i) : null))
 }
 
-const longHaul = (a: Point, b: Point) => mmLength(a, b) >= 13000
+const longHaul = (a: Point, b: Point, rank?: Rank) =>
+  mmLength(a, b) >= (rank === 3 ? badges.distance.ranks[2].bonus : 13000)
 
 export function eligible(s: Railway, service: Service | undefined, slot: number): boolean {
-  const strip = s.company.badges
-  const id = strip[slot]
-  if (!id || !s.mill || !service) return false
+  const strip = s.company.badges, pin = strip[slot]
+  if (!pin || !s.mill || !service) return false
+  const { id, rank } = pin
   switch (id) {
     case 'scenic': return s.trains.some(t => scenic(service.roads[t.id]) || t.cargo.some(l => l.sights === 3))
     case 'junction':
-      // Calling at the same works is insufficient. A dedicated log train
-      // and a dedicated board train deliver to different receiving yards.
-      return s.trains.length > 1 && (s.trains.every(t => t.order.includes('alder') || t.cargo[0]?.stage === 'logs') ||
-        s.trains.every(t => t.order.includes('pine')))
+      return s.trains.length > 1 && (rank === 3 ||
+        s.trains.every(t => t.order.includes('alder') || t.cargo[0]?.stage === 'logs') ||
+        s.trains.every(t => t.order.includes('pine')) || s.trains.every(t => t.order.includes('quay')))
     case 'history': return s.trains.some(t => t.veteran)
     case 'export': return s.trains.some(t => t.order.includes('pine') || t.order.includes('quay'))
     case 'distance': {
       const yard = millPoint(s.mill)
       return s.trains.some(t => t.order.some(call =>
-        call === 'alder' ? longHaul(stationPoint('alder'), yard) : call !== 'mill' && longHaul(yard, destination(call, s.mill!))))
+        call === 'alder' ? longHaul(stationPoint('alder'), yard, rank) :
+          call !== 'mill' && longHaul(yard, destination(call, s.mill!), rank)))
     }
-    case 'master': {
-      const left = strip[slot - 1]
-      return !!left && badges[left].group === 'Prestige' && left !== 'master' && eligible(s, service, slot - 1)
-    }
+    case 'master': return neighbours(strip, slot).some(i => strip[i]!.id !== 'master' && eligible(s, service, i))
     default: return true
   }
 }
 
-// Operational effects are already in the physics. Record the first real
-// use per engine in the same book as settlements, independently of revenue.
-export function used(book: Ledger, strip: Badge[], engine: EngineId, tick: number, ...effects: Badge[]) {
-  if (!strip.length) return
-  const operations = book.operations ??= []
-  for (const [slot, badge] of strip.entries()) {
-    if (effects.includes(badge) && !operations.some(e => e.slot === slot && e.engine === engine)) {
-      operations.push({ tick, slot, badge, engine })
-    }
+// Record only the first actual use per engine and slot.
+export function used(book: Ledger, strip: Pin[], engine: EngineId, tick: number, first: Badge, second?: Badge) {
+  for (let slot = 0; slot < strip.length; slot++) {
+    const { id: badge, rank } = strip[slot]!
+    if (badge !== first && badge !== second) continue
+    const operations = book.operations ??= []
+    if (!operations.some(e => e.slot === slot && e.engine === engine)) operations.push({ tick, slot, badge, rank, engine })
   }
 }
 
-export function applyBadges(s: Railway, t: Train, book: Ledger, entry: Delivery, destination: { x: number; y: number }) {
+export function applyBadges(s: Railway, t: Train, book: Ledger, entry: Delivery, destination: Point) {
   const strip = s.company.badges
   if (!strip.length) return
-  let running = 0, shared = false
+  let running = 0, shared = false, other = false
   for (const item of book.entries) {
     if (item === entry) break
-    if (item.kind === 'freight' && item.to === entry.to && item.engine !== t.id) shared = true
+    if (item.kind === 'freight' && item.engine !== t.id) {
+      other = true
+      if (item.to === entry.to) shared = true
+    }
     if (item.engine === t.id) running = item.kind === 'freight' ? 0 : running + item.amount
   }
   const profitable = entry.amount > running
   const from = entry.lot.processedAt ?? entry.lot.origin
   const hits: Trigger[] = []
-  for (const [slot, badge] of strip.entries()) {
-    const def = badges[badge]
-    let fires = false
+  let master = -1
+  // Resolve each physical condition once, including the right neighbour.
+  // Then insert the Master's results in strip order, without replaying cash.
+  for (const [slot, pin] of strip.entries()) {
+    const { id: badge, rank } = pin
+    const def = badges[badge], value = effectOf(pin).value
+    const gold = rank === 3, bonus = gold ? def.ranks[2].bonus : 0
+    let fires = false, cash = 0
     switch (badge) {
-      case 'contract': fires = true; break
-      case 'bounty': fires = t.full && entry.lot.stage === 'logs'; break
-      case 'export': fires = entry.lot.stage === 'lumber'; break
-      case 'full': fires = t.full; break
-      case 'scenic': fires = entry.lot.sights === 3; break
-      case 'junction': fires = shared; break
-      case 'history': fires = t.veteran; break
-      case 'distance': fires = longHaul(from, destination); break
-      case 'master': {
-        const left = hits.at(-1)
-        if (left && left.slot === slot - 1 && left.factor > 1 && !left.repeat) {
-          hits.push({ slot, badge, repeat: left.badge, cash: 0, factor: left.factor })
-        }
-        continue
-      }
+      case 'contract': fires = true; cash = value + (gold && longHaul(from, destination) ? bonus : 0); break
+      case 'bounty': fires = (gold || t.full) && entry.lot.stage === 'logs'; cash = value; break
+      case 'export': fires = entry.lot.stage === 'lumber'; cash = value + (entry.to === 'quay' ? bonus : 0); break
+      case 'full': fires = t.full || gold && t.wagons > 1; break
+      case 'scenic': fires = entry.lot.sights === 3; cash = bonus; break
+      case 'junction': fires = gold ? other : shared; break
+      case 'history': fires = t.veteran || gold && s.trains.some(train => train.veteran); break
+      case 'distance': fires = longHaul(from, destination, rank); break
+      case 'master': master = slot; continue
     }
-    if (!fires) continue
     const economic = def.group === 'Economic'
-    if (economic || profitable) hits.push({ slot, badge,
-      cash: economic ? def.value * entry.lot.count : 0, factor: economic ? 1 : def.value })
+    if (fires && (economic || profitable)) hits.push({ slot, badge, rank,
+      cash: cash * entry.lot.count, factor: economic ? 1 : value })
   }
-  if (hits.length > slots) throw new Error('Badge trigger limit exceeded')
+  if (master >= 0) {
+    const pin = strip[master]!
+    const copies = hits.filter(h => h.factor > 1 && (h.slot === master - 1 || pin.rank === 3 && h.slot === master + 1))
+    for (const hit of copies) hits.push({ slot: master, badge: 'master', rank: pin.rank, repeat: hit.badge,
+      cash: 0, factor: hit.factor + effectOf(pin).value - 1 })
+    if (copies.length) hits.sort((a, b) => a.slot - b.slot)
+  }
+  if (hits.length > maxTriggers) throw new Error('Badge trigger limit exceeded')
   if (hits.length) {
     entry.hits = hits
     entry.premium = hits.reduce((sum, hit) => sum + hit.cash, 0)

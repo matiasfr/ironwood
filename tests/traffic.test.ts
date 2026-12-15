@@ -13,6 +13,8 @@ describe('D14, D46 • protected passages', () => {
     const game = new Session()
     opposing.forEach(c => expect(game.commit(c)).toBeUndefined())
     expect(game.commit({ kind: 'reshape', id: 'upper', bend: 100 })).toBeUndefined()
+    expect(game.issue).toBeUndefined()
+    expect(game.commit({ kind: 'reshape', id: 'upper', bend: 400 })).toBeUndefined()
     expect(game.issue).toMatch(/East curve/)
     expect(game.dispatch()).toBe(false)
     game.undo()

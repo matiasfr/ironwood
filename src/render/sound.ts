@@ -3,6 +3,8 @@ import { type Cue, type Session } from '../session/session.ts'
 import { clamp } from '../sim/geometry.ts'
 import { score, type Channel, type SoundName } from './cues.ts'
 
+const chimes = ['badge-chime-1', 'badge-chime-2', 'badge-chime-3'] as const
+const keys = [659, 831, 988, 1319] as const
 const channels: Channel[] = ['controls', 'train', 'whistle']
 
 // Milestone C procedural WAV cues in assets/sound/c/, with per-asset RMS
@@ -252,19 +254,20 @@ export class RailwaySound {
     }
     if (book.operations) while (this.uses < book.operations.length) mask |= 1 << book.operations[this.uses++]!.slot
     if (!mask || this.muted || !this.unlocked) return
-    const chimes: MilestoneCSound[] = ['badge-chime-1', 'badge-chime-2', 'badge-chime-3']
-    const keys = [659, 831, 988] as const
-    const fired: number[] = []
-    for (let i = 0; i < 3; ++i) if (mask & (1 << i)) fired.push(i)
-    for (const [step, slot] of fired.entries()) {
+    let fired = 0
+    for (let slot = 0; slot < keys.length; ++slot) {
+      if (!(mask & (1 << slot))) continue
       const delay = slot * .09
       const key = keys[slot]!
-      this.playC(chimes[Math.min(step, 2)]!, .68, delay, 1, () => {
+      // Resolve the fourth note an octave above the first using the
+      // calibrated first sample. A double repeat still strikes once.
+      const strike = fired++
+      this.playC(chimes[strike % chimes.length]!, .68, delay, strike === 3 ? 2 : 1, () => {
         this.note('whistle', delay, .4, key, key, .126)
         this.note('whistle', delay, .19, key * 2.01, key * 2, .05)
       })
     }
-    if (exceptional && fired.length < 3) {
+    if (exceptional && fired < 3 && !(mask & 8)) {
       this.playC('badge-chime-3', .72, .27, 1, () => this.note('whistle', .27, .59, 1319, 1319, .104))
     }
   }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
+import { company } from '../content/company.ts'
 import { engineName } from '../content/freight.ts'
 import { CompanyBook } from './company.tsx'
 import { Orders } from './orders.tsx'
@@ -107,15 +108,22 @@ function Help({ game }: { game: Controls }) {
       Pine Ridge pays extra for the finished load.</p>
     <p>Use <b>Orders</b> or {key('orders')} to set each engine’s repeating calls and compare costs.
       Buy a wagon to carry more at a time, or commission Kestrel to work the opposite way.
-      The station roads let trains pass. Both trains share Brook bridge and the tunnel.</p>
+      The station roads let trains pass. Both trains share the river crossing and the tunnel.</p>
     <h3>Grow the railway</h3>
     <p>Meet each era’s valuation target over three days. Cash buys rolling stock and a day’s hire in the
       <b> Catalogue</b> {key('catalogue')}. The optional event pays extra cash for meeting its objective on day three.</p>
-    <p>Choose a free badge between days. Open the wooden strip {key('badges')} to change their order.
-      A tick means the railway can earn the effect. A dash means a condition is missing.
-      Badges light from left to right. Put Station Master just after the Prestige badge you want repeated.</p>
+    <p>Pin a new badge or rank one up in place from bronze to silver to gold. A full strip still lets
+      you replace a badge. Skip a pick for ${company.skipCash} in operating cash.</p>
+    <p>Open the wooden strip {key('badges')} to move your badges. A tick means the railway can earn the effect.
+      Station Master repeats the Prestige multiplier on its left. At gold it repeats both neighbours.</p>
     <p>For Scenic Route, preview the inland curve in the catalogue. A loaded train must pass both
-      the folly and the lake. In 1870 the quay route pays more for lumber but takes longer.</p>
+      the folly and the lake.</p>
+    <h3>Connect Copper Quay</h3>
+    <p>In 1870 you gain Slot IV and two picks each morning. Keep running the original loop or tap
+      <b> Copper Quay</b> and <b>Show connection</b>. Join one pair of brass pins, confirm, then join the
+      second pair across the river. Adjust either curve before confirming.</p>
+    <p>Choose <b>Serve quay</b> and check <b>Orders</b>. Both trains can sell lumber for a
+      ${company.quay.premium} export premium per bundle. Loaded wagons keep their buyer.</p>
     <h3>Watch the working day</h3>
     <p>Pull the brass lever or press {key('dispatch')}. The trains run themselves from six to six.
       Speed up with {key('double')} or {key('fast')}. Pause to inspect the table. Orders and construction resume after sunset.</p>
@@ -133,7 +141,7 @@ function Help({ game }: { game: Controls }) {
       The lantern lights the lamps at any hour. Escape closes the plaque.</p>
     <h3>Try a different line</h3>
     <p><b>Junction</b> suggests a passing loop. You can also start or finish a new line on an editable rail.
-      Use <b>Find</b> or {key('network')} to search the map and choose a dispatch route. Platforms, depot, tunnel and bridges are fixed.</p>
+      Use <b>Find</b> or {key('network')} to search the map and choose a dispatch route. Station platforms, the depot approach, tunnel, footbridge and Brook bridge stay fixed.</p>
     <p>Choose <b>Adjust</b> or <b>Remove</b> and select a section. Cancel with Escape or right click.
       Undo with Ctrl+Z, redo with Ctrl+Y. Reset can be undone too.</p>
   </>

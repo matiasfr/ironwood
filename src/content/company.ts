@@ -6,17 +6,24 @@ export const badgeIds = ['contract', 'bounty', 'export', 'boiler', 'hoist', 'exp
   'full', 'scenic', 'junction', 'history', 'distance', 'master'] as const
 export type Badge = typeof badgeIds[number]
 export const hireIds = ['blades', 'tackle', 'coal', 'porters', 'insurance', 'patent'] as const
+export type Rank = 1 | 2 | 3
+export type Pin = Readonly<{ id: Badge; rank: Rank }>
+export const numerals = ['I', 'II', 'III', 'IV'] as const
+export const slotCount = (era: Era) => era === 0 ? 3 : 4
+export const picksPerDay = (era: Era) => era === 0 ? 1 : 2
 export type Hire = typeof hireIds[number]
 export const eventIds = ['canal', 'fair', 'steamship', 'roof'] as const
 export type EventId = typeof eventIds[number]
 export type Era = 0 | 1
 const price = z.int().positive().max(10000)
 const text = z.string().min(1)
+const effect = z.object({ value: price, rule: text }).strict().readonly()
+const masterwork = z.object({ value: price, rule: text, bonus: z.int().min(0).max(20000) }).strict().readonly()
 const badge = z.object({
   name: text, group: z.enum(['Economic', 'Engineering', 'Prestige']),
-  rarity: z.enum(['Common', 'Uncommon', 'Rare']), value: z.int().positive().max(100),
-  rule: text, miss: text,
-}).readonly()
+  rarity: z.enum(['Common', 'Uncommon', 'Rare']), miss: text,
+  ranks: z.tuple([effect, effect, masterwork]).readonly(),
+}).strict().refine(({ ranks: [a, b, c] }) => a.value < b.value && b.value <= c.value, 'Badge progression').readonly()
 const event = z.object({
   name: text, headline: text, measure: z.enum(['logs', 'lumber', 'quay']),
   goal: price, reward: price, objective: text,
@@ -29,20 +36,20 @@ const equipment = z.object({ name: text, price, value: price, rule: text }).read
 const vista = z.object({ name: text, x: z.int(), y: z.int(), radius: price }).readonly()
 
 export const company = z.object({
-  version: z.literal(1), eras: z.tuple([era, era]).readonly(),
+  version: z.literal(2), eras: z.tuple([era, era]).readonly(),
   badges: z.record(z.enum(badgeIds), badge).readonly(),
   events: z.record(z.enum(eventIds), event).readonly(),
   hires: z.record(z.enum(hireIds), equipment).readonly(),
-  reroll: price, rescueCost: price,
+  skipCash: price, reroll: price, rescueCost: price,
   rebuild: z.object({ price, speed: price, acceleration: price, costPerM: price }).readonly(),
-  quay: z.object({ x: z.int(), y: z.int(), orders: price, premium: price, supply: price }).readonly(),
+  quay: z.object({ x: z.int(), y: z.int(), halfBerth: price, radius: price, orders: price, premium: price, supply: price }).readonly(),
   vistas: z.tuple([vista, vista]).readonly(), scenicBend: price,
 }).refine(c => new Set(c.eras.flatMap(e => e.events)).size === eventIds.length, 'Duplicate event')
   .readonly().parse({
-  version: 1, reroll: 65, rescueCost: 350,
+  version: 2, skipCash: 120, reroll: 65, rescueCost: 350,
   eras: [
     { name: 'Pioneer', year: 1830, target: 7400, events: ['canal', 'fair'] },
-    { name: 'Industrial', year: 1870, target: 40000, events: ['steamship', 'roof'] },
+    { name: 'Industrial', year: 1870, target: 75000, events: ['steamship', 'roof'] },
   ],
   events: {
     canal: { name: 'Canal timber tender', headline: 'Oak for the new lock gates',
@@ -55,32 +62,102 @@ export const company = z.object({
       measure: 'lumber', goal: 6, reward: 360, objective: 'Sell 6 bundles of lumber anywhere' },
   },
   badges: {
-    contract: { name: 'Freight Contract', group: 'Economic', rarity: 'Common', value: 9,
-      rule: '+$9 cash per paid bundle, logs or lumber.', miss: 'No freight changed hands.' },
-    bounty: { name: 'Timber Bounty', group: 'Economic', rarity: 'Common', value: 22,
-      rule: '+$22 per log from a full train.', miss: 'No full train delivered logs.' },
-    export: { name: 'Board Merchant', group: 'Economic', rarity: 'Uncommon', value: 35,
-      rule: '+$35 per finished lumber bundle.', miss: 'No lumber reached a buyer.' },
-    boiler: { name: 'Improved Boiler', group: 'Engineering', rarity: 'Common', value: 40,
-      rule: 'Steam engines accelerate and brake 40% faster.', miss: 'No engine moved.' },
-    hoist: { name: 'Quick Hoist', group: 'Engineering', rarity: 'Uncommon', value: 4,
-      rule: 'Save 0.2 seconds on every lift, loading or unloading.', miss: 'No lift finished.' },
-    express: { name: 'Night Express', group: 'Engineering', rarity: 'Rare', value: 20,
-      rule: 'Raise the speed limit of every engine by 20%.', miss: 'No train exceeded its usual speed limit.' },
-    full: { name: 'Heavy Hauler', group: 'Prestige', rarity: 'Common', value: 2,
-      rule: '×2 valuation on freight carried in a full train.', miss: 'No profitable load arrived full.' },
-    scenic: { name: 'Scenic Route', group: 'Prestige', rarity: 'Rare', value: 9,
-      rule: '×9 valuation on loads carried past both the folly and the lake. Bend the gap inland.',
-      miss: 'No profitable load passed both sights. Try the inland curve.' },
-    junction: { name: 'Grand Junction', group: 'Prestige', rarity: 'Uncommon', value: 3,
-      rule: '×3 once both routes deliver to the same stop today, starting with the second engine.',
-      miss: 'The two engines never made a profitable delivery to a shared stop.' },
-    history: { name: 'Living History', group: 'Prestige', rarity: 'Rare', value: 2,
-      rule: '×2 for an engine that worked in the previous era.', miss: 'No profit from a Pioneer veteran yet.' },
-    distance: { name: 'Long Haul', group: 'Prestige', rarity: 'Uncommon', value: 3,
-      rule: '×3 when the two freight yards are at least 13 m apart.', miss: 'No profitable delivery spanned 13 m as the crow flies.' },
-    master: { name: 'Station Master', group: 'Prestige', rarity: 'Rare', value: 1,
-      rule: 'Repeat the Prestige badge immediately to the left once.', miss: 'No Prestige effect fired immediately to the left.' },
+    contract: {
+      name: 'Freight Contract', group: 'Economic', rarity: 'Common', miss: 'No freight changed hands.',
+      ranks: [
+        { value: 9, rule: '+$9 per log or lumber bundle delivered.' },
+        { value: 16, rule: '+$16 per log or lumber bundle delivered.' },
+        { value: 20, bonus: 25, rule: '+$20 per bundle, plus $25 for hauls of 13 m or more.' },
+      ],
+    },
+    bounty: {
+      name: 'Timber Bounty', group: 'Economic', rarity: 'Common', miss: 'No qualifying log delivery.',
+      ranks: [
+        { value: 22, rule: '+$22 per log from a full train.' },
+        { value: 35, rule: '+$35 per log from a full train.' },
+        { value: 45, bonus: 0, rule: '+$45 per log, even on partial loads.' },
+      ],
+    },
+    export: {
+      name: 'Board Merchant', group: 'Economic', rarity: 'Uncommon', miss: 'No lumber reached a buyer.',
+      ranks: [
+        { value: 35, rule: '+$35 per lumber bundle sold.' },
+        { value: 55, rule: '+$55 per lumber bundle sold.' },
+        { value: 70, bonus: 45, rule: '+$70 per lumber bundle, plus $45 at Copper Quay.' },
+      ],
+    },
+    boiler: {
+      name: 'Improved Boiler', group: 'Engineering', rarity: 'Common', miss: 'No engine moved.',
+      ranks: [
+        { value: 40, rule: 'Accelerate and brake 40% faster.' },
+        { value: 65, rule: 'Accelerate and brake 65% faster.' },
+        { value: 85, bonus: 1, rule: '85% faster starts and stops. Two wagons save $1/m.' },
+      ],
+    },
+    hoist: {
+      name: 'Quick Hoist', group: 'Engineering', rarity: 'Uncommon', miss: 'No lift finished.',
+      ranks: [
+        { value: 4, rule: 'Save 0.2 s on every lift.' },
+        { value: 6, rule: 'Save 0.3 s on every lift.' },
+        { value: 8, bonus: 8, rule: 'Save 0.4 s on every lift and every log sawn.' },
+      ],
+    },
+    express: {
+      name: 'Night Express', group: 'Engineering', rarity: 'Rare', miss: 'No train exceeded its usual speed limit.',
+      ranks: [
+        { value: 20, rule: 'Raise every speed limit by 20%.' },
+        { value: 30, rule: 'Raise every speed limit by 30%.' },
+        { value: 40, bonus: 15, rule: '+40% speed. Trains calling at Copper Quay get +55% instead.' },
+      ],
+    },
+    full: {
+      name: 'Heavy Hauler', group: 'Prestige', rarity: 'Common', miss: 'No profitable load met the wagon rule.',
+      ranks: [
+        { value: 2, rule: '×2 valuation on full trains.' },
+        { value: 3, rule: '×3 valuation on full trains.' },
+        { value: 4, bonus: 0, rule: '×4 on full trains or any train with two wagons.' },
+      ],
+    },
+    scenic: {
+      name: 'Scenic Route', group: 'Prestige', rarity: 'Rare', miss: 'No profitable load passed both sights. Try the inland curve.',
+      ranks: [
+        { value: 9, rule: '×9 past the folly and lake. Bend the gap inland.' },
+        { value: 14, rule: '×14 past both the folly and the lake.' },
+        { value: 20, bonus: 35, rule: '×20 and +$35 per bundle past both sights.' },
+      ],
+    },
+    junction: {
+      name: 'Grand Junction', group: 'Prestige', rarity: 'Uncommon', miss: 'No qualifying delivery after the other engine.',
+      ranks: [
+        { value: 3, rule: '×3 after the other engine delivers here today.' },
+        { value: 4, rule: '×4 after the other engine delivers here today.' },
+        { value: 5, bonus: 0, rule: '×5 after the other engine delivers anywhere today.' },
+      ],
+    },
+    history: {
+      name: 'Living History', group: 'Prestige', rarity: 'Rare', miss: 'No profitable service with a Pioneer veteran.',
+      ranks: [
+        { value: 2, rule: '×2 for an engine that worked in the previous era.' },
+        { value: 3, rule: '×3 for a veteran of the previous era.' },
+        { value: 4, bonus: 0, rule: '×4 for the whole fleet if one engine is a veteran.' },
+      ],
+    },
+    distance: {
+      name: 'Long Haul', group: 'Prestige', rarity: 'Uncommon', miss: 'No profitable delivery spanned the required distance.',
+      ranks: [
+        { value: 3, rule: '×3 between yards at least 13 m apart.' },
+        { value: 4, rule: '×4 between yards at least 13 m apart.' },
+        { value: 5, bonus: 11000, rule: '×5 between yards just 11 m apart or more.' },
+      ],
+    },
+    master: {
+      name: 'Station Master', group: 'Prestige', rarity: 'Rare', miss: 'No Prestige effect fired immediately to the left.',
+      ranks: [
+        { value: 1, rule: 'Repeat the Prestige multiplier immediately to the left.' },
+        { value: 2, rule: 'Repeat the left Prestige multiplier with +1 (×2 becomes ×3).' },
+        { value: 2, bonus: 0, rule: 'Repeat both adjacent Prestige multipliers with +1 each.' },
+      ],
+    },
   },
   hires: {
     blades: { name: 'Circular saw', price: 130, value: 16, rule: 'Saw a log every 0.8 seconds instead of 1.6.' },
@@ -91,7 +168,7 @@ export const company = z.object({
     patent: { name: 'Patent regulator', price: 390, value: 38, rule: 'Raise acceleration and top speed by 38%.' },
   },
   rebuild: { price: 2100, speed: 4900, acceleration: 180, costPerM: 2 },
-  quay: { x: 18500, y: -5250, orders: 8, premium: 90, supply: 4 },
+  quay: { x: 21400, y: -5250, halfBerth: 2200, radius: 4000, orders: 8, premium: 90, supply: 4 },
   scenicBend: 1400, vistas: [
     { name: 'Copper Folly', x: 350, y: -2190, radius: 2080 },
     { name: 'Willowmere Lake', x: 2460, y: -2060, radius: 2240 },
@@ -99,3 +176,8 @@ export const company = z.object({
 })
 
 export const { badges, events, eras, hires } = company
+
+export const effectOf = (pin: Pin) => badges[pin.id].ranks[pin.rank - 1]!
+export function rankOf(strip: readonly Pin[], id: Badge) {
+  for (let i = 0; i < strip.length; i++) if (strip[i]!.id === id) return strip[i]!.rank
+}

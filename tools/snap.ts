@@ -6,6 +6,7 @@
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
+import { pairedHarbor } from '../tests/e2e/table.ts'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -63,13 +64,14 @@ async function tapOrClick(locator: ReturnType<Page['locator']>, touch: boolean) 
   else await locator.click()
 }
 
-async function joinGap(page: Page, touch: boolean) {
+async function joinGap(page: Page, touch: boolean, bend = false) {
   for (const i of [0, 1]) {
     const box = (await page.locator('.end-pin').nth(i).boundingBox())!
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2
     if (touch) await page.touchscreen.tap(cx, cy)
     else await page.mouse.click(cx, cy)
   }
+  if (bend) await tapOrClick(page.getByRole('button', { name: 'Nudge left', exact: true }), touch)
   await tapOrClick(page.getByRole('button', { name: 'Confirm track', exact: true }), touch)
   await page.waitForTimeout(120)
 }
@@ -125,7 +127,7 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
           await choose('4×')
           if (ticks === 880) {
             await page.getByRole('dialog', { name: 'Day 1 receipt' }).waitFor()
-            if (shot === 'morning') { await choose('Plan day 2'); await choose('Skip draft') }
+            if (shot === 'morning') { await choose('Plan day 2'); await choose('Skip draft · +$120') }
           } else {
             await page.locator('progress[value="' + ticks + '"]').waitFor()
             if (shot === 'map') {
@@ -146,8 +148,9 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
 
 // Keep the whole walk on one page. The only verification controls are a
 // tick hold and extra ticks per frame. All planning goes through real buttons.
-const story = ['event', 'rewind', 'draft', 'scenic', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
-  'unfolding', 'expanded', 'catalogue', 'hires', 'routing', 'quay', 'replacement', 'carried', 'victory', 'restart', 'rescue', 'defeat']
+const story = ['event', 'rewind', 'draft', 'scenic', 'rank-up', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
+  'unfolding', 'expanded', 'quay-open', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
+  'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike', 'victory', 'restart', 'rescue', 'defeat']
 function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
   const touch = screen !== 'desktop'
   const [width, height] = screen === 'phone' ? [640, 360] as const :
@@ -195,6 +198,7 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await choose('Done')
     await dispatch()
     await choose('Plan day 3')
+    if (await snap('rank-up')) return
     await choose('Take Station Master')
     await choose('Company badges')
     if (await snap('badges')) return
@@ -220,11 +224,23 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     if (await snap('industrial-event')) return
     await choose('Choose Steamship launch')
     await choose('Take Heavy Hauler')
+    await choose('Take Night Express')
     // Show the timber hinge and the top of the leaf together midway through its turn.
     await page.waitForTimeout(240)
     if (await snap('unfolding')) return
     await page.waitForTimeout(1220)
+    await button('Visit Copper Quay').waitFor()
     if (await snap('expanded')) return
+    await choose('Visit Copper Quay')
+    if (await snap('quay-open')) return
+    await choose('Show connection')
+    if (await snap('quay-pins')) return
+    await joinGap(page, touch)
+    if (await snap('quay-return')) return
+    await joinGap(page, touch, true)
+    await choose('Visit Copper Quay')
+    if (await snap('quay-connected')) return
+    await choose('Close Copper Quay plaque')
     await choose('Equipment catalogue')
     if (await snap('catalogue')) return
     if (width === 640) await choose('Hires')
@@ -239,24 +255,33 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await choose('Rebuild Chestnut · $2,100')
     if (width === 640) await choose('Routes')
     if (await snap('routing')) return
-    await tapOrClick(page.locator('.route-book button').filter({ hasText: 'Copper Quay' }), touch)
     await choose('Close panel')
-    if (touch && width === 640) await choose('Camera tools')
-    await choose('Follow Monarch')
-    if (touch && width === 640) await choose('Camera tools')
+    await choose('Visit Copper Quay')
+    await choose('Serve Copper Quay')
+    await choose('Watch wharf')
+    await page.waitForTimeout(550)
     await dispatch(446)
     if (await snap('quay')) return
     await hold(880)
     await choose('Plan day 5')
-    await choose('Take Timber Bounty')
+    await choose('Take Living History')
     if (await snap('replacement')) return
     await choose('Back to offers')
-    await choose('Skip draft')
+    await choose('Rank up Station Master to II')
+    await choose('Rank up Heavy Hauler to II')
     await dispatch()
     if (await snap('carried')) return
     await choose('Plan day 6')
-    await choose('Skip draft')
-    await dispatch()
+    if (await snap('masterwork')) return
+    await choose('Rank up Station Master to III')
+    await choose('Rank up Scenic Route to II')
+    if (width === 640) await choose('Camera tools')
+    await choose('Fit table')
+    if (width === 640) await choose('Camera tools')
+    if (await snap('ranked')) return
+    await dispatch(632)
+    if (await snap('gold-strike')) return
+    await hold(880)
     await choose('Accept day')
     await page.getByRole('dialog', { name: 'Victory' }).waitFor()
     if (await snap('victory')) return
@@ -266,7 +291,7 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await prepare()
     await dispatch()
     await choose('Plan day 2')
-    await choose('Skip draft')
+    await choose('Skip draft · +$120')
     await dispatch()
     await choose('Plan day 3')
     await choose('Take Improved Boiler')
@@ -283,6 +308,15 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
 }
 
 const ALL_VIEWS: ViewSpec[] = [
+  {
+    name: 'ipad-kestrel-wharf', width: 1210, height: 748, dpr: 2, touch: true,
+    async run(page, base) {
+      await page.goto(base)
+      await tapOrClick(page.getByRole('button', { name: 'Choose Pioneer fair' }), true)
+      await pairedHarbor(page)
+      await page.waitForTimeout(550)
+    },
+  },
   {
     name: 'desktop-plan',
     width: 1366, height: 768, dpr: 1, touch: false,

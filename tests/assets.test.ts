@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readStack, localPoint } from '../src/render/stack.ts'
 import { engine } from '../src/render/engine.ts'
-import { table } from '../src/content/table.ts'
+import { leafWidth, table } from '../src/content/table.ts'
 import { wheels } from '../src/sim/motion.ts'
 import { score } from '../src/render/cues.ts'
 import emblems from '../art/icons/provenance.json'
@@ -161,6 +161,9 @@ describe('The baked stacks can ship without authoring tools', () => {
     }
     expect(terrain.models.leaf.pitch).toEqual(terrain.models.meadow.pitch)
     expect(terrain.models.leaf.layers).toHaveLength(5)
+    const { width, height, pitch, pivot } = terrain.models.leaf
+    expect(width * pitch * 1000).toBe(leafWidth)
+    expect(pivot).toEqual([width / 2, height / 2, terrain.models.meadow.pivot[2]])
     expect(freight.rebuild.axles).toEqual(engine.axles)
     expect(freight.rebuild.id).toBe('monarch')
     const frames = freight.poses.map(i => freight.models[('monarch' + i) as 'monarch0'])

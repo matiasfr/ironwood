@@ -5,6 +5,8 @@ import { LayerBatch, localPoint, pixels, type Cell, type Placement } from './sta
 export class Blocks {
   readonly page = pixels(256, 1)
   readonly batch: LayerBatch
+  // LayerBatch copies each placement into its typed arrays immediately.
+  private at: Placement = { x: 0, y: 0, z: 0, yaw: 0 }
   private colors = new Map<number, Cell>()
   constructor(scene: Scene, daylight: Vector3, capacity: number, dynamic = false) {
     this.batch = new LayerBatch(this.page.texture, capacity, daylight, dynamic)
@@ -26,18 +28,25 @@ export class Blocks {
   block(x: number, y: number, base: number, w: number, h: number, depth: number, color: number, yaw = 0) {
     const count = Math.max(1, Math.ceil(depth * 20))
     const pitch = depth / count
-    const ink = this.swatch(color)
+    const ink = this.swatch(color), at = this.at
+    at.x = x
+    at.y = y
+    at.yaw = yaw
+    at.grade = 0
     for (let k = 1; k <= count; k++) {
-      this.batch.layer({ x, y, z: base + k * pitch, yaw }, w, h, pitch, ink)
+      at.z = base + k * pitch
+      this.batch.layer(at, w, h, pitch, ink)
     }
   }
 
   local(p: Placement, u: number, v: number, z: number, w: number, h: number, depth: number, color: number) {
     const count = Math.max(1, Math.ceil(depth * 20))
-    const pitch = depth / count, ink = this.swatch(color)
+    const pitch = depth / count, ink = this.swatch(color), at = this.at
+    at.yaw = p.yaw
+    at.grade = p.grade
     for (let k = 1; k <= count; ++k) {
-      const at = localPoint(p, u, v, z + k * pitch)
-      this.batch.layer({ ...at, yaw: p.yaw, grade: p.grade }, w, h, pitch, ink)
+      localPoint(p, u, v, z + k * pitch, at)
+      this.batch.layer(at, w, h, pitch, ink)
     }
   }
 

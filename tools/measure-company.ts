@@ -50,15 +50,28 @@ try {
           await choose('Open the eastern leaf')
           await choose(scenic ? 'Choose Steamship launch' : 'Choose Great station roof')
           await choose(scenic ? 'Take Heavy Hauler' : 'Take Station Master')
-          await page.locator('.landmark.quay').waitFor()
+          await choose(scenic ? 'Take Night Express' : 'Take Living History')
+          await board.button('Visit Copper Quay').waitFor()
+          if (scenic) {
+            await choose('Visit Copper Quay')
+            await choose('Show connection')
+            await board.join(touch)
+            await board.join(touch, true)
+          }
           await choose('Equipment catalogue')
           await choose('Rebuild Chestnut · $2,100')
-          if (scenic) await page.locator('.route-book button').filter({ hasText: 'Copper Quay' }).tap()
           await choose('Close panel')
-        } else if (day === 5 && !scenic) {
-          await choose('Take Living History')
-          await choose('Replace Quick Hoist')
-        } else if (day >= 5) await choose('Skip draft')
+          if (scenic) await choose('Serve quay')
+          // The harbor build leaves the camera at the wharf. Compare the
+          // same expanded table framing with Monarch in view on both runs.
+          await choose('Fit table')
+        } else if (day === 5) {
+          await choose(scenic ? 'Rank up Station Master to II' : 'Rank up Heavy Hauler to II')
+          await choose(scenic ? 'Rank up Heavy Hauler to II' : 'Rank up Station Master to II')
+        } else if (day === 6) {
+          await choose(scenic ? 'Rank up Station Master to III' : 'Rank up Heavy Hauler to III')
+          await choose(scenic ? 'Rank up Scenic Route to II' : 'Rank up Living History to II')
+        }
         if (day > 1) {
           await choose('Settings')
           await choose(day === 4 ? 'Run 5s spin check' : 'Copy diagnostics')
@@ -67,10 +80,14 @@ try {
           assert.equal(report.simulation.company.acceptedDays, day - 1)
           assert.equal(report.simulation.company.routeLengthMm, result.length)
           assert.deepEqual(report.simulation.company.badges, result.badges)
+          assert.equal(report.simulation.company.slots, result.slots)
+          assert.equal(report.simulation.company.servingQuay, result.quay)
+          assert.equal(report.simulation.company.quayConnected, result.quay)
           assert.deepEqual(report.errors, [])
           if (day === 4) {
             assert.ok(report.simulation.company.expanded && report.simulation.company.rebuilt)
             assert.ok(report.frameTiming.spin5s.samples)
+            assert.equal(report.graphics.metrics.vehicles, 4, 'Fit Monarch, two wagons and the guard van in the orbit')
             orbit = { ...report.frameTiming.spin5s, ...report.graphics.metrics, renderer: report.graphics.webgl2.renderer }
           }
           await choose('Close panel')
@@ -100,7 +117,7 @@ try {
         build: expected.buildId, content: expected.contentHash, seed: expected.seed, route: expected.route,
         days, orbit, hash, result: expected.result, restart: true, errors }
       console.log(engine.name(), 'Victory, restart', hash, orbit)
-      await writeFile(out + '/production-c-' + engine.name() + '.json', JSON.stringify(summary, null, 2) + '\n')
+      await writeFile(out + '/production-cplus-' + engine.name() + '.json', JSON.stringify(summary, null, 2) + '\n')
     } finally { await browser.close() }
   }
 } finally { await server.close() }

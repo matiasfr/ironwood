@@ -1,6 +1,6 @@
 import { company } from '../content/company.ts'
 import { useRef, useState } from 'preact/hooks'
-import { type StationId, stationOf, table } from '../content/table.ts'
+import { type VisitId, stationOf, table, visitInfo } from '../content/table.ts'
 import { type EngineId, engineName, freight } from '../content/freight.ts'
 import { routePreview, stopDetails } from './working.tsx'
 import { trainStatus } from '../session/journey.ts'
@@ -10,7 +10,7 @@ import { incident } from '../sim/network.ts'
 import { stationPoint } from '../render/landmarks.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
-type Place = { name: string; detail: string; at: Point; id: string; station?: StationId; train?: EngineId; mill?: boolean }
+type Place = { name: string; detail: string; at: Point; id: string; station?: VisitId; train?: EngineId; mill?: boolean }
 type Group = { heading: string; icon: SymbolName; places: Place[] }
 
 export function Directory({ game }: { game: Controls }) {
@@ -27,7 +27,7 @@ export function Directory({ game }: { game: Controls }) {
     { heading: 'Trains', icon: 'train', places: state.trains.map(t => {
       const p = game.world.engines[t.id] ?? game.world.locomotive
       return { id: t.id, train: t.id, name: engineName(state, t.id),
-        detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true),
+        detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true, s.service),
         at: { x: p.x * 1000, y: p.y * 1000 } }
     }) },
     { heading: 'Timber line', icon: 'mill', places: [
@@ -35,7 +35,7 @@ export function Directory({ game }: { game: Controls }) {
       ...(state.mill ? [{ id: 'mill', name: 'Sawmill · ' + freight.sites[state.mill].name,
         detail: stopDetails(s, 'mill'), mill: true, at: freight.sites[state.mill] }] : []),
       ...(s.company.era ? [{ id: 'quay', name: 'Copper Quay', detail: stopDetails(s, 'quay', true),
-        at: { x: 18500, y: -3020 } }] : []),
+        at: visitInfo.quay.building, station: 'quay' as const }] : []),
       { id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
     ] },
     { heading: 'Scenery', icon: 'scenic', places: company.vistas.map((place, i) => ({

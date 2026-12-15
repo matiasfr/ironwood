@@ -44,7 +44,7 @@ export function Orders({ game }: { game: Controls }) {
   const [message, say] = useState('')
   const t = state.trains.find(t => t.id === selected) ?? state.trains[0]!
   const engine = { name: engineName(state, t.id), ...performanceFor(state, t) }, site = state.mill
-  const quay = t.id === 'chestnut' && s.routes[s.choice]?.edges.includes('wharf')
+  const quay = s.routes[s.choice]?.edges.includes('wharf')
   const available: readonly Stop[] = quay ? [...order, 'quay'] : order
   const rate = site && rates(site)
   const editing = s.planning && !game.editor.pending && !game.site
@@ -87,7 +87,7 @@ export function Orders({ game }: { game: Controls }) {
     </div>
     <div class="order-title">
       <b>Calling order</b>
-      <span>{s.planning ? 'Next · ' + stopNames[t.next] : trainStatus(t, state, true)}</span>
+      <span>{s.planning ? 'Next · ' + stopNames[t.next] : trainStatus(t, state, true, s.service)}</span>
     </div>
     <ol class="stops" aria-label={engine.name + ' ordered stops'}>
       {t.order.map((stop, i) => {

@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium, webkit, firefox } from '@playwright/test'
 import { preview } from 'vite'
 import { baseline, improved, opposing, replay } from '../src/sim/replay.ts'
+import { company } from '../src/content/company.ts'
 import { freight } from '../src/content/freight.ts'
 import { quantity } from '../src/sim/ledger.ts'
 import { sample } from './sample-day.ts'
@@ -66,14 +67,14 @@ try {
       assert.deepEqual(await page.locator('.receipt-totals b').allTextContents(),
         ['+$' + format.format(expected.net), '+' + format.format(BigInt(expected.valuation))])
       await choose('Plan day 2')
-      await choose('Skip draft')
+      await choose('Skip draft · +$120')
       await choose('Settings')
       await choose('Copy diagnostics')
       const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
       const sim = report.simulation
       assert.equal(sim.lastDayHash, expected.hashes.at(-1))
       assert.equal(sim.workingDay, 2)
-      assert.equal(sim.cash, expected.cash + freight.dailyGrant)
+      assert.equal(sim.cash, expected.cash + freight.dailyGrant + company.skipCash)
       assert.equal(sim.valuation, expected.valuation)
       assert.equal(sim.replay1830.contentHash, expected.contentHash)
       assert.equal(sim.trains.length, expected.trains.length)

@@ -92,17 +92,35 @@ def meadow():
 
 
 def east_leaf():
-    # Eight metres, same pitch and waterline as the original table. The
+    # Sixteen metres, same pitch and waterline as the original table. The
     # brook widens to a paved basin behind the brick exchange.
     rng = np.random.default_rng(1870)
-    h, w = 296, 128
+    h, w = 296, 256
     j, i = np.indices((h, w))
     x, y = (i + .5) / 16, (h / 2 - j - .5) / 16
     patch, small, speck = [noise(rng, h, w, k) for k in (21, 4, 1)]
     tone = patch * .78 + small * .29 + speck * .23 - np.maximum(0., abs(y) - 8)
     grass = palette('577c48', '759651', '98aa5c', 'adba60', 'b9c263')
     ground = grass[np.digitize(tone, [-1.23, -.5, .26, .85])]
-    quayside = (x < 5.4) & (abs(y) < 4.51)
+    # Roads to the exchange, little kitchen gardens and a broad strip of
+    # open pasture at the outer edge for the player's viaduct.
+    tracks = np.minimum.reduce([
+        path_distance(x, y, [(0, -3.2), (1.45, -3.2), (2.45, -2.2), (7.5, -2.2),
+                             (9.6, -2.5), (11.5, -5.3), (13.3, -6.9), (16, -7.6)]) - .25,
+        path_distance(x, y, [(0, 2.65), (4, 2.44), (6, 3.15), (10.3, 3.15),
+                             (11.6, 4.06), (12.7, 6.7), (14.3, 7.4)]) - .2,
+        path_distance(x, y, [(6, 3.15), (7.1, 6.48), (5.8, 9.25)]) - .16,
+    ]) + .045 * (small + speck)
+    road = palette('ac814f', 'c99e65', 'd6b376', 'e1c385', 'efcf90')
+    worn = np.digitize(patch * .38 + speck * .61 - np.maximum(tracks + .08, 0) * 12, [-1.4, -.7, .1, .94])
+    ground[tracks < .07] = road[worn[tracks < .07]]
+    for cx, cy, angle in [(9.56, 7.12, .09), (2.64, -7.54, -.12)]:
+        u, v = x - cx + (y - cy) * angle, y - cy - (x - cx) * angle
+        field = (abs(u) < 1.45) & (abs(v) < .84)
+        straw = palette('a0783a', 'c99146', 'd9a845', 'eabf5b', 'f2cf70')
+        furrow = np.floor((u + 10) * 16) % 5 + small * .85
+        ground[field] = straw[np.clip(furrow[field], 0, 4).astype(int)]
+    quayside = (x > 2.56) & (x < 8.68) & (y > -4.66) & (y < 3.81)
     joint = (j % 4 == 0) | ((i + j // 4 % 2 * 3) % 7 == 0)
     paving = palette('746150', '927860', 'ae9476', 'c7ac85', 'd7bb94')
     stone = np.digitize(patch * .65 + .4 * small + .23 * speck - joint * .68, [-1.2, -.53, .15, .74])
@@ -110,7 +128,7 @@ def east_leaf():
     bank = abs(y - .19) - .72 - np.clip(x * .54, 0, .64) + .036 * small
     water = palette('286673', '32848c', '479d9c', '6fb7ad', '9cd5bd')
     surface = water[np.digitize(bank + .13 * patch + .1 * small, [-1.03, -.73, -.41, -.18])]
-    for _ in range(138):
+    for _ in range(276):
         row, col = rng.integers([1, 1], [h - 1, w - 6])
         surface[row, col:col+rng.integers(1, 6)] = rgba(rng.choice(('8dd6c7', '66bfc3', 'e0eccf')))
     layers = np.zeros((5, h, w, 4), np.uint8)
@@ -138,9 +156,10 @@ def wood(output: Path):
 def landscape(Page, output):
     from props import plants, buildings
 
-    terrain = Page(1000)
+    # One meadow and two leaf rows fit side by side in the same atlas.
+    terrain = Page(1016)
     terrain.add("meadow", meadow(), 16, pivot=[248, 148, 4.75])
-    terrain.add("leaf", east_leaf(), 16, pivot=[64, 148, 4.75])
+    terrain.add("leaf", east_leaf(), 16, pivot=[128, 148, 4.75])
     terrain.save("terrain")
     wood(output)
     decor = Page(1024)

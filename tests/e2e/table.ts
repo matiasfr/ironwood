@@ -16,10 +16,11 @@ export function controls(page: Page) {
     for (const key of keys) await page.keyboard.press(key)
   }
   const choose = (name: string, touch = false) => touch ? button(name).tap() : button(name).click()
-  const join = async (touch = false) => {
+  const join = async (touch = false, bend = false) => {
     const pointer = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
     await pointer(...await point(0))
     await pointer(...await point(1))
+    if (bend) await choose('Nudge left', touch)
     await choose('Confirm track', touch)
   }
   const mill = async (touch = false) => {
@@ -44,7 +45,7 @@ export function controls(page: Page) {
     await sunset(touch)
     const next = page.getByRole('button', { name: /^Plan day / })
     await (touch ? next.tap() : next.click())
-    await choose('Skip draft', touch)
+    await choose('Skip draft · +$120', touch)
   }
   const drag = async (a: XY, b: XY) => {
     await page.mouse.move(...a)
@@ -53,6 +54,78 @@ export function controls(page: Page) {
     await page.mouse.up()
   }
   return { button, pins, point, press, choose, join, mill, build, hold, until, sunset, tomorrow, drag, status: page.getByRole('status'), canvas: page.locator('canvas') }
+}
+
+// From the Pioneer opening to Kestrel unloading on a player-drawn return
+// bridge. Shared by the touch flow and its iPad visual checkpoint.
+export async function pairedHarbor(page: Page) {
+  const board = controls(page)
+  const tap = (name: string) => board.choose(name, true)
+  const run = async (tick = 880) => {
+    await board.hold(tick, 48)
+    await tap('Dispatch')
+    await tap('4×')
+    if (tick < 880) await board.until(tick)
+    else await page.locator('.slip').waitFor()
+  }
+  await board.build(true)
+  await run()
+  await tap('Plan day 2')
+  await tap('Take Scenic Route')
+  await tap('Scenic curve')
+  await tap('Confirm track')
+  await tap('Train orders')
+  await tap('Buy wagon $175')
+  await tap('Done')
+  await run()
+  await tap('Plan day 3')
+  await tap('Take Station Master')
+  await run()
+  await tap('Accept day')
+  await tap('Open the eastern leaf')
+  await tap('Choose Steamship launch')
+  await tap('Take Heavy Hauler')
+  await tap('Take Night Express')
+  await board.button('Visit Copper Quay').waitFor()
+  await tap('Connect quay')
+  await board.join(true)
+  // Draw from the far end. Bending right here mirrors bending left from the quay.
+  await page.touchscreen.tap(...await board.point(1))
+  await page.touchscreen.tap(...await board.point(0))
+  await tap('Nudge right')
+  await tap('Confirm track')
+  await expect(page.locator('.accounts .cash b')).toHaveText('$2,127')
+  await tap('Train orders')
+  await tap('Commission Kestrel $440')
+  await tap('Done')
+  await tap('Serve quay')
+  await tap('Use bridge')
+  await tap('Serve quay')
+  await tap('Train orders')
+  for (const id of ['Chestnut', 'Kestrel']) {
+    await tap(id)
+    await expect(page.locator('.stops')).toContainText('Copper Quay')
+  }
+  await tap('Skip Copper Quay')
+  await tap('Add Copper Quay')
+  await tap('Done')
+  const plaque = page.getByRole('region', { name: 'Copper Quay station' })
+  await tap('Visit Copper Quay')
+  await tap('Watch wharf')
+  await run(490)
+  await expect(plaque).toContainText('Chestnut · Unloading lumber')
+  await board.sunset(true)
+  for (const day of [5, 6]) {
+    await tap('Plan day ' + day)
+    await tap('Skip draft · +$120')
+    await tap('Skip draft · +$120')
+    if (day === 5) await run()
+  }
+  await tap('Fit table')
+  await tap('Visit Copper Quay')
+  await tap('Watch wharf')
+  await run(277)
+  await expect(plaque).toContainText('Kestrel · Unloading lumber')
 }
 
 // Screen position of a point on the table, in metres, from the two open ends.

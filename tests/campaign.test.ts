@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { badgeIds, company, eras, type Badge, type EventId } from '../src/content/company.ts'
+import { badgeIds, company, eras, type Badge, type EventId, type Pin } from '../src/content/company.ts'
 import { freight } from '../src/content/freight.ts'
 import { Session } from '../src/session/session.ts'
 import { checkCopies, eligible, scenic, validateStrip } from '../src/sim/badges.ts'
 import { eraValue, performanceFor, processTicks, stretch, transferTicks } from '../src/sim/company.ts'
-import { gap } from '../src/sim/network.ts'
+import { gap, quayLinks } from '../src/sim/network.ts'
 import { hashRun, baseline, opposing } from '../src/sim/replay.ts'
 import { fingerprint } from '../src/sim/seed.ts'
 import { campaign, closeDay, compareRoutes } from '../tools/campaign.ts'
@@ -20,6 +20,7 @@ function next(s: Session, pick?: Badge) {
   closeDay(s, 4)
   expect(s.accept()).toBe(true)
   if (s.phase === 'draft') expect(s.draft(pick)).toBe(true)
+  if (s.phase === 'draft') expect(s.draft()).toBe(true)
 }
 function scenicDay(wagon = true) {
   const s = open()
@@ -28,15 +29,21 @@ function scenicDay(wagon = true) {
   if (wagon) expect(s.commit({ kind: 'wagon', buy: true })).toBeUndefined()
   return s
 }
-function industrial() {
+function industrial(fourth: Badge = 'distance') {
   const s = scenicDay()
   next(s, 'master')
   next(s)
   expect(s.readNews()).toBe(true)
   expect(s.selectEvent('steamship')).toBe(true)
   expect(s.draft('full')).toBe(true)
+  expect(s.draft(fourth)).toBe(true)
   return s
 }
+function connect(s: Session, bend = 0) {
+  expect(s.commit(quayLinks[0])).toBeUndefined()
+  expect(s.commit({ ...quayLinks[1], bend })).toBeUndefined()
+}
+const bronze = (...ids: Badge[]): Pin[] => ids.map(id => ({ id, rank: 1 }))
 function restore(s: Session) {
   return Session.recover(JSON.parse(JSON.stringify(s.snapshot())))
 }
@@ -44,7 +51,7 @@ function restore(s: Session) {
 describe('Milestone C · working companies', () => {
   it('publishes both fixed hurdles and forces an opening investment choice on every ordinary plot', () => {
     const s = new Session()
-    expect(eras.map(e => [e.name, e.year, e.target])).toEqual([['Pioneer', 1830, 7400], ['Industrial', 1870, 40000]])
+    expect(eras.map(e => [e.name, e.year, e.target])).toEqual([['Pioneer', 1830, 7400], ['Industrial', 1870, 75000]])
     expect(s.phase).toBe('event')
     expect(s.commit(gap)).toBeTruthy()
     expect(s.dispatch()).toBe(false)
@@ -65,7 +72,7 @@ describe('Milestone C · working companies', () => {
     const runs = compareRoutes(1830)
     expect(runs.map(r => r.result)).toEqual(['victory', 'victory'])
     expect(runs.map(r => r.days.filter(d => d.eraDay === 3).map(d => d.growth))).toEqual([
-      ['9086', '64813'], ['42118', '288074'],
+      ['9086', '280939'], ['42118', '1313952'],
     ])
     for (const run of runs) {
       expect(run.days).toHaveLength(6)
@@ -117,7 +124,7 @@ describe('Milestone C · working companies', () => {
     expect(direct.state.cash - inland.state.cash).toBe(7)
     for (const s of [direct, inland]) {
       next(s, 'master')
-      expect(s.company.badges).toEqual(['scenic', 'master'])
+      expect(s.company.badges).toEqual(bronze('scenic', 'master'))
       next(s)
       expect(s.records.map(d => d.net)).toEqual([382, 876, 618])
       expect(s.records.at(-1)!.event?.reward).toBe(210)
@@ -252,7 +259,8 @@ describe('Milestone C · working companies', () => {
     expect(s.watch).toBe(true)
     expect(s.service).toBe(roads)
     for (const edge of rails) expect(s.plan.edges).toContain(edge)
-    expect(s.routes.some(route => route.edges.includes('wharf'))).toBe(true)
+    expect(s.routes.some(route => route.edges.includes('wharf'))).toBe(false)
+    expect(s.plan.edges.slice(rails.length).map(e => e.id)).toEqual(['wharf'])
     expect(s.state.quayOrders).toBe(8)
     expect(s.state.cash).toBe(before.cash + (s.records[2]!.event?.reward ?? 0) + freight.dailyGrant)
     expect(eraValue(s.state)).toBe(0n)
@@ -271,7 +279,8 @@ describe('Milestone C · working companies', () => {
   })
 
   it('names and protects the next buyer while Monarch waits for a fourth board at the mill', () => {
-    const s = industrial()
+    const s = industrial('express')
+    connect(s, -200)
     expect(s.commit({ kind: 'rebuild', buy: true })).toBeUndefined()
     expect(s.choose(1)).toBeUndefined()
     next(s)
@@ -293,13 +302,15 @@ describe('Milestone C · working companies', () => {
 
   it('protects an opposing pair through the east viaduct, and carries new orders to real deliveries', () => {
     const s = industrial()
+    connect(s)
     expect(s.commit({ kind: 'engine', buy: true })).toBeUndefined()
     expect(s.choose(1)).toBeUndefined()
     expect(s.issue).toBeUndefined()
     expect(s.trains[0]!.order).toEqual(['alder', 'mill', 'quay', 'pine'])
-    expect(s.trains[1]!.order).toEqual(['alder', 'mill', 'pine'])
-    expect(s.commit({ kind: 'order', engine: 'kestrel', stops: ['mill', 'quay'] })).toBeTruthy()
-    expect(s.commit({ kind: 'rebuild', buy: true })).toBeUndefined()
+    expect(s.trains[1]!.order).toEqual(['alder', 'mill', 'quay'])
+    expect(s.commit({ kind: 'order', engine: 'kestrel', stops: ['mill', 'quay'] })).toBeUndefined()
+    s.undo()
+    const exporters = new Set<string>()
     const destinations = new Set<string>()
     for (let day = 0; day < 3; day++) {
       expect(s.dispatch()).toBe(true)
@@ -316,14 +327,16 @@ describe('Milestone C · working companies', () => {
         expect(destinations.has(d.id)).toBe(false)
         destinations.add(d.id)
         if (d.to === 'quay') {
+          exporters.add(d.engine)
           expect(d.lot.paid).toHaveLength(2)
           expect(d.demand).toBe(freight.goods.lumber.demand + company.quay.premium)
         }
       }
       expect(s.paper!.engines.every(e => e.trips > 0)).toBe(true)
       expect(s.accept()).toBe(true)
-      if (day !== 2) s.draft()
+      if (day !== 2) while (s.phase === 'draft') expect(s.draft()).toBe(true)
     }
+    expect(exporters).toEqual(new Set(['chestnut', 'kestrel']))
     expect(s.records.some(r => r.event?.id === 'steamship' && r.event.count > 0)).toBe(true)
   })
 })
@@ -333,8 +346,8 @@ describe('The enamel strip and catalogue', () => {
     expect(() => checkCopies([1, 0])).toThrow(/yclic/)
     expect(() => checkCopies([0])).toThrow(/yclic/)
     expect(() => checkCopies([null, 0, 1])).toThrow(/one repeat/)
-    expect(() => validateStrip(['master', 'master'])).toThrow()
-    expect(() => validateStrip(['full', 'master', 'boiler', 'contract'])).toThrow()
+    expect(() => validateStrip(bronze('master', 'master'), 0)).toThrow()
+    expect(() => validateStrip(bronze('full', 'master', 'boiler', 'contract'), 0)).toThrow()
     const a = industrial(), b = industrial()
     expect(b.commit({ kind: 'swap', from: 1, to: 2 })).toBeUndefined()
     expect(eligible(a.state, a.service, 1)).toBe(true)
@@ -342,21 +355,22 @@ describe('The enamel strip and catalogue', () => {
     closeDay(a, 4)
     closeDay(b, 4)
     expect(a.paper!.net).toBe(b.paper!.net)
-    expect(a.paper!.badgeReport[1]!.repeated).toBe('scenic')
-    expect(b.paper!.badgeReport[2]!.repeated).toBe('full')
+    expect(a.paper!.badgeReport[1]!.repeats).toEqual(['scenic'])
+    expect(b.paper!.badgeReport[2]!.repeats).toEqual(['full'])
     expect(BigInt(a.paper!.valuation)).toBeGreaterThan(BigInt(b.paper!.valuation))
     for (const d of a.paper!.deliveries) {
       const slots = d.hits?.map(h => h.slot) ?? []
       expect(slots).toEqual([...new Set(slots)].sort())
-      expect(slots.length).toBeLessThanOrEqual(3)
+      expect(slots.length).toBeLessThanOrEqual(4)
     }
     a.accept()
-    const previous = [...a.company.badges], offered = a.company.draft[0]!
+    const previous = [...a.company.badges], offered = a.company.draft.find(id => !previous.some(p => p.id === id))!
     expect(a.draft(offered)).toBe(false)
-    expect(a.draft(offered, 3)).toBe(false)
+    expect(a.draft(offered, 4)).toBe(false)
     expect(a.draft(offered, 1)).toBe(true)
-    expect(a.company.badges).toEqual([previous[0], offered, previous[2]])
+    expect(a.company.badges).toEqual([previous[0], ...bronze(offered), previous[2], previous[3]])
     expect(a.draft(offered, 0)).toBe(false)
+    expect(a.draft()).toBe(true)
   })
 
   it('exercises each first-party effect on actual movement and profitable consignments', () => {
@@ -366,7 +380,7 @@ describe('The enamel strip and catalogue', () => {
     for (const id of badgeIds) {
       // Isolate a particular draft outcome; physics and all costs still run.
       const s = id === 'history' ? industrial() : id === 'scenic' ? scenicDay() : open('fair', id === 'junction')
-      s.company.badges = id === 'master' ? ['full', id] : [id]
+      s.company.badges = id === 'master' ? bronze('full', id) : bronze(id)
       if (id === 'scenic') expect(scenic(s.service!.roads.chestnut)).toBe(true)
       closeDay(s, 4)
       const report = s.paper!.badgeReport.at(-1)!
@@ -384,7 +398,7 @@ describe('The enamel strip and catalogue', () => {
 
   it('requires a common receiving yard for Grand Junction and its neighbour', () => {
     const s = open('fair', true)
-    s.company.badges = ['junction', 'master']
+    s.company.badges = bronze('junction', 'master')
     expect(s.commit({ kind: 'order', engine: 'chestnut', stops: ['alder', 'mill'] })).toBeUndefined()
     expect(s.commit({ kind: 'order', engine: 'kestrel', stops: ['mill', 'pine'] })).toBeUndefined()
     expect(s.issue).toBeUndefined()
@@ -489,15 +503,15 @@ describe('One rescue, before any ordinary reward', () => {
   })
 
   it('can save Industrial on the seventh and final dispatch with no extra contract or grant', () => {
-    const result = campaign(4, false, 4, true)
+    const result = campaign(52, false, 4, true)
     expect(result.result).toBe('victory')
     expect(result.days).toHaveLength(7)
     const sixth = result.days[5]!, extra = result.days[6]!
-    expect(sixth).toMatchObject({ growth: '28641', grant: 0, event: { id: 'roof', reward: 0 } })
-    expect(extra).toMatchObject({ growth: '44750', grant: 0, rescue: true })
+    expect(sixth).toMatchObject({ growth: '65941', grant: 0, event: { id: 'roof', reward: 0 } })
+    expect(extra).toMatchObject({ growth: '114478', grant: 0, rescue: true })
     expect(extra.event).toBeUndefined()
     expect(extra.cash).toBe(sixth.cash - company.rescueCost + extra.net)
-    expect(campaign(4, false, 1).finalHash).toBe(result.finalHash)
+    expect(campaign(52, false, 1).finalHash).toBe(result.finalHash)
   })
 
   it('sacrifices one badge, recovers an era, then loses without another rescue', () => {
@@ -523,12 +537,12 @@ describe('One rescue, before any ordinary reward', () => {
     expect(s.state.cash).toBe(cash + s.records[3]!.net + 55)
     s.readNews()
     s.selectEvent('roof')
-    s.draft()
+    while (s.phase === 'draft') expect(s.draft()).toBe(true)
     for (let i = 0; i < 3; ++i) {
-      expect(s.company.badges).not.toContain('boiler')
+      expect(s.company.badges.map(p => p.id)).not.toContain('boiler')
       closeDay(s, 4)
       expect(s.accept()).toBe(true)
-      if (s.phase === 'draft') {
+      while (s.company.picks) {
         expect(s.company.draft).not.toContain('boiler')
         s.draft()
       }
@@ -558,6 +572,7 @@ describe('One rescue, before any ordinary reward', () => {
   it('recovers a changed company in mid-dispatch, including its paid offers and pause', () => {
     const s = industrial()
     s.commit({ kind: 'reroll' })
+    connect(s)
     expect(s.choose(1)).toBeUndefined()
     expect(s.dispatch()).toBe(true)
     for (let i = 0; i < 49; ++i) s.advance(250)

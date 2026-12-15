@@ -1,4 +1,5 @@
 import { OrthographicCamera, Vector3 } from 'three'
+import { eastEdge, leafWidth } from '../content/table.ts'
 import { clamp } from '../sim/geometry.ts'
 
 const elevation = 34 * Math.PI / 180
@@ -44,9 +45,11 @@ export class View {
     v.updateMatrixWorld()
   }
 
-  project(x: number, y: number, z: number) {
+  project(x: number, y: number, z: number, out = { x: 0, y: 0 }) {
     const p = this.scratch.set(x, y, z).project(this.camera)
-    return { x: (1 + p.x) * this.width / 2, y: (1 - p.y) * this.height / 2 }
+    out.x = (1 + p.x) * this.width / 2
+    out.y = (1 - p.y) * this.height / 2
+    return out
   }
 
   ground(px: number, py: number, z: number) {
@@ -63,7 +66,7 @@ export class View {
 
   focus(x: number, y: number) {
     this.follow = false
-    this.x = clamp(x, -15.5, this.expanded ? 23.5 : 15.5)
+    this.x = clamp(x, -15.5, this.expanded ? eastEdge / 1000 : 15.5)
     this.y = clamp(y, -9.25, 9.25)
     this.update()
   }
@@ -80,7 +83,7 @@ export class View {
 
   home() {
     this.yaw = initial
-    this.zoom = this.expanded ? .824 : 1
-    this.focus(this.expanded ? 4 : 0, 0)
+    this.zoom = this.expanded ? .7 : 1
+    this.focus(this.expanded ? leafWidth / 2000 : 0, 0)
   }
 }

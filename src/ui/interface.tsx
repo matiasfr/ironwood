@@ -10,7 +10,8 @@ import { stationInfo } from '../content/table.ts'
 import { stationState } from '../session/journey.ts'
 import { quantity } from '../sim/ledger.ts'
 import { sightLines, scenic } from '../sim/badges.ts'
-import { badges } from '../content/company.ts'
+import { processTicks } from '../sim/company.ts'
+import { badges, company, rankOf } from '../content/company.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
@@ -99,15 +100,22 @@ function status(game: Controls) {
   if (e.preview?.ok && e.preview.affected.length) return e.preview.affected.join(' · ')
   if (e.edit?.kind === 'remove') return 'Remove this section?'
   if (e.edit && e.handle !== 'bend') return e.handle === 'from' ? 'Move the starting point' : 'Move the end point'
-  if (e.curve && s.company.badges.includes('scenic') && scenic({ sights: sightLines(e.curve) })) {
-    return 'Both sights · ×' + badges.scenic.value + ' valuation'
+  const rank = rankOf(s.company.badges, 'scenic')
+  if (e.curve && rank && scenic({ sights: sightLines(e.curve) })) {
+    return 'Both sights · ×' + badges.scenic.ranks[rank - 1]!.value + ' valuation'
   }
   if (e.edit) return 'Adjust the bend, then confirm'
-  if (e.start !== undefined) return e.open.some(n => n.id === e.start) ? 'Choose the other track end' : 'Choose the end of your track'
+  if (e.start !== undefined) return e.isOpen(e.start) ? 'Choose the other track end' : 'Choose the end of your track'
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
+  if (s.routes.length && e.mode === 'build' && e.connection) return e.connection.to === 'landing' ?
+    'Join the brass pins · Quay approach' : 'Join the brass pins · Return bridge'
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
   if (s.routes.length && !s.state.mill) return 'Place a sawmill · ' + money(freight.millPrice)
+  if (s.routes.length && s.company.era && !s.issue) {
+    if (game.quayRoute < 0) return 'Brook bridge · Ready'
+    return game.servingQuay ? 'Via Copper Quay' : 'Quay connected'
+  }
   if (s.routes.length) return s.issue ?? (s.routes.length > 1 && game.offer ? 'Circuit ready' : 'Circuit ready · Pull the lever')
   return 'Connect the two track ends'
 }
@@ -130,6 +138,7 @@ function Lever({ game, unlocked }: { game: Controls; unlocked: boolean }) {
 function StationPlaque({ game }: { game: Controls }) {
   const id = game.station
   if (!id) return null
+  if (id === 'quay') return <QuayPlaque game={game}/>
   const info = stationInfo[id], s = game.session
   const state = stationState(id, s)
   const watching = game.watch?.id === id
@@ -154,12 +163,40 @@ function StationPlaque({ game }: { game: Controls }) {
   </section>
 }
 
+function QuayPlaque({ game }: { game: Controls }) {
+  const s = game.session, state = stationState('quay', s)
+  const connected = game.quayRoute >= 0, watching = game.watch?.id === 'quay'
+  const rate = s.state.mill && rates(s.state.mill)
+  const canEdit = s.planning && !game.site && !game.editor.pending
+  const line = !connected ? 'Rail not connected' : game.servingQuay ? state.text : 'Rail connected · Using Brook bridge'
+  return <section class="station-plaque plaque quay" aria-label="Copper Quay station">
+    <header>
+      <span class="station-crest"><Icon name="quay" size={21}/></span>
+      <div><h2>Copper Quay</h2><small>{stopDetails(s, 'quay')} · +{money(company.quay.premium)} export premium</small></div>
+      <button class="station-close" aria-label="Close Copper Quay plaque" title="Close"
+        onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
+    </header>
+    {rate && <p class="tariff">{money(rate.quay)} per bundle · {money(rate.lumber)} at Pine Ridge</p>}
+    <p class="station-state" aria-live="polite"><i class={game.servingQuay ? state.signal : 'stop'} aria-hidden="true"/>{line}
+      {state.present && <Icon name="train" size={17}/>}</p>
+    <div class="station-actions">
+      {canEdit && !game.servingQuay && (connected
+        ? <Tool icon="junction" label="Serve Copper Quay" text="Serve quay" extra="quay-key" run={() => game.chooseRoute(game.quayRoute)}/>
+        : <Tool icon="build" label="Show connection" text="Show connection" extra="quay-key" run={() => game.showConnection()}/>)}
+      {connected && <Tool icon={watching ? 'previous' : 'watch'} label={watching ? 'Previous view' : 'Watch wharf'}
+        text={watching ? 'Previous' : 'Watch wharf'} run={() => game.watchPlatform('quay')}/>}
+      <Tool icon="train" label="Orders at Copper Quay" text="Orders" run={() => game.togglePanel('orders')}/>
+      <Tool icon="bell" label="Ring bell" text="Bell" run={() => game.ring('quay')}/>
+    </div>
+  </section>
+}
+
 function MillPlaque({ game }: { game: Controls }) {
   const s = game.session, site = s.state.mill
   if (!game.millSelected || !site) return null
   const info = freight.sites[site], rate = rates(site)
   const logs = quantity(s.state.logs), lumber = quantity(s.state.lumber)
-  const pct = s.state.processing > 0 ? Math.round(100 * s.state.processing / freight.processTicks) : 0
+  const pct = s.state.processing > 0 ? Math.min(100, Math.round(100 * s.state.processing / processTicks(s.state))) : 0
   const present = s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')
   const signal = s.state.processing > 0 ? 'approach' : present ? 'stop' : 'clear'
   const line = s.state.processing > 0
@@ -190,10 +227,12 @@ function MillPlaque({ game }: { game: Controls }) {
 
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
-  if (s.decision) return <Decision key={s.decision} game={game} phase={s.decision}/>
+  if (s.decision) return <Decision key={s.decision + s.company.picks} game={game} phase={s.decision}/>
   const warning = (e.preview && !e.preview.ok) || game.siteError
   const active = !s.planning && !s.completed
   const siteStep = s.planning && !game.site && !e.pending && !!s.routes.length && !s.state.mill && e.mode === 'view'
+  const harborAction = s.planning && !!s.company.era && !game.site && !e.pending && !s.issue &&
+    e.mode === 'view' && !e.note && (!game.servingQuay || game.brookRoute >= 0)
   const text = status(game)
   const unlocked = game.flourish?.kind === 'complete'
   return <>
@@ -222,21 +261,25 @@ export function Interface({ game }: { game: Controls }) {
         <Icon name="receipt" size={16}/>Receipt
       </button>}
       {e.start !== undefined && !e.edit && <button onClick={() => e.cancel()} aria-label="Cancel start"><Icon name="close" size={17}/></button>}
-      {s.planning && !game.site && !e.pending && s.routes.length > 1 &&
+      {harborAction && (game.servingQuay
+        ? <button class="route-choice another" onClick={() => game.chooseRoute(game.brookRoute)}>Use bridge<Icon name="junction" size={17}/></button>
+        : game.quayRoute < 0
+        ? <button class="route-choice another" onClick={() => game.showConnection()}>Connect quay<Icon name="build" size={17}/></button>
+        : <button class="route-choice another" onClick={() => game.chooseRoute(game.quayRoute)}>Serve quay<Icon name="quay" size={17}/></button>)}
+      {!harborAction && !e.note && s.planning && !game.site && !e.pending && s.routes.length > 1 &&
         <button class="route-choice" onClick={() => game.chooseRoute((s.choice + 1) % s.routes.length)}>
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}
-      {game.offer && !game.site && !s.issue && !e.pending && e.mode === 'view' && s.planning && <>
+      {game.offer && !s.company.era && !game.site && !s.issue && !e.pending && e.mode === 'view' && s.planning && <>
         {s.routes.length === 1 && <button class="route-choice another review-orders" onClick={() => { game.offer = false; game.togglePanel('orders') }}>
           <span class="long">Review orders</span><span class="short">Orders</span><Icon name="chevron" size={15}/>
         </button>}
         <button class="route-choice another" onClick={() => {
-          if (s.company.badges.includes('scenic') && game.alignment && !game.alignment.bend) game.previewLine(true)
-          else if (s.company.era) game.togglePanel('catalogue')
+          if (rankOf(s.company.badges, 'scenic') && game.alignment && !game.alignment.bend) game.previewLine(true)
           else game.another()
         }}>
-          {s.company.badges.includes('scenic') && game.alignment && !game.alignment.bend ? 'Scenic curve' :
-            s.company.era ? 'Catalogue' : <><span class="long">Try another line</span><span class="short">New line</span></>}<Icon name="chevron" size={15}/>
+          {rankOf(s.company.badges, 'scenic') && game.alignment && !game.alignment.bend ? 'Scenic curve' :
+            <><span class="long">Try another line</span><span class="short">New line</span></>}<Icon name="chevron" size={15}/>
         </button>
         <button class="dismiss-offer" aria-label="Dismiss suggestion" title="Dismiss"
           onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>

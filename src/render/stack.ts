@@ -22,14 +22,13 @@ export function readStack(data: Omit<Stack, 'layers'> & { layers: number[][] }, 
 }
 
 // Apply the same grade, yaw and translation as the stack shader.
-export function localPoint(p: Placement, x: number, y: number, z: number) {
+export function localPoint(p: Placement, x: number, y: number, z: number, out = { x: 0, y: 0, z: 0 }) {
   const grade = p.grade ?? 0
   const along = x * Math.cos(grade) - z * Math.sin(grade)
-  return {
-    x: p.x + along * Math.cos(p.yaw) - y * Math.sin(p.yaw),
-    y: p.y + along * Math.sin(p.yaw) + y * Math.cos(p.yaw),
-    z: p.z + x * Math.sin(grade) + z * Math.cos(grade),
-  }
+  out.x = p.x + along * Math.cos(p.yaw) - y * Math.sin(p.yaw)
+  out.y = p.y + along * Math.sin(p.yaw) + y * Math.cos(p.yaw)
+  out.z = p.z + x * Math.sin(grade) + z * Math.cos(grade)
+  return out
 }
 
 export async function loadPage(url: string, limit: number) {
@@ -136,6 +135,7 @@ export class LayerBatch {
   readonly geometry = new InstancedBufferGeometry()
   readonly material: ShaderMaterial
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>
+  private at: Placement = { x: 0, y: 0, z: 0, yaw: 0 }
   private origin: InstancedBufferAttribute
   private size: InstancedBufferAttribute
   private uv: InstancedBufferAttribute
@@ -200,7 +200,9 @@ export class LayerBatch {
     const x = (model.width / 2 - model.pivot[0]!) * pitch
     const y = (model.pivot[1]! - model.height / 2) * pitch
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
-    const at = { ...p }
+    const at = this.at
+    at.yaw = p.yaw
+    at.grade = grade
     for (let i = 0; i < model.layers.length; ++i) {
       const cell = model.layers[i]!
       if (!cell[2]) continue

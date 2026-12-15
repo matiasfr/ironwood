@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { company } from './company.ts'
 import { fingerprint } from '../sim/seed.ts'
 
 const id = z.string().regex(/^[a-z]+$/)
@@ -55,19 +56,23 @@ export const table = schema.parse({
 })
 
 export const contentHash = fingerprint(table)
-export const buildId = 'ironwood-c/0.3.0'
+export const buildId = 'ironwood-c+/0.3.1'
 export const halfWidth = 15500
 export const halfHeight = 9250
+export const leafWidth = 16000
+export const eastEdge = halfWidth + leafWidth
+export const waterCrossing = 24800
+export const harbor = company.quay
 
 // Track centres must leave room for the running boards. Low scenery moves
 // out of the construction corridor, permanent landmarks stay on the table.
 export function obstruction(x: number, y: number, expanded = false): string | undefined {
-  if (x > halfWidth + (expanded ? 8000 : 0) - 900 || x < -halfWidth + 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
-  if (x > 15300 && x < 20900 && y > -4670 && y < -1140) return 'Leave room for Copper Quay.'
+  if (x > halfWidth + (expanded ? leafWidth : 0) - 900 || x < -halfWidth + 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
+  if (x > harbor.x - 3200 && x < harbor.x + 2600 && y > -4670 && y < -1140) return 'Leave room for Copper Quay.'
   if ((x - 350) ** 2 + (y + 2190) ** 2 < 1200 ** 2) return 'Leave space around Copper Folly.'
   const approach = Math.abs(x - 12400) <= 670 && (y <= -850 || y >= 1000)
   if (((x - 4750) / 3930) ** 2 + (y / 2820) ** 2 < 1 ||
-      (x > 6900 && Math.abs(y) < 1210 && !approach)) return 'Keep clear of the water. Use the bridge.'
+      (x > 6900 && x < waterCrossing && Math.abs(y - (x > halfWidth ? 190 : 0)) < (x > halfWidth ? 1910 : 1210) && !approach)) return 'Keep clear of the water. Use the bridge.'
   if ((x > -7990 && x < -3070 && y > -4430 && y < -1480) ||
       (x > 2160 && x < 7180 && y > 5910)) return 'Leave space for the station.'
   if (x > -11150 && x < -8030 && y > -4130 && y < -800) return 'Leave room for the forest loading yard.'
@@ -108,6 +113,20 @@ export const stationInfo: Readonly<Record<StationId, StationInfo>> = {
     watch: { x: 5700, y: 6000, yaw: -.62, span: 16 },
   },
 }
+
+// The two pioneer stations have cutaway roofs. The open freight wharf
+// shares their picking, camera and journey controls without a roof toggle.
+export const visitIds = [...stationIds, 'quay'] as const
+export type VisitId = typeof visitIds[number]
+export const visitInfo = {
+  ...stationInfo,
+  quay: {
+    id: 'quay', name: 'Copper Quay', stop: 'quay',
+    building: { x: harbor.x + 240, y: -2950, w: 3330, h: 2380 }, roof: 3970,
+    platform: { x: harbor.x, y: -3100, w: 5050, h: 3010 },
+    watch: { x: harbor.x - 850, y: -3990, yaw: .46, span: 16 },
+  },
+} as const
 
 export function stationOf(stop: string): StationId {
   const id = stationIds.find(id => stationInfo[id].stop === stop)

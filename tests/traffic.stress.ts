@@ -1,16 +1,17 @@
 // Longer deterministic trial, separate from the inner development loop.
 // Exercise planning edits with moving trains and unfinished transfers at sunset.
 import assert from 'node:assert/strict'
+import { company as pack } from '../src/content/company.ts'
 import { type Stop, millSites, freight } from '../src/content/freight.ts'
 import { Session } from '../src/session/session.ts'
 import { baseline } from '../src/sim/replay.ts'
 import { closeDay } from '../tools/campaign.ts'
 import { Endurance } from './timber.ts'
-import { capacity, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
+import { capacity, nextBlock, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
 import { tickMs } from '../src/sim/motion.ts'
 import { quantity } from '../src/sim/ledger.ts'
 import { type Command } from '../src/sim/planning.ts'
-import { gap } from '../src/sim/network.ts'
+import { gap, quayLinks } from '../src/sim/network.ts'
 import { next } from '../src/sim/seed.ts'
 import { bodies, separation } from './clearance.ts'
 
@@ -30,7 +31,7 @@ let ticks = 0, days = 0, deliveries = 0, edits = 0
 let buffers = Infinity, bodywork = Infinity
 const longest = { traffic: 0, supply: 0, queued: 0 }
 const start = performance.now()
-let quayDeliveries = 0, quayDays = 0
+let quayDeliveries = 0, quayDays = 0, kestrelExports = 0, branchBuilds = 0
 function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
   try {
     assert.ok(game.dispatch(), game.issue)
@@ -41,7 +42,11 @@ function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
       const { state: s, service } = run
       assert.ok(s.quayOrders >= 0 && s.quayStock >= 0 && s.quayStock <= freight.stores.market)
       const [a, b] = s.trains
-      if (a?.block) assert.notEqual(a.block, b?.block)
+      if (a?.block && b?.block) {
+        const held = service.roads[a.id].blocks[a.block].resources
+        const other = service.roads[b.id].blocks[b.block].resources
+        assert.ok(!held.some(r => other.includes(r)), 'Two engines own the same track or mill')
+      }
       const stock = s.trains.flatMap(t => bodies(service.roads[t.id], t))
       for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
         const d = separation(stock[i]!, stock[j]!)
@@ -57,6 +62,15 @@ function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
         assert.ok(t.order.includes(t.next))
         assert.ok(quantity(t.cargo) <= capacity(t))
         assert.ok(t.cargo.every(lot => lot.stage === t.cargo[0]!.stage))
+        // Every denied request must have a real blocker. With two
+        // trains, a holder waiting in turn would be a deadlock.
+        if (t.activity === 'traffic') {
+          const holder = t === a ? b : a
+          assert.ok(!t.block && holder?.block && holder.activity !== 'traffic', 'No active block holder')
+          const wanted = service.roads[t.id].blocks[nextBlock(t)].resources
+          const held = service.roads[holder.id].blocks[holder.block].resources
+          assert.ok(wanted.some(r => held.includes(r)), 'Traffic wait without a shared resource')
+        }
         if (t.activity === 'moving') assert.ok(t.block)
         else if (t.activity === 'traffic' || t.activity === 'supply' || t.activity === 'queued') {
           longest[t.activity] = Math.max(longest[t.activity], s.elapsed - t.since)
@@ -68,7 +82,10 @@ function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
       ids.add(entry.id)
       if (entry.kind === 'freight') {
         deliveries++
-        if (entry.to === 'quay') quayDeliveries++
+        if (entry.to === 'quay') {
+          quayDeliveries++
+          if (entry.engine === 'kestrel') kestrelExports++
+        }
       }
     }
     for (const t of run.state.trains) assert.ok(run.stats[t.id].trips > 0, 'Stalled ' + t.id)
@@ -129,17 +146,31 @@ for (let trial = 0; trial < 24; trial++) {
   assert.ok(game.readNews() && game.selectEvent('steamship'))
   for (let day = 4; day <= 6; day++) {
     const company = game.company
-    const gear = company.draft.find(id => id === 'express' || id === 'boiler' || id === 'hoist')
-    assert.ok(game.draft(gear, 0))
+    while (game.phase === 'draft') {
+      const gear = company.draft.find(id => id === 'express' || id === 'boiler' || id === 'hoist')
+      const replace = gear && company.badges.length === 4 && !company.badges.some(p => p.id === gear)
+      assert.ok(game.draft(gear, replace ? 0 : undefined))
+    }
     if (day === 4) {
-      if (trial % 3 !== 1) assert.equal(game.commit({ kind: 'rebuild', buy: true }), undefined)
-      assert.equal(game.commit({ kind: 'engine', buy: true }), undefined)
+      const reverse = trial % 4 === 0
+      for (const link of quayLinks) {
+        const bend = link.from === 'bend' ? (trial % 3 - 1) * 200 : (trial % 5 - 2) * 400
+        const edit = reverse ? { ...link, bend: -bend, from: link.to, to: link.from } : { ...link, bend }
+        assert.equal(game.commit(edit), undefined)
+        assert.equal(game.issue, undefined)
+      }
+      branchBuilds++
+      if (trial % 3 !== 1 && game.state.cash >= pack.rebuild.price) assert.equal(game.commit({ kind: 'rebuild', buy: true }), undefined)
+      if (game.state.cash >= freight.enginePrice) assert.equal(game.commit({ kind: 'engine', buy: true }), undefined)
       assert.equal(game.choose(1), undefined)
+      assert.equal(game.issue, undefined)
     }
     const changes: Command[] = [
       { kind: 'route', choice: pick([0, 1]) }, { kind: 'mill', site: pick(millSites) },
       { kind: 'order', engine: 'chestnut', stops: pick(quayOrders) },
-      { kind: 'order', engine: 'kestrel', stops: pick(orders) },
+      { kind: 'order', engine: 'kestrel', stops: pick(quayOrders) },
+      { kind: 'engine', buy: true },
+      { kind: 'reshape', id: 's3', bend: pick([0, -600, 400, 900]) },
       { kind: 'hire', item: pick(company.offers), buy: true },
       { kind: 'reshape', id: pick(['s1', 'shore', 'ridge', 'meadow']), bend: pick([1400, 0, -400, 300]) },
     ]
@@ -153,9 +184,9 @@ for (let trial = 0; trial < 24; trial++) {
     inspect(game, ids, trial, day)
   }
 }
-assert.ok(quayDays > 0 && quayDeliveries > 0)
+assert.ok(quayDays > 0 && quayDeliveries > kestrelExports && kestrelExports > 0 && branchBuilds === 24)
 assert.ok(longest.traffic < freight.dayTicks)
 assert.ok(longest.supply < freight.supplyTimeout)
-console.log(JSON.stringify({ seed, days, timberDays, industrialDays: days - timberDays, quayDays, ticks, edits, deliveries, quayDeliveries, longestWaitAgeTicks: longest,
+console.log(JSON.stringify({ seed, days, timberDays, industrialDays: days - timberDays, branchBuilds, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
   minBodyClearanceMm: Math.floor(bodywork * 1000), minOpposingClearanceMm: Math.floor(buffers * 1000),
   seconds: Number(((performance.now() - start) / 1000).toFixed(2)) }, null, 2))

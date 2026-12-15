@@ -6,6 +6,7 @@ import { gap } from '../src/sim/network.ts'
 import { baseline, improved, opposing, replay, hashRun } from '../src/sim/replay.ts'
 import { type Command } from '../src/sim/planning.ts'
 import { fingerprint, next, stream } from '../src/sim/seed.ts'
+import { company } from '../src/content/company.ts'
 import { freight, resale } from '../src/content/freight.ts'
 import { expected, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
 import { quantity } from '../src/sim/ledger.ts'
@@ -182,7 +183,7 @@ describe('Planning and the committed working day', () => {
     expect(game.accept()).toBe(false)
     expect(game.canUndo).toBe(false)
     game.advance(8000)
-    expect(game.state).toMatchObject({ forest, logs, lumber, growth, trains, elapsed, settled, cash: cash + freight.dailyGrant, valuation })
+    expect(game.state).toMatchObject({ forest, logs, lumber, growth, trains, elapsed, settled, cash: cash + freight.dailyGrant + company.skipCash, valuation })
     expect([game.travelled, game.distance]).toEqual(pose)
     game.dispatch()
     expect([game.travelled, game.distance]).toEqual(pose)

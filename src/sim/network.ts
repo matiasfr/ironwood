@@ -1,5 +1,4 @@
-import { company } from '../content/company.ts'
-import { obstruction, table } from '../content/table.ts'
+import { eastEdge, harbor, obstruction, table } from '../content/table.ts'
 import { type Anchor, type Path, type Point, deflect, dist2, dot, fit, mmLength, pathFrom, point, quantize, sub, unit } from './geometry.ts'
 
 export type Edge = Path & { id: string; a: string; b: string; name: string; fixed: boolean; bend: number; base?: Path }
@@ -34,19 +33,37 @@ export function startingPlan(): Plan {
   return plan
 }
 
-// A brass-hinged leaf with a through freight berth. Preserve the exact
-// Pioneer curves and their identities, including user-built turnouts.
+// Only the berth arrives on the leaf. Both links use ordinary planning,
+// survey, pricing, history and validation, in either drawing direction.
+export const quayLinks = [
+  { kind: 'build', from: 'bend', to: 'landing', bend: 0 },
+  { kind: 'build', from: 'quay', to: 'rise', bend: 0 },
+] as const satisfies readonly Build[]
+
 export function unfold(plan: Plan): Plan {
   if (plan.expanded) return plan
-  const quay = { id: 'quay', x: company.quay.x, y: company.quay.y, dx: 1, dy: 0 }
-  const curve = (...points: Anchor[]) => pathFrom(points.slice(1).flatMap((p, i) => fit(points[i]!, p, 0).samples))
-  const wharf: Edge = { id: 'wharf', name: 'Copper Quay berth', fixed: true, a: 'bend', b: 'quay',
-    bend: 0, ...curve(anchor(plan, 'bend'), quay) }
-  const viaduct: Edge = { id: 'viaduct', name: 'East viaduct', fixed: true, a: 'quay', b: 'rise',
-    bend: 0, ...curve(quay, { id: '', x: 21500, y: -2250, dx: 0, dy: 1 },
-      { id: '', x: 21500, y: 2100, dx: 0, dy: 1 }, { ...quay, y: 5100 }, anchor(plan, 'rise')) }
-  return { ...plan, anchors: [...plan.anchors, quay], edges: [...plan.edges, wharf, viaduct],
+  const { x, y, halfBerth } = harbor
+  const landing = { id: 'landing', x: x - halfBerth, y, dx: 1, dy: 0 }
+  const quay = { ...landing, id: 'quay', x: x + halfBerth }
+  const wharf: Edge = { id: 'wharf', name: 'Copper Quay berth', fixed: true, a: landing.id, b: quay.id,
+    bend: 0, ...fit(landing, quay, 0) }
+  return { ...plan, anchors: [...plan.anchors, landing, quay], edges: [...plan.edges, wharf],
     expanded: true, revision: plan.revision + 1 }
+}
+
+// The two east-facing ends need a return curve, not the usual through
+// tangent. Survey a pair of quarter turns and an adjustable crossing.
+// The resulting edge remains a normal splittable, removable running line.
+function harborCurve(a: Anchor, b: Anchor) {
+  const reverse = a.id === 'rise'
+  const start = reverse ? b : a, end = reverse ? a : b
+  if (start.id !== 'quay' || end.id !== 'rise') return
+  const { radius } = harbor
+  const corner = { ...start, x: start.x + radius, dx: 0, dy: 1 }
+  const nodes = [start, { ...corner, y: start.y + radius }, { ...corner, y: end.y - radius },
+    { ...start, y: end.y }, end]
+  const points = nodes.slice(1).flatMap((p, i) => fit(nodes[i]!, p, 0).samples)
+  return pathFrom(reverse ? points.reverse() : points)
 }
 
 export function location(plan: Plan, target: Target): Point | undefined {
@@ -61,7 +78,7 @@ function attach(plan: Plan, target: Target): Anchor | undefined {
   if (typeof target === 'string') return anchor(plan, target)
   const p = location(plan, target)
   if (!p || !Number.isSafeInteger(p.x) || !Number.isSafeInteger(p.y) ||
-      Math.abs(p.x) > (plan.expanded ? 24000 : 20000) || Math.abs(p.y) > 16000) return
+      Math.abs(p.x) > (plan.expanded ? eastEdge : 20000) || Math.abs(p.y) > 16000) return
   const id = 'n' + plan.serial++
   let direction = point(0, 0)
   if ('edge' in target) {
@@ -87,6 +104,10 @@ function conflicts(candidate: Edge, other: Edge): string | undefined {
   const both = (aa && bb) || (ab && ba)
   // Converging rails share the switch throat at a common anchor. Parallel
   // branches must clear the other running boards at their widest point.
+  // The broad switches at the two eastern tangents fan out more
+  // gradually. Each arm is reserved as part of the same single block.
+  const throat = (id: string) => !both && (id === 'bend' || id === 'rise') ? 3700 : 2700
+  const start = throat(candidate.a), end = throat(candidate.b)
   let widest = 0
   const c = candidate.samples
   for (const p of c) {
@@ -96,8 +117,8 @@ function conflicts(candidate: Edge, other: Edge): string | undefined {
       const d = dist2(p, q)
       nearest = Math.min(nearest, d)
       if (d >= 1120 ** 2) continue
-      if ((aa || ab) && p.d < 2700 && (aa ? q.d : other.length - q.d) < 2700) continue
-      if ((ba || bb) && candidate.length - p.d < 2700 && (ba ? q.d : other.length - q.d) < 2700) continue
+      if ((aa || ab) && p.d < start && (aa ? q.d : other.length - q.d) < start) continue
+      if ((ba || bb) && candidate.length - p.d < end && (ba ? q.d : other.length - q.d) < end) continue
       if (both && d > 800 ** 2) continue
       return 'Too close to ' + other.name + '. Move the bend or snap to a rail.'
     }
@@ -108,7 +129,7 @@ function conflicts(candidate: Edge, other: Edge): string | undefined {
 
 function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefined {
   if (a.id === b.id || mmLength(a, b) < minLength) return 'Choose two points farther apart.'
-  if (edge.length > 28000) return 'Try building this line in shorter sections.'
+  if (edge.length > (plan.expanded ? 36000 : 28000)) return 'Try building this line in shorter sections.'
   const delta = sub(b, a)
   for (const endpoint of [a, b]) {
     const dir = point(endpoint.dx, endpoint.dy)
@@ -170,10 +191,12 @@ export function propose(current: Plan, edit: Edit): Proposal {
   a = anchor(plan, a.id)
   b = anchor(plan, b.id)
   const serial = plan.serial
+  const base = old?.base ?? harborCurve(a, b)
+  const name = base && !old ? 'East viaduct' : (a.id === 'landing' || b.id === 'landing') ? 'Quay approach' : 'Track ' + serial
   const edge: Edge = {
-    id: old?.id ?? 's' + plan.serial++, name: old?.name ?? 'Track ' + serial,
-    a: a.id, b: b.id, fixed: false, bend, base: old?.base,
-    ...(old?.base ? deflect(old.base, bend) : fit(a, b, bend)),
+    id: old?.id ?? 's' + plan.serial++, name: old?.name ?? name,
+    a: a.id, b: b.id, fixed: false, bend, base,
+    ...(base ? deflect(base, bend) : fit(a, b, bend)),
   }
   const reason = invalid(plan, edge, a, b)
   if (reason) return { ok: false, reason, edge }
@@ -223,6 +246,25 @@ export function circuits(plan: Plan): Circuit[] {
   }
   walk('alder', point(1, 0))
   return routes.sort((a, b) => a.length - b.length)
+}
+
+// Change the crossing without throwing away an independent passing-loop
+// choice. Circuits are shortest-first, which breaks equal matches stably.
+export function matchingRoute(routes: readonly Circuit[], choice: number, quay: boolean) {
+  const selected = routes[choice]
+  if (selected?.edges.includes('wharf') === quay) return choice
+  let best = -1, shared = -1
+  for (let i = 0; i < routes.length; i++) {
+    const edges = routes[i]!.edges
+    if (edges.includes('wharf') !== quay) continue
+    let count = 0
+    if (selected) for (const id of edges) if (selected.edges.includes(id)) count++
+    if (count > shared) {
+      shared = count
+      best = i
+    }
+  }
+  return best
 }
 
 // The same fixed depot track supports all three vehicles before the gap is closed.

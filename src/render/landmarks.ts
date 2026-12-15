@@ -1,3 +1,6 @@
+import { harbor, waterCrossing } from '../content/table.ts'
+import { sample } from '../sim/geometry.ts'
+import type { Plan } from '../sim/network.ts'
 import { type Blocks } from './blocks.ts'
 import { type Effects } from './effects.ts'
 
@@ -143,29 +146,40 @@ export function glows(fx: Effects, dusk: number, flare: readonly number[] = []) 
 
 const railPlane = .195
 
-// Iron latticework, copper caps and bollards on the 1870 freight branch.
-export function eastViaduct(b: Blocks) {
+// Fixed loading apron, mooring posts and bollards. The viaduct is built separately.
+export function wharf(b: Blocks) {
+  const x = harbor.x / 1000
   for (const side of [-1, 1]) {
-    const x = 21.5 + side * .745
-    b.block(x, .19, -.21, .19, 3.98, .31, 0x283f3d)
-    b.block(x, .19, .09, .22, 3.98, .08, 0x51665d)
-    b.block(x, .19, .61, .14, 3.98, .07, 0x794027)
-    b.block(x, .19, .68, .17, 3.99, .05, 0xe7a453)
-    for (let i = -3; i <= 3; i++) {
-      const y = .19 + i * .638
-      b.block(x, y, .17, .12, .12, .45, 0x324c49)
-      b.block(x, y, .73, .16, .16, .065, 0xf4bd65)
-      if (i !== 3) b.local({ x, y: y + .319, z: .39, yaw: Math.PI / 2, grade: (i % 2 ? 1 : -1) * .61 },
-        0, 0, -.04, .756, .092, .086, 0x425959)
-    }
-    b.block(18.1, .19 + side * 1.6, -.27, 4.05, .17, .33, 0x62341e)
+    b.block(x - .4, .19 + side * 1.6, -.27, 4.05, .17, .33, 0x62341e)
     for (let i = -2; i <= 2; i++) {
       const y = .19 + side * 1.63
-      b.block(18.1 + i * .89, y, -.25, .145, .145, .56, 0x76412a)
-      b.block(18.1 + i * .89, y, .31, .18, .17, .067, 0xdd9744)
+      b.block(x - .4 + i * .89, y, -.25, .145, .145, .56, 0x76412a)
+      b.block(x - .4 + i * .89, y, .31, .18, .17, .067, 0xdd9744)
     }
   }
-  for (let i = 0; i < 20; i++) {
-    b.block(21.5, -1.71 + i * .2, -.05, 1.58, .188, .12, i % 2 ? 0x8e5831 : 0xaa6f36)
+  for (let i = -11; i <= 11; i++) {
+    b.block(x + .216 * i, -4.18, .025, .207, .83, .12, i % 2 ? 0x8e5831 : 0xaa6f36)
+  }
+  b.block(x, -4.58, .04, 4.99, .09, .12, 0xe7a453)
+}
+
+// Follow the surveyed chords, even after a split or a change of bend. The
+// deck itself lives in the track raster. Only a plan edit rebuilds this trim.
+export function eastViaduct(b: Blocks, plan: Plan) {
+  for (const edge of plan.edges) {
+    if (!edge.samples.some(p => p.x >= waterCrossing && Math.abs(p.y - 190) < 1940)) continue
+    const count = Math.ceil(edge.length / 600), step = edge.length / count
+    for (let i = 0; i < count; i++) {
+      const p = sample(edge, step * (i + .5))
+      if (p.x < waterCrossing / 1000 || Math.abs(p.y - .19) > 1.98) continue
+      const q = sample(edge, step * (i + .51))
+      const at = { ...p, yaw: Math.atan2(q.y - p.y, q.x - p.x) }
+      for (const side of [-.745, .745]) {
+        b.local(at, 0, side, -.19, step * .001 + .06, .19, .31, 0x283f3d)
+        b.local(at, 0, side, .12, .12, .12, .52, 0x324c49)
+        b.local(at, 0, side, .61, step * .001 + .08, .15, .09, 0xe7a453)
+        b.local(at, 0, side, .7, .17, .17, .065, 0xf4bd65)
+      }
+    }
   }
 }

@@ -10,16 +10,23 @@ import { trainStatus } from '../session/journey.ts'
 import { delay, nextBlock } from '../sim/day.ts'
 import { seconds } from '../sim/receipt.ts'
 import { cashDelta, serviceIcon, signed, stopDetails } from './working.tsx'
-import { stationOf, table } from '../content/table.ts'
+import { harbor, stationOf, table } from '../content/table.ts'
 import { stationPoint } from '../render/landmarks.ts'
 import { Icon } from './icons.tsx'
 
+const screenPoint = () => ({ x: 0, y: 0 })
+const platforms = table.stops.map(stop => stationPoint(stop.id))
+const positions = new WeakMap<HTMLElement, ReturnType<typeof screenPoint>>()
 const place = (el: HTMLElement, p?: Point) => {
   const hidden = p === undefined
   if (el.hidden !== hidden) el.hidden = hidden
   if (!p) return
-  const transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) translate(-50%,-50%)'
-  if (el.style.transform !== transform) el.style.transform = transform
+  const x = Math.round(p.x), y = Math.round(p.y)
+  const last = positions.get(el)
+  if (last && last.x === x && last.y === y) return
+  if (last) { last.x = x; last.y = y }
+  else positions.set(el, { x, y })
+  el.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
 }
 
 function drawPath(path: SVGPathElement, d: string) {
@@ -49,6 +56,7 @@ export function MapLayer({ game }: { game: Controls }) {
   const junctions = s.planning && !game.site && !ed.edit && !v.follow ? ed.plan.anchors.filter(a => incident(ed.plan, a.id).length > 2) : []
   const handles = ed.handles()
   const gap = pins.some(p => p.id === 'west') && pins.some(p => p.id === 'east')
+  const guide = pins.length && !gap ? ed.connection : undefined
   const selected = s.routes[s.choice]
   // The sections only this route uses, each in the direction of travel.
   const branches: Point[][] = []
@@ -68,7 +76,7 @@ export function MapLayer({ game }: { game: Controls }) {
     const labels = r.querySelectorAll<HTMLElement>('.station-target')
     const plotsEl = r.querySelectorAll<HTMLElement>('.plot-pin')
     const millEl = r.querySelector<HTMLElement>('.mill-label')
-    const labelsEast = r.querySelectorAll<HTMLElement>('.landmark')
+    const labelsEast = r.querySelectorAll<HTMLElement>('[data-landmark]')
     const paymentEls = r.querySelectorAll<HTMLElement>('.payment')
     const waitEls = r.querySelectorAll<HTMLElement>('.wait-sign')
     const ends = r.querySelectorAll<HTMLElement>('.end-pin')
@@ -82,32 +90,55 @@ export function MapLayer({ game }: { game: Controls }) {
     const lineShadow = r.querySelector<SVGPathElement>('.hint-shadow')!
     const route = r.querySelector<SVGPathElement>('.route')!
     const trace = r.querySelectorAll<SVGPathElement>('.trace path')
-    const command = (p: Point, i: number) => {
-      const m = marker(v, p)
-      return (i ? 'L' : 'M') + m.x.toFixed(1) + ' ' + m.y.toFixed(1)
+    // Project a long user-drawn viaduct into one SVG path without a
+    // temporary object and array entry for every surveyed sample.
+    const projected = screenPoint()
+    const pathData = (points: readonly Point[], stride = 1) => {
+      let d = ''
+      for (let i = 0; i < points.length; i++) {
+        if (i % stride && i !== points.length - 1) continue
+        const m = marker(v, points[i]!, projected)
+        d += (i ? 'L' : 'M') + m.x.toFixed(1) + ' ' + m.y.toFixed(1)
+      }
+      return d
     }
-    let last = ''
+    const pinPositions = pins.map(screenPoint), handlePositions = handles.map(screenPoint)
+    const notices: Point[] = []
+    const trainPoint = screenPoint(), screen = screenPoint(), enginePoint = screenPoint()
+    // Compare camera and train values directly, including a new hover
+    // target. Changing frames no longer serialize the overlay state.
+    const last: unknown[] = []
+    let seen = 0, changed = true
+    const track = (value: unknown) => {
+      if (last[seen] !== value) { last[seen] = value; changed = true }
+      ++seen
+    }
     const draw = () => {
       // In follow view the train is already centred. Keep the overlay
       // dormant unless editing or showing the distant direction marker.
       const hide = v.follow && !game.world.overview && !pins.length && !ed.pending && !ed.cursor && !game.station && !game.millSelected && !game.site && !payments.length && !waiting.length
       if (r.hidden !== hide) r.hidden = hide
-      if (hide) { last = ''; return }
+      if (hide) { changed = true; return }
       const moving = game.world.locomotive, engines = game.world.engines
-      const state = [v.width, v.height, v.x, v.y, v.zoom, v.scale, v.yaw, v.follow, game.world.overview, game.world.quayVisible, moving.x, moving.y,
-        moving.yaw, engines.chestnut?.x, engines.chestnut?.y, engines.kestrel?.x, engines.kestrel?.y, JSON.stringify(ed.hover)].join(',')
-      if (state === last) return
-      last = state
-      const train = v.project(moving.x, moving.y, 0.92)
       const overview = game.world.overview
+      seen = 0
+      track(v.width); track(v.height); track(v.x); track(v.y); track(v.zoom); track(v.scale); track(v.yaw); track(v.follow)
+      track(overview); track(game.world.quayVisible); track(moving.x); track(moving.y); track(moving.yaw)
+      track(engines.chestnut?.x); track(engines.chestnut?.y); track(engines.kestrel?.x); track(engines.kestrel?.y)
+      track(ed.hover)
+      if (!changed) return
+      changed = false
+      for (let i = 0; i < pins.length; ++i) marker(v, pins[i]!, pinPositions[i]!)
+      for (let i = 0; i < handles.length; ++i) marker(v, handles[i]!.at, handlePositions[i]!)
+      const train = v.project(moving.x, moving.y, 0.92, trainPoint)
       labels.forEach((el, i) => {
         const stop = table.stops[i]!
-        const a = stationPoint(stop.id)
+        const a = platforms[i]!
         // On the whole table the plates shrink to pins that sit on the roofs.
-        const p = v.project(a.x / 1000, a.y / 1000, overview ? 2.4 : 3.22)
+        const at = v.project(a.x / 1000, a.y / 1000, overview ? 2.4 : 3.22, screen)
         const located = v.x === a.x / 1000 && v.y === a.y / 1000
         el.firstElementChild!.classList.toggle('located', located)
-        const at = { x: p.x, y: p.y - (overview ? 13 : 21) }
+        at.y -= overview ? 13 : 21
         const compact = v.height <= 550 || v.width < 1000
         // Keep compact plates beside the tray. Moving a plate down
         // would steal taps meant for the station roof beneath its pin.
@@ -115,8 +146,8 @@ export function MapLayer({ game }: { game: Controls }) {
         const floor = compact ? at.x < 250 ? 137 : 83 : 94
         if (compact && at.x >= 250 && at.y > 66) at.y = Math.max(at.y, floor)
         const collides = Math.abs(train.x - at.x) < 88 && Math.abs(train.y - at.y) < 42
-        const obscures = handles.some(h => dist2(marker(v, h.at), at) < 78 ** 2) ||
-          pins.some(pin => dist2(marker(v, pin), at) < 76 ** 2)
+        const obscures = handlePositions.some(h => dist2(h, at) < 78 ** 2) ||
+          pinPositions.some(pin => dist2(pin, at) < 76 ** 2)
         const room = at.y >= floor && at.y < v.height - (compact ? 70 : 102) &&
           at.x > 68 && at.x < v.width - 68
         // A selected station keeps its plate beside a waiting train and in a close view.
@@ -124,10 +155,11 @@ export function MapLayer({ game }: { game: Controls }) {
         const shown = overview || chosen || (!collides && v.zoom < 2.4 && !v.follow)
         place(el, !game.site && room && !obscures && shown ? at : undefined)
       })
-      ends.forEach((el, i) => place(el, marker(v, pins[i]!)))
-      switches.forEach((el, i) => place(el, marker(v, junctions[i]!)))
-      knobs.forEach((el, i) => place(el, marker(v, handles[i]!.at)))
-      place(cursor, ed.cursor ? marker(v, ed.cursor) : undefined)
+      const showPins = !guide || game.world.quayVisible
+      ends.forEach((el, i) => place(el, showPins ? pinPositions[i] : undefined))
+      switches.forEach((el, i) => place(el, marker(v, junctions[i]!, screen)))
+      knobs.forEach((el, i) => place(el, handlePositions[i]))
+      place(cursor, ed.cursor ? marker(v, ed.cursor, screen) : undefined)
       const compact = v.height <= 550 || v.width < 1000
       const roomFor = (p: Point, margin: number) => p.x > margin && p.x < v.width - margin &&
         p.y > (compact ? 77 : 106) && p.y < v.height - (compact ? 77 : 114)
@@ -137,18 +169,20 @@ export function MapLayer({ game }: { game: Controls }) {
         place(el, roomFor(p, 24) ? p : undefined)
       })
       if (millEl && mill) {
-        const p = v.project(mill.x / 1000, mill.y / 1000, 3.35)
+        const p = v.project(mill.x / 1000, mill.y / 1000, 3.35, screen)
         p.y -= 16
         // The northern plot sits behind the hill. Keep its name on the roof
         // when there is room next to the ticket, even at the home angle.
         if (p.y > 0 && p.x > (compact ? 244 : 375)) p.y = Math.max(compact ? 79 : 107, p.y)
-        const collides = Object.values(engines).some(eng => {
+        const collides = s.trains.some(t => {
+          const eng = engines[t.id]
           if (!eng) return false
-          const tp = v.project(eng.x, eng.y, .92)
+          const tp = v.project(eng.x, eng.y, .92, enginePoint)
           return Math.abs(tp.x - p.x) < 96 && Math.abs(tp.y - p.y) < 56
         })
-        const blocks = handles.some(h => dist2(marker(v, h.at), p) < 86 ** 2) ||
-          junctions.some(j => dist2(marker(v, j), p) < 74 ** 2)
+        const blocks = handlePositions.some(h => dist2(h, p) < 86 ** 2) ||
+          junctions.some(j => dist2(marker(v, j, projected), p) < 74 ** 2) ||
+          pinPositions.some(pin => dist2(pin, p) < 48 ** 2)
         const chosen = game.millSelected
         place(millEl, roomFor(p, 80) && !blocks && !v.follow && (chosen || (!collides && v.zoom < 2.4)) && !ed.pending &&
           (chosen || !s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')) ? p : undefined)
@@ -156,17 +190,24 @@ export function MapLayer({ game }: { game: Controls }) {
       labelsEast.forEach(el => {
         const key = el.dataset.landmark!
         const sight = company.vistas[Number(key)]
-        const p = key === 'quay' ? v.project(18.4, -2.8, 4.03) :
-          key === '0' ? v.project(.35, -2.19, 2.43) : v.project(4.52, .13, .33)
-        const width = key === '1' ? 65 : 52
+        const p = key === 'quay' ? v.project(harbor.x / 1000, -2.8, 4.03, screen) :
+          key === '0' ? v.project(.35, -2.19, 2.43, screen) : v.project(4.52, .13, .33, screen)
+        const width = sight ? 65 : 75
+        if (!sight) {
+          p.y -= compact ? 7 : 14
+          // The badge tray lives above the left side of the phone map.
+          if (compact && p.x < 296 && p.y > 64) p.y = Math.max(p.y, 139)
+        }
         const show = !v.follow && roomFor(p, width) && (sight ? v.scale >= 23 : game.world.quayVisible) &&
-          !handles.some(h => dist2(marker(v, h.at), p) < 60 ** 2)
+          !(compact && payments.length) &&
+          !handlePositions.some(h => dist2(h, p) < 60 ** 2) &&
+          (sight || !pinPositions.some(at => Math.abs(at.x - p.x) < width + 20 && Math.abs(at.y - p.y) < 45))
         place(el, show ? p : undefined)
       })
-      const notices: Point[] = []
+      notices.length = 0
       paymentEls.forEach((el, i) => {
         const payment = payments[i]!
-        const p = payment.to === 'quay' ? v.project(17.82, -2.88, 3.6) :
+        const p = payment.to === 'quay' ? v.project(harbor.x / 1000 - .68, -2.88, 3.6) :
           payment.to === 'pine' ? v.project(7.68, 6.98, 2.68) : v.project(mill!.x / 1000, mill!.y / 1000, 3.26)
         const show = roomFor(p, payment.hits?.length ? 88 : 48)
         if (show) notices.push(p)
@@ -196,18 +237,23 @@ export function MapLayer({ game }: { game: Controls }) {
           arrow.style.transform = 'rotate(' + Math.atan2(Math.cos(theta), Math.sin(theta) * 0.56) + 'rad)'
         }
       })
-      const previewD = preview?.samples.map(command).join('') ?? ''
+      const previewD = preview ? pathData(preview.samples) : ''
       drawPath(previewPath, previewD)
       drawPath(previewOutline, previewD)
       let hintD = ''
-      if (!ed.edit && ed.start !== undefined && ed.hover !== undefined) {
-        hintD = [location(ed.plan, ed.start)!, location(ed.plan, ed.hover)!].map(command).join('')
-      } else if (!ed.edit && gap) hintD = [anchor(ed.plan, 'west'), anchor(ed.plan, 'east')].map(command).join('')
+      if (guide && showPins && (!ed.start || ed.start === guide.from || ed.start === guide.to) &&
+          (!ed.hover || ed.hover === guide.from || ed.hover === guide.to)) {
+        hintD = pathData(guide.path)
+      } else if (!ed.edit && ed.start !== undefined && ed.hover !== undefined) {
+        hintD = pathData([location(ed.plan, ed.start)!, location(ed.plan, ed.hover)!])
+      } else if (!ed.edit && gap) hintD = pathData([anchor(ed.plan, 'west'), anchor(ed.plan, 'east')])
       drawPath(line, hintD)
       drawPath(lineShadow, hintD)
-      drawPath(route, v.follow ? '' : branches.map(samples => samples.map(command).join('')).join(''))
+      let road = ''
+      if (!v.follow) for (const samples of branches) road += pathData(samples)
+      drawPath(route, road)
       if (trace.length) {
-        const d = tracing ? tracing.samples.filter((_, i, all) => i % 2 === 0 || i === all.length - 1).map(command).join('') : ''
+        const d = tracing ? pathData(tracing.samples, 2) : ''
         trace.forEach(path => drawPath(path, d))
       }
     }
@@ -245,15 +291,17 @@ export function MapLayer({ game }: { game: Controls }) {
       <span><Icon name="pointer"/></span>
     </button>)}
     {waiting.map(t => <span key={'wait-' + t.id} class={'wait-sign ' + t.activity + (game.world.overview ? ' tiny' : '')}
-      aria-hidden="true" title={trainStatus(t, s.state, true)}>
+      aria-hidden="true" title={trainStatus(t, s.state, true, s.service)}>
       <Icon name={serviceIcon(t)} size={15}/>
       {game.world.overview ? (delay(t, s.state)?.count || '') :
         t.activity === 'supply' ? 'Stock' : t.activity === 'queued' ? 'Crew' : nextBlock(t) === 'bridge' ? 'Bridge' : 'Tunnel'}
       {!game.world.overview && s.phase === 'paused' && ' · ' + seconds(s.state.elapsed - t.since)}
     </span>)}
-    {s.planning && !game.site && !ed.pending && s.company.era === 1 &&
-      <span class="landmark quay" data-landmark="quay"><Icon name="quay" size={15}/>Copper Quay</span>}
-    {s.planning && !game.site && ed.edit && s.company.badges.includes('scenic') &&
+    {!game.site && !ed.pending && s.company.era === 1 && game.station !== 'quay' &&
+      !payments.some(p => p.to === 'quay') &&
+      <button class="quay-target" data-landmark="quay" aria-label="Visit Copper Quay" title="Visit Copper Quay"
+        onClick={() => game.visit('quay')}><span class="landmark quay"><Icon name="quay" size={15}/>Copper Quay</span></button>}
+    {s.planning && !game.site && ed.edit && s.company.badges.some(p => p.id === 'scenic') &&
       company.vistas.map((place, i) => <span class="landmark" key={i} data-landmark={i}>{place.name}</span>)}
     {payments.map(payment => {
       const growth = payment.hits?.some(h => h.factor > 1) && trace.find(t => t.delivery === payment)?.valuation
@@ -265,8 +313,8 @@ export function MapLayer({ game }: { game: Controls }) {
     })}
     <div aria-hidden="true" class="map-cursor"/>
     {junctions.map(n => <span key={n.id} aria-hidden="true" class="switch"><Icon name="junction" size={24}/></span>)}
-    {pins.map(n => <span key={n.id} aria-hidden="true" class={'end-pin' + (ed.start === n.id ? ' selected' : '')}>
-      <span><Icon name={ed.start === n.id ? 'check' : 'plus'} size={19}/></span></span>)}
+    {pins.map(n => <span key={n.id} data-pin={n.id} aria-hidden="true" class={'end-pin' + (ed.start === (n.target ?? n.id) ? ' selected' : '')}>
+      <span><Icon name={ed.start === (n.target ?? n.id) ? 'check' : 'plus'} size={19}/></span></span>)}
     {handles.map(h => <span key={h.id} aria-hidden="true" class={'knob' + (ed.handle === h.id ? ' selected' : '')}>
       <Icon name={h.id === 'bend' ? 'adjust' : 'plus'} size={19}/></span>)}
   </div>

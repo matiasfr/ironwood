@@ -1,7 +1,7 @@
-import { type StationId, stationInfo } from '../content/table.ts'
+import { type VisitId, visitInfo } from '../content/table.ts'
 import { engineName, stopNames, type EngineId } from '../content/freight.ts'
 import { type Railway, type Train, type Run, delay, currentGoods, nextBlock, waypoint } from '../sim/day.ts'
-import { blockNames, type Service } from '../sim/traffic.ts'
+import { blockName, type Service } from '../sim/traffic.ts'
 import { seconds } from '../sim/receipt.ts'
 import { type Phase } from './session.ts'
 
@@ -19,13 +19,13 @@ export const clearMm = 8000
 
 const state = (pose: Pose, signal: Signal, text: string, present = false): StationState => ({ pose, signal, text, present })
 
-export function trainStatus(t: Train, s: Railway, duration = false) {
+export function trainStatus(t: Train, s: Railway, duration = false, service?: Service) {
   const wait = duration && delay(t, s)
   const time = wait ? ' · ' + seconds(wait.ticks) + (wait.behind ? ' behind ' + engineName(s, wait.behind) : '') : ''
   switch (t.activity) {
     case 'loading': return 'Loading ' + currentGoods(t)
     case 'unloading': return 'Unloading ' + currentGoods(t)
-    case 'traffic': return 'Traffic · ' + blockNames[nextBlock(t)] + time
+    case 'traffic': return 'Traffic · ' + blockName(nextBlock(t), service) + time
     case 'queued': return 'Platform queue · ' + stopNames[t.at] + time
     case 'supply': return 'Waiting for ' + currentGoods(t) + time
     case 'platform': return 'At ' + stopNames[t.at]
@@ -34,8 +34,11 @@ export function trainStatus(t: Train, s: Railway, duration = false) {
 }
 
 // Use the actual approaching service, whichever direction it is running.
-export function stationState(id: StationId, journey: Journey): StationState {
-  const stop = stationInfo[id].stop, s = journey.state, service = journey.service
+export function stationState(id: VisitId, journey: Journey): StationState {
+  const stop = visitInfo[id].stop, s = journey.state, service = journey.service
+  if (stop === 'quay' && (!service || service.roads.chestnut.stops.quay < 0)) {
+    return state('idle', 'stop', 'No scheduled calls')
+  }
   if (!s || !service) {
     if (!journey.routes?.length) return state('idle', 'stop', 'Circuit incomplete', stop === 'alder')
     const name = s ? engineName(s, 'chestnut') : 'Chestnut'
@@ -46,7 +49,7 @@ export function stationState(id: StationId, journey: Journey): StationState {
     const name = engineName(s, present.id)
     if (!journey.run && present.activity === 'platform') return state('idle', 'stop', name + ' at platform', true)
     const busy = present.activity === 'loading' || present.activity === 'unloading'
-    return state(busy ? 'greet' : 'idle', busy ? 'clear' : 'stop', name + ' · ' + trainStatus(present, s), true)
+    return state(busy ? 'greet' : 'idle', busy ? 'clear' : 'stop', name + ' · ' + trainStatus(present, s, false, service), true)
   }
   for (const t of s.trains) {
     if (t.activity !== 'moving') continue
@@ -66,5 +69,5 @@ export function journeyText(journey: Journey, selected: EngineId = 'chestnut') {
   const s = journey.state
   if (!s) return 'Working day'
   const t = s.trains.find(t => t.id === selected) ?? s.trains[0]!
-  return (journey.phase === 'paused' ? 'Paused · ' : '') + engineName(s, t.id) + ' · ' + trainStatus(t, s)
+  return (journey.phase === 'paused' ? 'Paused · ' : '') + engineName(s, t.id) + ' · ' + trainStatus(t, s, false, journey.service)
 }

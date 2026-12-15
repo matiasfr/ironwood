@@ -1,6 +1,5 @@
-import { company, eras, type Badge, type EventId } from '../content/company.ts'
+import { company, eras, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
 import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
-import { slots } from '../sim/badges.ts'
 import { fingerprint } from '../sim/seed.ts'
 import { freight, rulesHash, type EngineId } from '../content/freight.ts'
 import { type Edit, dock, propose } from '../sim/network.ts'
@@ -23,7 +22,7 @@ type Decision =
   | { kind: 'accept' | 'rewind' | 'newspaper' | 'undo' | 'redo' | 'reset' }
 export type Snapshot = { seed: number; content: string; edits: (Decision | Command)[]; tick: number; phase: Phase; speed: Speed }
 type RecordDay = Pick<Receipt, 'day' | 'era' | 'eraDay' | 'growth' | 'rescue' | 'event' | 'net' | 'valuation'> &
-  { cash: number; badges: Badge[]; hash: string; grant: number }
+  { cash: number; skipCash: number; badges: Pin[]; hash: string; grant: number }
 
 export class Session {
   readonly seed: number
@@ -210,7 +209,7 @@ export class Session {
     const grant = closing ? 0 : freight.dailyGrant
     this.actions.push({ kind: 'accept' })
     this.records.push({ day: paper.day, era: c.era, eraDay: c.day, rescue: c.rescue, event,
-      net: paper.net, growth: paper.growth, valuation: paper.valuation, badges: [...c.badges],
+      net: paper.net, growth: paper.growth, valuation: paper.valuation, skipCash: paper.skipCash, badges: [...c.badges],
       cash: paper.closingCash + reward, hash: this.lastHash, grant })
     if (closing) {
       const state = structuredClone(run.state)
@@ -234,6 +233,7 @@ export class Session {
       this.watch = true
     } else next.day++
     rotate(next)
+    next.picks = picksPerDay(next.era)
     draw(state)
     this.openDay(state, due ? 'newspaper' : 'draft', due ? 'newspaper' : 'reset')
     return true
@@ -259,23 +259,41 @@ export class Session {
   draft(id?: Badge, replace?: number) {
     if (this.phase !== 'draft') return false
     const c = this.company
-    if (id !== undefined) {
-      if (!c.draft.includes(id) || c.badges.includes(id)) return false
-      if (c.badges.length === slots) {
+    if (!c.picks) return false
+    if (id === undefined) {
+      if (replace !== undefined) return false
+      // Opening capital, spendable before dispatch. Replaying the day's
+      // ledger never applies it again, even after using the pocket watch.
+      this.state.cash += company.skipCash
+      c.skipCash += company.skipCash
+    } else {
+      if (!c.draft.includes(id)) return false
+      const slot = c.badges.findIndex(p => p.id === id)
+      const owned = c.badges[slot]
+      if (owned) {
+        if (owned.rank === 3 || replace !== undefined) return false
+        c.badges[slot] = { id, rank: owned.rank === 1 ? 2 : 3 }
+      } else if (c.badges.length === slotCount(c.era)) {
         if (replace === undefined || !Number.isInteger(replace) || !c.badges[replace]) return false
-        c.badges[replace] = id
-      } else c.badges.push(id)
+        c.badges[replace] = { id, rank: 1 }
+      } else {
+        if (replace !== undefined) return false
+        c.badges.push({ id, rank: 1 })
+      }
     }
     this.actions.push({ kind: 'draft', id, replace })
-    c.draft = []
-    this.phase = 'planning'
+    if (--c.picks) draw(this.state)
+    else {
+      c.draft = []
+      this.phase = 'planning'
+    }
     this.onChange(id !== undefined ? 'badge' : 'award')
     return true
   }
 
   get sacrifices() {
     if (this.phase !== 'rescue' || !this.rescueAvailable) return []
-    const options = this.company.badges.map(id => ({ id: String(id), kind: 'badge' as const }))
+    const options = this.company.badges.map(({ id }) => ({ id: String(id), kind: 'badge' as const }))
     const engine = { kind: 'engine', buy: false } as const
     const auction = changePlan(this.active, engine)
     const canSell = auction.ok && !routeIssue(auction.revision)
@@ -295,12 +313,13 @@ export class Session {
       this.active = sale.revision
       state.trains = sale.revision.state.trains
     } else if (option.kind === 'badge') {
-      c.surrendered = c.badges.find(id => id === sacrifice)
-      c.badges = c.badges.filter(id => id !== sacrifice)
+      c.surrendered = c.badges.find(p => p.id === sacrifice)?.id
+      c.badges = c.badges.filter(p => p.id !== sacrifice)
     } else state.cash -= company.rescueCost
     state.day++
     state.demand = demandLimit(state)
     if (c.era) state.quayOrders = company.quay.orders
+    c.skipCash = 0
     c.rescue = true
     delete c.hire
     this.rescueAvailable = false
@@ -325,7 +344,10 @@ export class Session {
   }
 
   get resultHash() {
+    // Include unused construction too. Two same-price curves can leave the
+    // active service identical while creating different future railways.
     return fingerprint([rulesHash, this.seed, this.phase, this.records, this.state,
+      this.plan.anchors, this.plan.edges.map(e => [e.id, e.a, e.b, e.bend, e.samples]),
       this.trains.map(t => this.service?.roads[t.id].key)])
   }
 

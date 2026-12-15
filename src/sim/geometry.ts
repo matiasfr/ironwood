@@ -77,7 +77,7 @@ export function fit(a: Anchor, b: Anchor, bend: number): Path {
 }
 
 // Only the presentation layer interpolates between the fixed, integer samples.
-export function sample(path: Path, distance: number) {
+export function sample(path: Path, distance: number, out = { x: 0, y: 0, z: 0 }) {
   const d = ((distance % path.length) + path.length) % path.length
   let lo = 0, hi = path.samples.length - 1
   while (hi - lo > 1) {
@@ -87,9 +87,8 @@ export function sample(path: Path, distance: number) {
   }
   const a = path.samples[lo]!, b = path.samples[hi]!
   const t = (d - a.d) / (b.d - a.d)
-  return {
-    x: (a.x + (b.x - a.x) * t) / 1000,
-    y: (a.y + (b.y - a.y) * t) / 1000,
-    z: (a.z + (b.z - a.z) * t) / 1000,
-  }
+  out.x = (a.x + (b.x - a.x) * t) / 1000
+  out.y = (a.y + (b.y - a.y) * t) / 1000
+  out.z = (a.z + (b.z - a.z) * t) / 1000
+  return out
 }

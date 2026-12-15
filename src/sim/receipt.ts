@@ -2,7 +2,7 @@ import { badges } from '../content/company.ts'
 import { eraValue, eventResult, stretch } from './company.ts'
 import { capacity, lumberBuyer, type Run } from './day.ts'
 import { engineName, freight, type Goods, type Site } from '../content/freight.ts'
-import { blockNames } from './traffic.ts'
+import { blockName } from './traffic.ts'
 import { type Delivery, type Settlement, quantity, totals } from './ledger.ts'
 import { hz } from './motion.ts'
 
@@ -37,10 +37,11 @@ function observation(run: Run, previous?: Comparison) {
       ' m. ' + lead + ' brought ' + goodsLabel('logs', stats.logs) + ' to ' + freight.sites[s.mill!].name + '.'
   }
   if (run.fullYard > Math.max(hz * 2, worst.ticks)) {
-    return 'The sawmill yard stood full for ' + seconds(run.fullYard) + '. Send lumber to Pine Ridge to free space for cutting.'
+    const buyer = run.service.roads.chestnut.stops.quay >= 0 && s.quayOrders ? 'Copper Quay' : 'Pine Ridge'
+    return 'The sawmill yard stood full for ' + seconds(run.fullYard) + '. Send lumber to ' + buyer + ' to free space for cutting.'
   }
   if (worst.ticks >= hz * 2) {
-    return worst.name + ' waited ' + seconds(worst.ticks) + ' for ' + blockNames[worst.key] +
+    return worst.name + ' waited ' + seconds(worst.ticks) + ' for ' + blockName(worst.key, run.service) +
       '. Both trains share this stretch until the last wagon clears.'
   }
   if (!s.trains.some(t => t.order.includes('pine'))) return 'No train called at Pine Ridge. All ' + s.demand + ' orders for lumber are still open.'
@@ -68,16 +69,18 @@ export function receipt(run: Run, previous?: Comparison) {
   const takings = (stage: Delivery['lot']['stage']) =>
     deliveries.reduce((n, e) => n + (e.lot.stage === stage ? e.amount : 0), 0)
   const c = state.company
-  const badgeReport = c.badges.map((id, slot) => {
+  const badgeReport = c.badges.map(({ id, rank }, slot) => {
     const activations = deliveries.flatMap(d => d.hits?.filter(hit => hit.slot === slot) ?? [])
     const uses = ledger.operations?.filter(op => op.slot === slot).length ?? 0
     const hit = activations[0]
-    return { id, slot, uses, count: activations.length + uses, cash: activations.reduce((n, h) => n + h.cash, 0),
-      factor: hit?.factor ?? 1, repeated: hit?.repeat, reason: !hit && !uses ? badges[id].miss : undefined }
+    const repeats = [...new Set(activations.flatMap(h => h.repeat ? [h.repeat] : []))]
+    const missed = id === 'master' && rank === 3 ? 'Neither adjacent Prestige multiplier fired.' : badges[id].miss
+    return { id, rank, slot, uses, count: activations.length + uses, cash: activations.reduce((n, h) => n + h.cash, 0),
+      factor: hit?.factor ?? 1, repeats, reason: !hit && !uses ? missed : undefined }
   })
   return {
     era: c.era, eraDay: c.day, rescue: c.rescue, growth: eraValue(state).toString(), stretch: stretch(state),
-    badgeReport, event: eventResult(c, { units: summary.units, deliveries }),
+    badgeReport, skipCash: ledger.skipCash ?? 0, event: eventResult(c, { units: summary.units, deliveries }),
     ...summary, day: state.day, site: state.mill!, forestToMill: run.service.roads.chestnut.stops.mill,
     observation: observation(run, previous),
     capacity: capacity(state.trains[0]!), openingCash: run.openingCash, closingCash: state.cash,

@@ -108,7 +108,6 @@ export function lumberBuyer(t: Train, stops = t.order) {
 export function orderError(stops: Stop[], t: Train) {
   if (stops.length < 2 || stops.length > 4 || stops.some(s => !order.includes(s) && s !== 'quay') ||
     new Set(stops).size !== stops.length) return 'Choose at least two different stops.'
-  if (t.id === 'kestrel' && stops.includes('quay')) return 'Kestrel’s line bypasses Copper Quay.'
   if (!stops.includes('mill')) return 'Include the sawmill to carry freight.'
   const due = lumberBuyer(t)
   if (due && due !== lumberBuyer(t, stops)) return 'Keep ' + stopNames[due] + ' as the next buyer until the lumber is delivered.'
@@ -120,7 +119,7 @@ function counters(): Statistics {
 }
 
 export function startDay(railway: Railway, service: Service): Run {
-  validateStrip(railway.company.badges)
+  validateStrip(railway.company.badges, railway.company.era)
   const state = structuredClone(railway)
   for (const train of state.trains) {
     // An edit may set a loaded train back at the mill. The occupied mill
@@ -132,7 +131,7 @@ export function startDay(railway: Railway, service: Service): Run {
     }
   }
   return { state, service, ticks: 0, done: false, openingCash: state.cash, openingValue: state.valuation,
-    ledger: { day: state.day, entries: [], settled: state.settled }, calls: [],
+    ledger: { day: state.day, skipCash: state.company.skipCash, entries: [], settled: state.settled }, calls: [],
     stats: { chestnut: counters(), kestrel: counters() }, fullForest: 0, fullYard: 0 }
 }
 
@@ -140,6 +139,7 @@ export function nextDay(run: Run, grant = freight.dailyGrant): Railway {
   if (!run.done) throw new Error('The working day has not closed.')
   const state = structuredClone(run.state)
   state.day++
+  state.company.skipCash = 0
   state.cash += grant
   delete state.company.hire
   if (state.company.era) state.quayOrders = company.quay.orders

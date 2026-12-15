@@ -87,11 +87,14 @@ function planting() {
   // Hand-set the eastern gardens last so the original planting stream is untouched.
   add('lodge', 17.01, 3.04, .77, .15)
   add('cottage', 19.46, 3.07, .68, -.15)
-  for (const sign of [-1, 1]) for (let i = 0; i < 9; i++) {
+  add('cottage', 24.97, 2.95, .78, .19)
+  add('lodge', 29.89, -3.36, .86, -.36)
+  for (const sign of [-1, 1]) for (let i = 0; i < 19; i++) {
     const x = 15.97 + i * .81, y = sign * (6.55 + random() * 1.96)
     tree(x, y, .48 + random() * .39, forest[Math.floor(random() * forest.length)]!)
     add(i % 2 ? 'poppy' : 'flowers', x, sign * (6.3 + random() * .34), .81, i)
-    add(i % 3 ? 'bush' : 'rock', 22.74, sign * (1.96 + i * .68), .4 + .4 * random(), i)
+    add(i % 3 ? 'bush' : 'rock', x, sign * (1.97 + random() * .47), .36 + .29 * random(), i)
+    if (!(i % 3)) tree(30.27, sign * (2.24 + i * .31), .57 + random() * .22, i % 2 ? 'rowan' : 'spruce')
   }
   return items
 }
@@ -100,6 +103,7 @@ function blocksTrain(p: Item, plan: Plan, site?: Site) {
   if (p.z > 2 || p.name === 'tunnel') return false
   if (p.x > 15.5 && !plan.expanded) return true
   const r = p.radius * .73
+  if (p.x > 18.24 && p.x < 23.96 && p.y < -1.3 && p.y > -4.65) return true
   if (Math.hypot(p.x - .35, p.y + 2.19) < .76 + r) return true
   if (Math.abs(p.x + 9.49) < 1.17 + r && Math.abs(p.y + 2.59) < 1.36 + r) return true
   if (Math.abs(p.x - 8.96) < 1.91 + r && Math.abs(p.y - 7.15) < 1.28 + r) return true

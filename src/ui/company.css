@@ -1,4 +1,4 @@
-/* Three recessed pin wells and the quarter-bound catalogue share a short
+/* Recessed pin wells and the quarter-bound catalogue share a short
    walnut bar. The whole strip is one generous hit target at every scale. */
 .badge-tray {
   position: absolute; z-index: 1; top: calc(var(--top) + 67px); right: calc(var(--right) + 4px);
@@ -16,7 +16,7 @@
 .enamel-pin {
   --glaze: linear-gradient(145deg,#b14d31,#812f1d 55%,#54231e);
   width: 36px; height: 36px; color: #ffe6ae; border: 2px solid transparent;
-  background: var(--sheen) padding-box, var(--glaze) padding-box, var(--brass) border-box;
+  background: var(--sheen) padding-box, var(--glaze) padding-box, var(--rim) border-box;
   box-shadow: inset 0 0 0 1px #382215, inset 0 -3px 4px #34190938, 0 2px 2px #281204a8
 }
 .enamel-pin.Engineering { --glaze: linear-gradient(145deg,#397181,#1c4b61 55%,#102c43) }
@@ -399,4 +399,58 @@ dialog.catalogue { width: min(967px,96vw) }
 }
 @media (max-width: 550px) {
   .book-pages .hire-stock { grid-template-columns: 1fr }
+}
+
+/* Enamel colour indicates family. A metal edge and countable studs
+   communicate rank even in greyscale and on the smallest wooden strip. */
+.Bronze { --rim: linear-gradient(135deg,#ffd6ac,#cd7e48 42%,#8a441e 66%,#f8c296); --stud: #ec995a }
+.Silver { --rim: linear-gradient(135deg,#fff,#c4d9df 41%,#758a97 67%,#f6ffff); --stud: #e4f7ff }
+.Gold { --rim: linear-gradient(135deg,#fffac1,#ffda50 42%,#b88208 68%,#ffec7d); --stud: #ffdf57 }
+.rank-pips { display: flex; gap: 2px; position: absolute; top: -4px; padding: 1px 2px;
+  border-radius: 8px; background: #402716; box-shadow: 0 0 0 1px #28190973 }
+.rank-pips i { width: 4px; height: 4px; border-radius: 50%; background: var(--stud); opacity: 1 }
+.badge-offer .rank-pips { top: -6px; padding: 2px 3px; gap: 3px }
+.badge-offer .rank-pips i { width: 6px; height: 6px }
+.badge-offer.upgrade { background: linear-gradient(145deg,#fafcf4,#ebf1ed); border-color: #556e6c }
+.badge-offer.upgrade.Gold { background: linear-gradient(145deg,#fffce4,#ffdf89); border-color: #a16415 }
+.badge-offer.upgrade small { color: #fff7d2; background: #245142; border-radius: 3px; padding: 2px 7px }
+.badge-offer .old-rule { display: block; font-size: .88em; color: #655234; margin-bottom: .48em }
+.old-rule::after { content: ' ↓'; font-weight: bold }
+.draft-grid.replacement:has(> :nth-child(4)) { grid-template-columns: repeat(4,minmax(0,1fr)) }
+.replacement + button { margin-top: 8px }
+@media (max-height: 450px) and (min-width: 551px) {
+  .decision.draft .banner > div { display: flex; align-items: center; gap: 14px; flex-direction: row-reverse }
+  .decision.draft .banner h2 { font-size: 1.18em; margin: 0 }
+  .decision.draft .banner small { letter-spacing: .05em; font-size: .72em }
+  .draft-grid .badge-offer { font-size: min(.9em,14px); line-height: 1.16; padding: 10px 9px; gap: 4px }
+  .draft-grid .badge-offer .enamel-pin { width: 37px; height: 37px }
+  .draft-grid .badge-offer strong { font-size: 1.08em }
+  .badge-offer .old-rule { margin-bottom: 4px }
+  .draft-grid.replacement .badge-offer { font-size: 13px; padding-inline: 7px }
+  .replacement + button { margin-top: 3px }
+}
+@media (max-width: 550px) {
+  .draft-grid.replacement:has(> :nth-child(4)) { grid-template-columns: 1fr }
+}
+
+/* An interactive enamel nameplate, with the same generous hit area as the mill. */
+.quay-target { min-height: 44px; min-width: 44px; border-radius: 5px }
+.quay-target .landmark { position: relative; white-space: nowrap; gap: 6px; padding: 6px 10px;
+  font-size: .76em; background: var(--sheen), linear-gradient(#305568,#1c3948); border-color: #352315;
+  box-shadow: inset 0 0 0 1px #ffefbd, inset 0 0 0 3px #315767, inset 0 0 0 4px #d79d54, 0 3px 0 #38241a, 0 4px 6px #1e0a0166 }
+.quay-target:hover .landmark { filter: brightness(1.17) }
+.station-plaque.quay .station-crest { background: var(--sheen), linear-gradient(#305568,#1c3948) }
+.station-plaque.quay small { letter-spacing: .035em }
+.tariff { font: bold .81em/1.15 Georgia, serif; text-align: center; color: #ffefc3; margin: 0 0 2px }
+.quay .station-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto }
+.quay .station-actions .quay-key { background: var(--sheen), var(--enamel); color: #ffedbd }
+.end-pin[data-pin] { width: 45px; height: 45px }
+@media (max-width: 999px), (max-height: 550px) {
+  .quay-target .landmark { font-size: 11px }
+  .station-plaque.quay small { font-size: 10px }
+  .station-plaque.quay h2 { font-size: 16px }
+  .station-plaque.quay .tariff { font-size: 13px }
+  .station-plaque.quay .station-state { font-size: 13px }
+  .quay .station-actions .tool { min-height: 48px; flex-direction: column; gap: 2px }
+  .quay .station-actions .tool span { display: block; font-size: 11px }
 }

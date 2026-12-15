@@ -2,9 +2,12 @@ import {
   BoxGeometry, Group, type Mesh, MeshBasicMaterial, type Scene, type Texture, SRGBColorSpace, InstancedMesh,
   Matrix4, Vector3, Quaternion, Color, PlaneGeometry, ShaderMaterial, Mesh as Surface,
 } from 'three'
+import { leafWidth } from '../content/table.ts'
 import { type Blocks } from './blocks.ts'
 import { LayerBatch, readStack } from './stack.ts'
 import terrain from '../../assets/baked/terrain.json'
+
+const extension = leafWidth / 1000
 
 export class Plinth {
   private timber: InstancedMesh<BoxGeometry, MeshBasicMaterial>
@@ -12,10 +15,10 @@ export class Plinth {
   private ground: LayerBatch
 
   constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, trim: Blocks, expanded = false) {
-    const extra = expanded ? 8 : 0, centre = extra / 2
+    const extra = expanded ? extension : 0, centre = extra / 2
     this.ground = new LayerBatch(page, expanded ? 10 : 5, daylight)
     this.ground.stack(readStack(terrain.models.meadow, terrain.size), { x: 0, y: 0, z: 0, yaw: 0 })
-    if (expanded) this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 19.5, y: 0, z: 0, yaw: 0 })
+    if (expanded) this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 15.5 + centre, y: 0, z: 0, yaw: 0 })
     this.ground.upload()
     scene.add(this.ground.mesh)
 
@@ -111,10 +114,10 @@ export class FoldingLeaf {
 
   constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture) {
     this.hinge.position.x = 15.5
-    this.panel = new Surface(new BoxGeometry(8.53, 19.48, 1.2), new MeshBasicMaterial({ map: grain }))
-    this.panel.position.set(4.26, 0, -.71)
+    this.panel = new Surface(new BoxGeometry(extension + .53, 19.48, 1.2), new MeshBasicMaterial({ map: grain }))
+    this.panel.position.set(extension / 2 + .26, 0, -.71)
     this.ground = new LayerBatch(page, 5, daylight)
-    this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 4, y: 0, z: 0, yaw: 0 })
+    this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: extension / 2, y: 0, z: 0, yaw: 0 })
     this.ground.upload()
     this.hinge.add(this.panel, this.ground.mesh)
     scene.add(this.hinge)

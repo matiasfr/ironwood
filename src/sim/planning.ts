@@ -2,7 +2,7 @@ import { engineName, freight, millSites, resale, stopNames, trackPrice, type Eng
 import { type Outfit, outfitError, outfit } from './company.ts'
 import { quantity } from './ledger.ts'
 import { type Railway, type Train, lumberBuyer, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
-import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, startingPlan, section, unfold } from './network.ts'
+import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, quayLinks, startingPlan, section, unfold } from './network.ts'
 import { type Road, type Service, millConflict, survey, tailLength, wrap } from './traffic.ts'
 
 export type Manage = Outfit
@@ -24,6 +24,20 @@ export type Revision = {
 type Result = { ok: true; revision: Revision; affected: string[] } | { ok: false; reason: string }
 export type Quote = { price: number; affected: string[] }
 const error = (reason: string) => ({ ok: false as const, reason })
+
+// Brook Meadow stops exactly on the normal turnout. When the lead
+// buffer is on those points, suggest an ordinary rail cut beyond the
+// engine. No cut is committed until the player confirms the proposal.
+export function quayApproach(rev: Revision) {
+  const train = rev.state.trains[0]!, shore = section(rev.plan, 'shore')
+  const normal = quayLinks[0]
+  if (!shore || shore.a !== 'bend' || rev.state.mill !== 'meadow' || train.at !== 'mill' ||
+      train.distance !== rev.service?.roads.chestnut.stops.mill) return normal
+  const index = shore.samples.findIndex(sample => sample.d >= 1700)
+  if (index < 0) return normal
+  const alternate = { ...normal, from: { edge: shore.id, index } }
+  return propose(rev.plan, alternate).ok ? alternate : normal
+}
 
 export function beginPlan(seed: number, previous?: Revision, resumed?: Railway): Revision {
   const state = resumed ?? startingRailway(seed)
@@ -235,7 +249,9 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
       case 'engine':
         if (cmd.buy) {
           state.cash -= freight.enginePrice
-          state.trains.push({ ...newTrain('kestrel'), since: state.elapsed })
+          const train = newTrain('kestrel')
+          if (routes[choice]?.edges.includes('wharf')) train.order = ['alder', 'mill', 'quay']
+          state.trains.push({ ...train, since: state.elapsed })
         } else {
           state.cash += salePrice(rev, 'engine')
           owned.kestrel = false
@@ -278,7 +294,12 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
         // A through service adds the new buyer just before the town. A
         // loaded train keeps its already-promised destination on the switch.
         const due = lumberBuyer(t)
-        if (before.stops.quay < 0 && t.order.includes('pine')) t.order.splice(t.order.indexOf('pine'), 0, 'quay')
+        if (before.stops.quay < 0 && t.order.includes('pine')) {
+          // Kestrel runs in reverse. A second town call after the quay
+          // would send the empty train around again before collecting logs.
+          if (t.id === 'kestrel' && !due && t.next !== 'pine') t.order[t.order.indexOf('pine')] = 'quay'
+          else t.order.splice(t.order.indexOf('pine'), 0, 'quay')
+        }
         if (after.stops.quay < 0 && t.order.includes('quay')) {
           t.order = t.order.filter(stop => stop !== 'quay')
           if (!t.order.includes('pine')) t.order.push('pine')

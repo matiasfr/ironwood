@@ -23,13 +23,20 @@ export function wheels(distance: number, radius = 240, poses = 12) {
 // of the 1.02 m wide wagon bodies clear on the tightest admitted curve.
 export const centres = [0, 2350, 4550] as const
 export const centreOffset = (index: number) => centres[index] ?? centres[2] + (index - 2) * 2200
-export function pose(path: Path, distance: number, index: number) {
+// Renderers can keep the output and one axle scratch point per world.
+// Independent callers still receive an owned pose by default.
+export type Pose = { x: number; y: number; z: number; yaw: number; grade: number }
+export function pose(path: Path, distance: number, index: number,
+  out: Pose = { x: 0, y: 0, z: 0, yaw: 0, grade: 0 }, rear = { x: 0, y: 0, z: 0 }) {
   const centre = distance - centreOffset(index)
   const half = index ? 530 : 380
-  const front = sample(path, centre + half), rear = sample(path, centre - half)
-  const dx = front.x - rear.x, dy = front.y - rear.y
-  return {
-    x: (front.x + rear.x) / 2, y: (front.y + rear.y) / 2, z: (front.z + rear.z) / 2,
-    yaw: Math.atan2(dy, dx), grade: Math.atan2(front.z - rear.z, Math.hypot(dx, dy)),
-  }
+  sample(path, centre + half, out)
+  sample(path, centre - half, rear)
+  const dx = out.x - rear.x, dy = out.y - rear.y
+  out.yaw = Math.atan2(dy, dx)
+  out.grade = Math.atan2(out.z - rear.z, Math.hypot(dx, dy))
+  out.x = (out.x + rear.x) / 2
+  out.y = (out.y + rear.y) / 2
+  out.z = (out.z + rear.z) / 2
+  return out
 }

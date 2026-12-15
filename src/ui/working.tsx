@@ -82,7 +82,7 @@ export function TrainTicket({ game }: { game: Controls }) {
       {s.phase === 'paused' && <span class="paused">Paused</span>}
       {s.trains.map(t => <span key={t.id} class={'train-line ' + t.activity + ' ' + t.id}>
         <span class="operator"><Icon name={serviceIcon(t)} size={18}/>{engineName(s.state, t.id)}</span>{' '}
-        <span>{trainStatus(t, s.state)}</span>{' '}
+        <span>{trainStatus(t, s.state, false, s.service)}</span>{' '}
         <span class="tonnage"><Icon name={t.cargo[0]?.stage ?? (t.activity === 'loading' ? currentGoods(t) : 'wagon')} size={17}/>
           <span class="sr">{t.cargo[0]?.stage ?? 'Empty'} </span>{quantity(t.cargo)}/{capacity(t)}</span>
       </span>)}

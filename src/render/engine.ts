@@ -9,6 +9,6 @@ export const engine = {
   frames: manifest.poses.map(i => readStack(manifest.models[String(i) as keyof typeof manifest.models], manifest.size)),
 }
 
-export function attachment(p: Placement, xyz: number[], offset = 0) {
-  return localPoint(p, xyz[0]! + offset, xyz[1]!, xyz[2]!)
+export function attachment(p: Placement, xyz: number[], offset = 0, out?: { x: number; y: number; z: number }) {
+  return localPoint(p, xyz[0]! + offset, xyz[1]!, xyz[2]!, out)
 }

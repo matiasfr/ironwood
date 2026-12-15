@@ -1,4 +1,4 @@
-import { badgeIds, badges, company, eras, events, hireIds, hires, type Badge, type Era, type EventId, type Hire } from '../content/company.ts'
+import { badgeIds, badges, company, eras, events, hireIds, hires, rankOf, slotCount, type Pin, type Badge, type Era, type EventId, type Hire } from '../content/company.ts'
 import { freight } from '../content/freight.ts'
 import { next, stream } from './seed.ts'
 import type { Railway, Train } from './day.ts'
@@ -6,13 +6,14 @@ import type { Delivery } from './ledger.ts'
 
 export type Company = {
   era: Era; day: number; event?: EventId; rescue: boolean; base: string
-  badges: Badge[]; draft: Badge[]; offers: Hire[]; hire?: Hire; rebuilt: boolean
+  badges: Pin[]; draft: Badge[]; picks: number; skipCash: number
+  offers: Hire[]; hire?: Hire; rebuilt: boolean
   draftRng: number; shopRng: number; stretch: number; surrendered?: Badge
 }
 
 export function openCompany(seed: number): Company {
   const c: Company = {
-    era: 0, day: 1, rescue: false, base: '0', badges: [], draft: [], offers: [], rebuilt: false,
+    era: 0, day: 1, rescue: false, base: '0', badges: [], draft: [], picks: 0, skipCash: 0, offers: [], rebuilt: false,
     draftRng: stream(seed, 'draft'), shopRng: stream(seed, 'catalogue'), stretch: 0,
   }
   rotate(c)
@@ -54,7 +55,7 @@ export function rotate(c: Company) {
 // an unrestricted pull and a rarer invitation to build something different.
 export function draw(s: Railway) {
   const c = s.company
-  const pool = badgeIds.filter(id => id !== c.surrendered && !c.badges.includes(id))
+  const pool = badgeIds.filter(id => id !== c.surrendered && !rankOf(c.badges, id))
   const take = (choices: Badge[]) => {
     c.draftRng = next(c.draftRng)
     const ids = choices.length ? choices : pool
@@ -68,9 +69,19 @@ export function draw(s: Railway) {
   const first = take(pool.filter(id => relevant.includes(id)))
   const second = take(pool)
   const rare = pool.filter(id => badges[id].rarity === 'Rare' && (id !== 'history' || c.era) &&
-    (id !== 'master' || c.badges.some(b => badges[b].group === 'Prestige')))
+    (id !== 'master' || c.badges.some(b => badges[b.id].group === 'Prestige')))
   const third = take(rare.reverse())
-  c.draft = [first, second, third]
+  // Use the same three draws even when the shape of the hand changes.
+  // Preserve a playable synergy from the wildcard pull where possible.
+  const vertical = c.badges.filter(p => p.rank < 3).map(p => p.id)
+  if (!vertical.length) { c.draft = [first, second, third]; return }
+  const upgrade = vertical.splice(c.draftRng % vertical.length, 1)[0]!
+  const wild = badges[second].group === 'Prestige' && (second !== 'history' || c.era) &&
+    (second !== 'master' || c.badges.some(p => badges[p.id].group === 'Prestige'))
+  const pivot = wild && (badges[first].group !== 'Prestige' || second === 'master') ? second : first
+  c.draft = c.badges.length === slotCount(c.era) && vertical.length
+    ? [upgrade, vertical[Math.floor(c.draftRng / c.badges.length) % vertical.length]!, pivot]
+    : [pivot, upgrade, third]
 }
 
 export type Outfit =
@@ -127,19 +138,27 @@ export function outfit(s: Railway, cmd: Outfit) {
   }
 }
 
-export const processTicks = (s: Railway) => s.company.hire === 'blades' ? hires.blades.value : freight.processTicks
-export const transferTicks = (s: Railway) => freight.transferTicks -
-  (s.company.hire === 'tackle' ? hires.tackle.value : 0) - (s.company.badges.includes('hoist') ? badges.hoist.value : 0)
+export const processTicks = (s: Railway) => (s.company.hire === 'blades' ? hires.blades.value : freight.processTicks) -
+  (rankOf(s.company.badges, 'hoist') === 3 ? badges.hoist.ranks[2].bonus : 0)
+export function transferTicks(s: Railway) {
+  const rank = rankOf(s.company.badges, 'hoist')
+  return freight.transferTicks - (s.company.hire === 'tackle' ? hires.tackle.value : 0) -
+    (rank ? badges.hoist.ranks[rank - 1]!.value : 0)
+}
 export function performanceFor(s: Railway, train: Train) {
   const c = s.company
   const model = c.rebuilt && train.id === 'chestnut' ? company.rebuild : freight.engines[train.id]
   const hire = c.hire, patent = hire === 'patent'
-  const acc = (hire === 'porters' || patent ? hires[hire].value : 0) + (c.badges.includes('boiler') ? badges.boiler.value : 0)
+  const boiler = rankOf(c.badges, 'boiler'), express = rankOf(c.badges, 'express')
+  const acc = (hire === 'porters' || patent ? hires[hire].value : 0) + (boiler ? badges.boiler.ranks[boiler - 1]!.value : 0)
+  const saving = boiler === 3 && train.wagons > 1 ? badges.boiler.ranks[2].bonus : 0
   const speed = hire === 'coal' || patent ? hires[hire].value : 0
+  const boost = (express ? badges.express.ranks[express - 1]!.value : 0) +
+    (express === 3 && train.order.includes('quay') ? badges.express.ranks[2].bonus : 0)
   return {
-    speed: Math.floor(model.speed * (100 + speed + (c.badges.includes('express') ? badges.express.value : 0)) / 100),
+    speed: Math.floor(model.speed * (100 + speed + boost) / 100),
     standard: Math.floor(model.speed * (100 + speed) / 100),
     acceleration: Math.floor(model.acceleration * (100 + acc) / 100),
-    costPerM: model.costPerM - (hire === 'insurance' ? hires.insurance.value : 0),
+    costPerM: Math.max(0, model.costPerM - (hire === 'insurance' ? hires.insurance.value : 0) - saving),
   }
 }

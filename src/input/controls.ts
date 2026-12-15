@@ -1,15 +1,15 @@
 import { company } from '../content/company.ts'
-import { anchor, incident, location, type Target } from '../sim/network.ts'
+import { anchor, location, matchingRoute, type Target } from '../sim/network.ts'
 import { clamp, dist2, point, type Point } from '../sim/geometry.ts'
 import { type World } from '../render/world.ts'
 import { RailwaySound } from '../render/sound.ts'
 import { railHeight } from '../render/track.ts'
 import { Session, type Speed } from '../session/session.ts'
-import { Editor, type Handle, marker, nearestEdges, pick } from './editor.ts'
+import { Editor, type Handle, marker, nearestEdges } from './editor.ts'
 import { FrameProbe } from '../ui/diagnostics.ts'
 import { freight, millSites, type EngineId, type Site } from '../content/freight.ts'
 import { planningError } from '../sim/planning.ts'
-import { type StationId, stationInfo } from '../content/table.ts'
+import { eastEdge, type StationId, type VisitId, visitInfo } from '../content/table.ts'
 import { type Framing, stationAt, watchFraming } from './stations.ts'
 
 export const defaults = {
@@ -52,9 +52,9 @@ export class Controls {
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   lost = false
   // The station (or sawmill) whose plaque is open, and the view to return to after watching it.
-  station?: StationId
+  station?: VisitId
   millSelected = false
-  watch?: { id: StationId; back: Framing }
+  watch?: { id: VisitId; back: Framing }
   // A brief flourish on the map: the completed circuit, or a thrown switch.
   flourish?: { id: number; kind: 'complete' | 'switch' }
   // Offer another line on the ticket after a completed circuit.
@@ -120,6 +120,11 @@ export class Controls {
     canvas.addEventListener('pointerdown', this.down, options)
     canvas.addEventListener('pointermove', this.move, options)
     canvas.addEventListener('pointerup', this.up, options)
+    // A canvas tap is fully handled by pointerup. Safari can otherwise
+    // synthesize a click on the plaque button that just opened under it.
+    canvas.addEventListener('touchend', e => {
+      if (!this.pageZoomed && e.cancelable) e.preventDefault()
+    }, { ...options, passive: false })
     canvas.addEventListener('pointercancel', this.interrupt, options)
     canvas.addEventListener('contextmenu', e => { e.preventDefault(); this.site ? this.cancelSite() : this.editor.cancel() }, options)
     canvas.addEventListener('wheel', e => {
@@ -411,8 +416,38 @@ export class Controls {
     this.canvas.focus({ preventScroll: true })
   }
 
+  get quayRoute() {
+    const s = this.session
+    return matchingRoute(s.routes, s.choice, true)
+  }
+
+  get brookRoute() {
+    const s = this.session
+    return matchingRoute(s.routes, s.choice, false)
+  }
+
+  get servingQuay() { return !!this.session.routes[this.session.choice]?.edges.includes('wharf') }
+
+  // Frame both arms, leaving the western turnout clear of the badge tray.
+  // The next two taps (or one drag) are ordinary track edits with a quote.
+  showConnection() {
+    const v = this.view
+    if (!this.session.planning || !this.session.plan.expanded || this.editor.pending) return
+    this.panel = this.station = this.glide = this.watch = undefined
+    this.rotation = 0
+    this.offer = this.millSelected = this.cameraOpen = false
+    this.editor.select('build')
+    v.yaw = -.08
+    const pad = v.height < 551 || v.width < 1000 ? 102 : 154
+    v.zoom = Math.min((v.width - 124) / 22, (v.height - pad * 2) / 7.3) / (v.scale / v.zoom)
+    v.focus(17.8, v.height < 551 ? 1.7 : .42)
+    this.canvas.focus({ preventScroll: true })
+    this.updateUI()
+  }
+
   chooseRoute(choice: number) {
     this.editor.note = this.session.choose(choice) ?? ''
+    if (!this.editor.note) this.editor.mode = 'view'
     this.updateUI()
   }
 
@@ -425,7 +460,7 @@ export class Controls {
     this.canvas.focus()
   }
 
-  select(id?: StationId) {
+  select(id?: VisitId) {
     if (this.station === id && !this.millSelected) return
     this.station = id
     this.millSelected = false
@@ -439,11 +474,17 @@ export class Controls {
   }
 
   // From a nameplate or Find on map: centre the building and open its plaque.
-  visit(id: StationId) {
+  visit(id: VisitId) {
     this.station = id
     this.millSelected = false
     this.cameraOpen = false
-    this.focus(stationInfo[id].building, 1.8, true)
+    this.focus(visitInfo[id].building, 1.8, true)
+    if (id === 'quay') this.makeRoomForPlaque()
+  }
+
+  private makeRoomForPlaque() {
+    const v = this.view
+    if (v.height < 551 || v.width < 1000) v.pan(-Math.min(136, v.width * .2), 32)
   }
 
   private framing(): Framing {
@@ -474,7 +515,7 @@ export class Controls {
   }
 
   // Toggle between a composed view of the platform and wherever the player was.
-  watchPlatform(id: StationId) {
+  watchPlatform(id: VisitId) {
     if (this.watch?.id === id) {
       this.glideTo(this.watch.back)
       this.watch = undefined
@@ -490,10 +531,10 @@ export class Controls {
     this.updateUI()
   }
 
-  ring(id: StationId) {
+  ring(id: VisitId) {
     this.sound.unlock()
     this.sound.chime('bell')
-    this.world.ring(id)
+    if (id !== 'quay') this.world.ring(id)
   }
 
   dusk() {
@@ -632,15 +673,14 @@ export class Controls {
       return
     }
     const radius = e.pointerType === 'touch' ? 32 : 23
-    const target = pick(this.view, ed.plan, p, radius)
+    const target = ed.pick(this.view, p, radius)
     const handle = this.handleAt(p)
     let kind: Gesture['kind'] = 'pick'
     if (e.button === 1) kind = 'pan'
     else if (e.shiftKey && e.pointerType === 'mouse') { kind = 'turn'; this.rotation = 0 }
     else if (handle) { kind = 'handle'; ed.handle = handle }
     else if (this.site || ed.edit || !this.session.planning) kind = 'pan'
-    else if (ed.mode === 'build' || (ed.mode === 'view' && typeof target === 'string' &&
-        incident(ed.plan, target).length < 2)) kind = 'draw'
+    else if (ed.mode === 'build' || (ed.mode === 'view' && ed.isOpen(target))) kind = 'draw'
     else if (ed.mode === 'view') kind = 'pan'
     this.gesture = { kind, down: p, last: p, target, moved: false, radius }
     this.updateUI()
@@ -649,7 +689,7 @@ export class Controls {
   private move = (e: PointerEvent) => {
     const p = point(e.clientX, e.clientY)
     if (!this.fingers.has(e.pointerId)) {
-      if (this.editor.start && !this.editor.edit) this.editor.hover = pick(this.view, this.editor.plan, p, 23)
+      if (this.editor.start && !this.editor.edit) this.editor.hover = this.editor.pick(this.view, p, 23)
       return
     }
     if (this.pinch) {
@@ -674,10 +714,10 @@ export class Controls {
     if (g.kind === 'turn') this.view.yaw += (p.x - g.last.x) * 0.009
     if (g.kind === 'draw') {
       if (!g.moved && ed.start === undefined) ed.begin(g.target)
-      const to = pick(this.view, ed.plan, p, g.radius)
+      const to = ed.pick(this.view, p, g.radius)
       ed.prepare({ kind: 'build', from: ed.start ?? g.target, to, bend: 0 })
     }
-    if (g.kind === 'handle') ed.moveHandle(pick(this.view, ed.plan, p, g.radius), this.at(p))
+    if (g.kind === 'handle') ed.moveHandle(ed.pick(this.view, p, g.radius), this.at(p))
     g.moved = true
     g.last = p
   }
@@ -771,7 +811,7 @@ export class Controls {
         if (!ed.cursor) ed.snapNext(1)
         const screen = marker(this.view, ed.cursor!)
         if (ed.mode === 'remove' || ed.mode === 'adjust') this.hit(screen, 20)
-        else ed.begin(pick(this.view, ed.plan, screen, 14))
+        else ed.begin(ed.pick(this.view, screen, 14))
       }
     } else if (e.code.startsWith('Arrow')) {
       const dx = +(e.code === 'ArrowRight') - +(e.code === 'ArrowLeft')
@@ -782,7 +822,7 @@ export class Controls {
         const at = ed.cursor ?? anchor(ed.plan, 'west')
         const delta = e.shiftKey ? 100 : 500
         const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
-        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, ed.plan.expanded ? 23500 : 15500),
+        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, ed.plan.expanded ? eastEdge : 15500),
           clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
         ed.hover = ed.cursor
         this.keepVisible(ed.cursor)

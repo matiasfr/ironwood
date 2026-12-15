@@ -17,7 +17,7 @@ import { FoldingLeaf, Plinth } from './plinth.ts'
 import decorUrl from '../../assets/baked/decor.png'
 import { Scenery } from './scenery.ts'
 import { type Burst, daylight, Effects } from './effects.ts'
-import { eastViaduct, glows, landmarks, stations } from './landmarks.ts'
+import { eastViaduct, glows, landmarks, stations, wharf } from './landmarks.ts'
 import { TunnelWindow } from './tunnel.ts'
 import { StationLife, type StationLifeManifest } from './stationLife.ts'
 import { type StationId, stationIds, stationInfo } from '../content/table.ts'
@@ -48,6 +48,9 @@ export class World {
   readonly daylight = new Vector3(1, 1, 1)
   private visible = new Frustum()
   private matrix = new Matrix4()
+  private consists: Consist[] = []
+  private axle = { x: 0, y: 0, z: 0 }
+  private screen = { x: 0, y: 0 }
   private focus = new Vector3()
   private track: Track
   private engineBatch: LayerBatch
@@ -77,6 +80,8 @@ export class World {
   private pages: Texture[]
   private frames: Stack[]
   private plan?: Plan
+  private sidings?: Plan['edges']
+  private fixedLayers = 0
   private site?: Site
   private paired = false
   private driving = new Map<EngineId, boolean>()
@@ -124,7 +129,7 @@ export class World {
     this.stations.upload()
     this.yard = new FreightYard(this.scene, this.daylight, this.millWindow, pages[7]!)
     this.detail = new Blocks(this.scene, this.daylight, 1800, true)
-    this.table = new Blocks(this.scene, this.daylight, 4400)
+    this.table = new Blocks(this.scene, this.daylight, 5200)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
     this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
     landmarks(this.table)
@@ -187,7 +192,8 @@ export class World {
     this.table.batch.count = 0
     this.plinth = new Plinth(this.scene, this.daylight, this.pages[2]!, this.pages[3]!, this.table, expanded)
     landmarks(this.table)
-    if (expanded) eastViaduct(this.table)
+    if (expanded) wharf(this.table)
+    this.fixedLayers = this.table.batch.count
     this.table.batch.upload()
     this.plan = undefined
   }
@@ -197,7 +203,14 @@ export class World {
     this.metrics.dirty = 0
     const site = this.previewSite ?? session.state?.mill
     const paired = session.state?.trains.length === 2
-    if (this.plan !== session.plan || site !== this.site || paired !== this.paired) {
+    const sidings = paired ? session.service?.sidings : undefined
+    if (this.plan !== session.plan || site !== this.site || paired !== this.paired || this.sidings !== sidings) {
+      this.sidings = sidings
+      if (this.expanded && this.plan !== session.plan) {
+        this.table.batch.count = this.fixedLayers
+        eastViaduct(this.table, session.plan)
+        this.table.batch.upload()
+      }
       this.plan = session.plan
       this.site = site
       this.paired = paired
@@ -213,19 +226,29 @@ export class World {
     const view = this.view
     // Camera-independent positions for both trains. The reference atlas
     // fixture supplies a single continuous path without a freight scenario.
-    const trains: Consist[] = (session.state?.trains ?? [undefined]).map(train => {
+    // Retain the six vehicle poses across frames, even on the longer
+    // harbor circuit. Only changes to the roster require new objects.
+    const trains = this.consists
+    trains.length = session.state?.trains.length ?? 1
+    for (let i = 0; i < trains.length; i++) {
+      const train = session.state?.trains[i]
       const id = train?.id ?? 'chestnut'
       const path = session.service?.roads[id] ?? session.path
       const d = train && session.position ? session.position(train) : session.distance
-      const mileage = train && session.mileage ? session.mileage(train) : session.travelled
-      const count = (train?.wagons ?? 1) + 1 + Number(freight.engines[id].guard)
-      const cars = Array.from({ length: count }, (_, i) => pose(path, d, i))
-      for (const car of cars) car.z += railHeight
+      const consist = trains[i] ??= { id, cars: [], mileage: 0 }
+      consist.id = id
+      consist.train = train
+      consist.mileage = train && session.mileage ? session.mileage(train) : session.travelled
+      const cars = consist.cars
+      cars.length = (train?.wagons ?? 1) + 1 + Number(freight.engines[id].guard)
+      for (let j = 0; j < cars.length; j++) {
+        const car = cars[j] = pose(path, d, j, cars[j], this.axle)
+        car.z += railHeight
+      }
       this.engines[id] = cars[0]!
-      return { id, train, cars, mileage }
-    })
+    }
     if (!paired) { delete this.engines.kestrel; this.selected = 'chestnut' }
-    const followed = trains.find(t => t.id === this.selected) ?? trains[0]!
+    const followed = trains[this.selected === 'kestrel' && paired ? 1 : 0]!
     const vehicles = followed.cars
     const p = vehicles[0]!, tail = vehicles.at(-1)!
     this.locomotive = p
@@ -247,7 +270,7 @@ export class World {
     view.update()
     this.visible.setFromProjectionMatrix(this.matrix.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse))
     this.track.cull(this.visible)
-    this.overview = view.zoom < (this.overview ? 0.78 : 0.68)
+    this.overview = view.zoom < (this.expanded ? (this.overview ? .68 : .62) : (this.overview ? .78 : .68))
     this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
     const progress = session.run ? ('ticks' in session.run ? session.run.ticks / freight.dayTicks
       : session.distance / session.path.length) : .18
@@ -327,34 +350,42 @@ export class World {
     this.wagons.upload()
     this.detail.batch.upload()
     this.renderer.render(this.scene, view.camera)
-    this.metrics.vehicles = this.overview ? 0 : trains.flatMap(t => t.cars).filter(v => {
-      const p = view.project(v.x, v.y, v.z)
-      return p.x >= 0 && p.y >= 0 && p.x < view.width && p.y < view.height
-    }).length
+    this.metrics.vehicles = 0
+    if (!this.overview) for (const train of trains) for (const v of train.cars) {
+      const projected = view.project(v.x, v.y, v.z, this.screen)
+      if (projected.x >= 0 && projected.y >= 0 && projected.x < view.width && projected.y < view.height) this.metrics.vehicles++
+    }
     this.metrics.draws = this.renderer.info.render.calls
     this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
       this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + (this.expanded || this.folding ? 10 : 5)
   }
 
+  // These placements are copied into the instance buffer immediately.
+  private rearPin = { x: 0, y: 0, z: 0 }
+  private frontPin = { x: 0, y: 0, z: 0 }
+  private coupling: Placement = { x: 0, y: 0, z: 0, yaw: 0, grade: 0 }
+
   private runningGear(vehicles: Placement[], frame: number, drawbar: number[]) {
     const p = vehicles[0]!
     const phase = frame * Math.PI / 6
-    for (const sign of [-1, 1]) {
-      const x = Math.cos(phase) * 0.115, z = 0.24 - Math.sin(phase) * 0.115
+    const x = Math.cos(phase) * 0.115, z = 0.24 - Math.sin(phase) * 0.115
+    for (let sign = -1; sign <= 1; sign += 2) {
       this.detail.local(p, x, sign * 0.414, z - 0.029, 0.81, 0.055, 0.058, 0xd69a50)
-      for (const centre of [-0.38, 0.38]) {
+      for (let centre = -0.38; centre <= 0.38; centre += 0.76) {
         this.detail.local(p, x + centre, sign * 0.438, z - 0.045, 0.085, 0.04, 0.09, 0xffda86)
       }
     }
     for (let n = 1; n < vehicles.length; n++) {
       const a = vehicles[n - 1]!, b = vehicles[n]!
-      const rear = attachment(a, n === 1 ? drawbar : stock.vehicles.open.rear)
-      const front = attachment(b, n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front)
+      const rear = attachment(a, n === 1 ? drawbar : stock.vehicles.open.rear, 0, this.rearPin)
+      const front = attachment(b, n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front, 0, this.frontPin)
       const dx = rear.x - front.x, dy = rear.y - front.y, dz = rear.z - front.z
-      const bar = {
-        x: (rear.x + front.x) / 2, y: (rear.y + front.y) / 2, z: (rear.z + front.z) / 2,
-        yaw: Math.atan2(dy, dx), grade: Math.atan2(dz, Math.hypot(dx, dy)),
-      }
+      const bar = this.coupling
+      bar.x = (rear.x + front.x) / 2
+      bar.y = (rear.y + front.y) / 2
+      bar.z = (rear.z + front.z) / 2
+      bar.yaw = Math.atan2(dy, dx)
+      bar.grade = Math.atan2(dz, Math.hypot(dx, dy))
       this.detail.local(bar, 0, 0, -.04, Math.hypot(dx, dy, dz) + 0.15, 0.105, 0.08, 0x302526)
     }
   }

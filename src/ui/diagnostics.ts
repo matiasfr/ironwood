@@ -1,5 +1,6 @@
 import { type Controls } from '../input/controls.ts'
 import { delay } from '../sim/day.ts'
+import { slotCount } from '../content/company.ts'
 import { eraValue } from '../sim/company.ts'
 import { quantity } from '../sim/ledger.ts'
 import { hashRun, replay } from '../sim/replay.ts'
@@ -118,7 +119,7 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
   const { session } = game, { company, era, state } = session
   return {
     app: 'ironwood',
-    milestone: 'C',
+    milestone: 'C+',
     timestamp: new Date().toISOString(),
     url: location.origin + location.pathname,
     device: {
@@ -162,6 +163,8 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
         era: era.name, year: era.year, day: company.day, event: company.event,
         growth: eraValue(state).toString(), target: era.target, stretch: company.stretch,
         rewindAvailable: session.watch, rescueAvailable: session.rescueAvailable, rescue: company.rescue,
+        slots: slotCount(company.era), skipCash: company.skipCash,
+        quayConnected: game.quayRoute >= 0, servingQuay: game.servingQuay,
         badges: [...company.badges], offers: [...company.offers], hire: company.hire,
         rebuilt: company.rebuilt, expanded: !!session.plan.expanded, acceptedDays: session.records.length,
         route: session.choice, routeLengthMm: session.routes[session.choice]?.length,

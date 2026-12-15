@@ -1,4 +1,4 @@
-import { badges, eras, events } from '../content/company.ts'
+import { badges, eras, events, numerals } from '../content/company.ts'
 import { freight, stopNames } from '../content/freight.ts'
 import type { Controls } from '../input/controls.ts'
 import { goodsLabel, seconds, type Receipt } from '../sim/receipt.ts'
@@ -12,12 +12,14 @@ function Consignments({ paper }: { paper: Receipt }) {
     <p>Each delivery pays once. Subtract that engine’s costs since its previous payment, then multiply a positive margin
       by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber. Prestige multiplies that result.
       Cash bonuses stay in the till. Losses count once.</p>
+    {paper.skipCash > 0 && <p>Draft capital · {cashDelta(paper.skipCash)} included in opening cash before dispatch.</p>}
     {paper.badgeReport.map(line => <div class="engine-entry pin-report" key={line.slot}>
-      <b>{line.slot + 1} · {badges[line.id].name}</b>
+      <b>{line.slot + 1} · {badges[line.id].name} {numerals[line.rank - 1]}</b>
       <span>{line.reason ?? (line.uses ? 'In use on ' + line.uses + (line.uses === 1 ? ' engine' : ' engines') :
-        line.count + (line.count === 1 ? ' delivery' : ' deliveries') + ' · ' +
-        (line.cash ? cashDelta(line.cash) + ' cash' : '×' + line.factor + ' valuation' +
-          (line.repeated ? ' · Repeated ' + badges[line.repeated].name : '')))}</span>
+        line.count + (line.count === 1 ? ' strike' : ' strikes') +
+        (line.repeats.length ? ' · Repeated ' + line.repeats.map(id => badges[id].name).join(' and ') :
+          line.factor > 1 ? ' · ×' + line.factor + ' valuation' : '') +
+        (line.cash ? ' · ' + cashDelta(line.cash) + ' cash' : ''))}</span>
     </div>)}
     {paper.engines.map(t => <div key={t.id} class="engine-entry">
       <b>{t.name} · {(t.distance / 1000).toFixed(1)} m</b>
@@ -34,8 +36,8 @@ function Consignments({ paper }: { paper: Receipt }) {
         <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
         <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
           {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
-        {d.hits?.map(hit => <small class="stamped" key={hit.slot}>{badges[hit.badge].name}
-          {hit.repeat && ' repeats ' + badges[hit.repeat].name} · {hit.cash ? cashDelta(hit.cash) + ' cash' : '×' + hit.factor + ' valuation'}
+        {d.hits?.map(hit => <small class="stamped" key={hit.slot + hit.badge + hit.repeat}>{badges[hit.badge].name} {numerals[hit.rank - 1]}
+          {hit.repeat && ' repeats ' + badges[hit.repeat].name}{hit.factor > 1 && ' · ×' + hit.factor + ' valuation'}{hit.cash > 0 && ' · ' + cashDelta(hit.cash) + ' cash'}
         </small>)}
         <small>{ref} · {lineage}{carried && ' · From earlier day'}</small>
       </div>

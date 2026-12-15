@@ -132,7 +132,7 @@ test('no audio output is reported and does not block a trip', async ({ page }) =
 declare global {
   interface Window {
     soundProbe: {
-      forced: string; resumes: string[]; strikes: [number, number][]
+      forced: string; resumes: string[]; strikes: [number, number, number][]
     }
   }
 }
@@ -143,7 +143,7 @@ test('Safari interruption and suspension resume on input, then the enamel bells 
     // Only the reported state is forced. Resume, decoded WAV buffers, routing and
     // scheduling still use the browser's real Web Audio graph.
     const probe = window.soundProbe = {
-      forced: 'interrupted', resumes: [] as string[], strikes: [] as [number, number][],
+      forced: 'interrupted', resumes: [] as string[], strikes: [] as [number, number, number][],
     }
     const resume = AudioContext.prototype.resume
     Object.defineProperty(AudioContext.prototype, 'state', {
@@ -158,17 +158,17 @@ test('Safari interruption and suspension resume on input, then the enamel bells 
     AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number) {
       // Distinguish the three Milestone C chime buffers by their exact baked durations (0.32s, 0.36s, 0.48s).
       const ms = this.buffer ? Math.round(this.buffer.duration * 1000) : 0
-      if (ms === 320 || ms === 360 || ms === 480) probe.strikes.push([ms, when ?? this.context.currentTime])
+      if (ms === 320 || ms === 360 || ms === 480) probe.strikes.push([ms, when ?? this.context.currentTime, this.playbackRate.value])
       return start.call(this, when, offset, duration)
     }
     const set = AudioParam.prototype.setValueAtTime
     AudioParam.prototype.setValueAtTime = function (value, time) {
-      if (value === 659 || value === 831 || value === 1319) probe.strikes.push([value, time])
+      if (value === 659 || value === 831 || value === 1319) probe.strikes.push([value, time, 1])
       return set.call(this, value, time)
     }
   })
   await page.goto('/')
-  const { build, choose, hold, press } = controls(page)
+  const { build, choose, hold, press, drag, point } = controls(page)
   await choose('Choose Pioneer fair')
   await page.evaluate(() => { window.soundProbe.forced = 'suspended' })
   await press('KeyH')
@@ -197,6 +197,29 @@ test('Safari interruption and suspension resume on input, then the enamel bells 
   expect(notes.map(n => n[0])).toEqual([320, 360, 480])
   expect(notes[1]![1] - notes[0]![1]).toBeCloseTo(.09, 1)
   expect(notes[2]![1] - notes[0]![1]).toBeCloseTo(.27, 1)
+
+  // Brook Meadow is far enough for Long Haul. This single full log
+  // delivery strikes Scenic, Master, Hauler and Long Haul in strip order.
+  await hold(880)
+  await choose('Accept day')
+  await choose('Open the eastern leaf')
+  await choose('Choose Great station roof')
+  await choose('Take Heavy Hauler')
+  await choose('Take Long Haul')
+  await choose('Connect quay')
+  for (let end = 0; end < 2; ++end) {
+    await drag(await point(end), await point(1 - end))
+    await choose('Confirm track')
+  }
+  await choose('Serve quay')
+  await page.evaluate(() => { window.soundProbe.strikes.length = 0 })
+  await hold(233)
+  await choose('Dispatch')
+  await choose('4×')
+  await expect(page.locator('.strip .fired')).toHaveText(['×9', '×9', '×2', '×3'])
+  const chord = await page.evaluate(() => window.soundProbe.strikes)
+  expect(chord.map(([ms, , rate]) => [ms, rate])).toEqual([[320, 1], [360, 1], [480, 1], [320, 2]])
+  chord.forEach((note, i) => expect(note[1] - chord[0]![1]).toBeCloseTo(i * .09, 1))
 })
 
 test('PWA manifest and iPad home-screen icons are served cleanly', async ({ page }) => {
