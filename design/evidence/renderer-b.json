@@ -1,0 +1,1028 @@
+{
+  "command": "npm.cmd run benchmark -- --browser all --passes 4 --frames 120",
+  "notes": "Windows Playwright, isolated renderer. Warm measurements pool passes 2 to 4. Fourth gives the final pass, including CPU, disjoint-checked GPU and per-tick p95 where available. Timings in milliseconds. Requested 60 Hz, masked adapter descriptions vary by browser. The working-day report includes the interface.",
+  "build": "3e2f2656a49e3a048254f65f137fb3c68a19800a1c2d25353cda1889b48577a7",
+  "host": {
+    "os": "win32 10.0.26300 x64",
+    "cpu": "Intel(R) Core(TM) i9-10900K CPU @ 3.70GHz"
+  },
+  "reports": [
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "args": [],
+      "info": {
+        "buildId": "ironwood-b/0.2.0",
+        "contentHash": "7e9cf10c",
+        "seed": 1830,
+        "replay": "450044fd",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+        "gpu": "Apple GPU",
+        "viewport": [
+          1920,
+          1080
+        ],
+        "resolution": [
+          960,
+          540
+        ],
+        "pixelRatio": 1,
+        "firstFrameSubmitMs": 712,
+        "engineBytes": 1441440,
+        "tableBytes": 29192032,
+        "timer": "requestAnimationFrame timestamps, CPU via performance.now"
+      },
+      "edits": {
+        "before": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "after": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "cpu": {
+          "n": 40,
+          "mean": 35.7,
+          "p50": 40,
+          "p95": 41,
+          "p99": 41,
+          "max": 41
+        },
+        "maxDirty": 4,
+        "maxDirtyUndo": 4
+      },
+      "errors": [],
+      "over50msAllPackedPasses": 0,
+      "originalOrbit": {
+        "frames": 360,
+        "fps": 51.591,
+        "p50Ms": 19,
+        "p95Ms": 21,
+        "p99Ms": 22,
+        "maxMs": 31,
+        "missed60Hz": 1,
+        "over50ms": 0
+      },
+      "summaries": [
+        {
+          "mode": "orbit",
+          "warm": {
+            "frames": 360,
+            "fps": 52.031,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 31,
+            "missed60Hz": 1,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 51.613,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "follow",
+          "warm": {
+            "frames": 360,
+            "fps": 52.061,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 22,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 52.151,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 26,
+            "maxLayers": 7014
+          }
+        },
+        {
+          "mode": "grade",
+          "warm": {
+            "frames": 360,
+            "fps": 52.562,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 21,
+            "maxMs": 22,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 52.609,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8635
+          }
+        },
+        {
+          "mode": "overview",
+          "warm": {
+            "frames": 360,
+            "fps": 50.619,
+            "p50Ms": 20,
+            "p95Ms": 22,
+            "p99Ms": 26,
+            "maxMs": 28,
+            "missed60Hz": 5,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 50.891,
+            "p95Ms": 22,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "snap",
+          "warm": {
+            "frames": 360,
+            "fps": 52.425,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 22,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 52.793,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 27,
+            "maxLayers": 7086
+          }
+        },
+        {
+          "mode": "no effects",
+          "warm": {
+            "frames": 360,
+            "fps": 52.121,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 23,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 51.97,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 28,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "no scenery",
+          "warm": {
+            "frames": 360,
+            "fps": 52.448,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 21,
+            "maxMs": 22,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 52.585,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 13,
+            "maxLayers": 3321
+          }
+        },
+        {
+          "mode": "freight 1x",
+          "warm": {
+            "frames": 360,
+            "fps": 51.628,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 24,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 51.813,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 7287,
+            "endTick": 170
+          }
+        },
+        {
+          "mode": "freight 4x",
+          "warm": {
+            "frames": 360,
+            "fps": 51.702,
+            "p50Ms": 19,
+            "p95Ms": 21,
+            "p99Ms": 22,
+            "maxMs": 22,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 51.926,
+            "p95Ms": 21,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 7260,
+            "endTick": 290
+          }
+        },
+        {
+          "mode": "50 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 49.594,
+            "p50Ms": 20,
+            "p95Ms": 22,
+            "p99Ms": 23,
+            "maxMs": 23,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 49.463,
+            "p95Ms": 22,
+            "cpuP95Ms": 2,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 30,
+            "maxLayers": 11302
+          }
+        },
+        {
+          "mode": "100 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 48.92,
+            "p50Ms": 20,
+            "p95Ms": 22,
+            "p99Ms": 23,
+            "maxMs": 33,
+            "missed60Hz": 2,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 49.08,
+            "p95Ms": 22,
+            "cpuP95Ms": 2,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 25,
+            "maxLayers": 13399
+          }
+        },
+        {
+          "mode": "100 markers",
+          "warm": {
+            "frames": 360,
+            "fps": 31.488,
+            "p50Ms": 32,
+            "p95Ms": 35,
+            "p99Ms": 36,
+            "maxMs": 37,
+            "missed60Hz": 360,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 31.356,
+            "p95Ms": 35,
+            "cpuP95Ms": 2,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 4895
+          }
+        }
+      ]
+    },
+    {
+      "name": "chromium",
+      "version": "160.0.8195.19",
+      "args": [
+        "--enable-gpu",
+        "--use-angle=d3d11"
+      ],
+      "info": {
+        "buildId": "ironwood-b/0.2.0",
+        "contentHash": "7e9cf10c",
+        "seed": 1830,
+        "replay": "450044fd",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3080 (0x00002206) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "viewport": [
+          1920,
+          1080
+        ],
+        "resolution": [
+          960,
+          540
+        ],
+        "pixelRatio": 1,
+        "firstFrameSubmitMs": 576.9,
+        "engineBytes": 1441440,
+        "tableBytes": 29192032,
+        "timer": "requestAnimationFrame timestamps, CPU via performance.now"
+      },
+      "edits": {
+        "before": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "after": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "cpu": {
+          "n": 40,
+          "mean": 42.502,
+          "p50": 44.1,
+          "p95": 45.6,
+          "p99": 48.1,
+          "max": 48.1
+        },
+        "maxDirty": 4,
+        "maxDirtyUndo": 4
+      },
+      "errors": [],
+      "over50msAllPackedPasses": 1,
+      "originalOrbit": {
+        "frames": 360,
+        "fps": 60.004,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "missed60Hz": 0,
+        "over50ms": 0
+      },
+      "summaries": [
+        {
+          "mode": "orbit",
+          "warm": {
+            "frames": 360,
+            "fps": 60.002,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 0.6,
+            "gpuP95Ms": 16.825,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "follow",
+          "warm": {
+            "frames": 360,
+            "fps": 60.001,
+            "p50Ms": 16.7,
+            "p95Ms": 16.8,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 0.4,
+            "gpuP95Ms": 1.536,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 26,
+            "maxLayers": 7014
+          }
+        },
+        {
+          "mode": "grade",
+          "warm": {
+            "frames": 360,
+            "fps": 60.001,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.8,
+            "cpuP95Ms": 0.4,
+            "gpuP95Ms": 1.28,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8635
+          }
+        },
+        {
+          "mode": "overview",
+          "warm": {
+            "frames": 360,
+            "fps": 60.002,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 0.4,
+            "gpuP95Ms": 1.212,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "snap",
+          "warm": {
+            "frames": 360,
+            "fps": 60.003,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 0.4,
+            "gpuP95Ms": 1.076,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 27,
+            "maxLayers": 7086
+          }
+        },
+        {
+          "mode": "no effects",
+          "warm": {
+            "frames": 360,
+            "fps": 60,
+            "p50Ms": 16.7,
+            "p95Ms": 16.8,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.8,
+            "cpuP95Ms": 0.5,
+            "gpuP95Ms": 1.274,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 28,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "no scenery",
+          "warm": {
+            "frames": 360,
+            "fps": 60.003,
+            "p50Ms": 16.7,
+            "p95Ms": 16.8,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.8,
+            "cpuP95Ms": 0.4,
+            "gpuP95Ms": 0.937,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 13,
+            "maxLayers": 3321
+          }
+        },
+        {
+          "mode": "freight 1x",
+          "warm": {
+            "frames": 360,
+            "fps": 60.003,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.8,
+            "cpuP95Ms": 0.6,
+            "gpuP95Ms": 1.258,
+            "disjoint": 0,
+            "perTickP95Ms": 0.1,
+            "maxDraws": 28,
+            "maxLayers": 7287,
+            "endTick": 170
+          }
+        },
+        {
+          "mode": "freight 4x",
+          "warm": {
+            "frames": 360,
+            "fps": 60.001,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 0.6,
+            "gpuP95Ms": 1.351,
+            "disjoint": 0,
+            "perTickP95Ms": 0.1,
+            "maxDraws": 28,
+            "maxLayers": 7260,
+            "endTick": 290
+          }
+        },
+        {
+          "mode": "50 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 60.003,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 60.002,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 2.1,
+            "gpuP95Ms": 1.243,
+            "disjoint": 0,
+            "perTickP95Ms": 0.1,
+            "maxDraws": 30,
+            "maxLayers": 11302
+          }
+        },
+        {
+          "mode": "100 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 60,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 2.5,
+            "gpuP95Ms": 1.408,
+            "disjoint": 0,
+            "perTickP95Ms": 0.1,
+            "maxDraws": 25,
+            "maxLayers": 13399
+          }
+        },
+        {
+          "mode": "100 markers",
+          "warm": {
+            "frames": 360,
+            "fps": 60.003,
+            "p50Ms": 16.7,
+            "p95Ms": 16.7,
+            "p99Ms": 16.8,
+            "maxMs": 16.8,
+            "missed60Hz": 0,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 59.999,
+            "p95Ms": 16.7,
+            "cpuP95Ms": 1.5,
+            "gpuP95Ms": 0.664,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 4895
+          }
+        }
+      ]
+    },
+    {
+      "name": "firefox",
+      "version": "162.0",
+      "args": [],
+      "info": {
+        "buildId": "ironwood-b/0.2.0",
+        "contentHash": "7e9cf10c",
+        "seed": 1830,
+        "replay": "450044fd",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0",
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar",
+        "viewport": [
+          1920,
+          1080
+        ],
+        "resolution": [
+          960,
+          540
+        ],
+        "pixelRatio": 1,
+        "firstFrameSubmitMs": 869,
+        "engineBytes": 1441440,
+        "tableBytes": 29192032,
+        "timer": "requestAnimationFrame timestamps, CPU via performance.now"
+      },
+      "edits": {
+        "before": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "after": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "cpu": {
+          "n": 40,
+          "mean": 59.9,
+          "p50": 60,
+          "p95": 62,
+          "p99": 65,
+          "max": 65
+        },
+        "maxDirty": 4,
+        "maxDirtyUndo": 4
+      },
+      "errors": [],
+      "over50msAllPackedPasses": 0,
+      "originalOrbit": {
+        "frames": 360,
+        "fps": 53.787,
+        "p50Ms": 30.6,
+        "p95Ms": 31.78,
+        "p99Ms": 32.02,
+        "maxMs": 32.22,
+        "missed60Hz": 182,
+        "over50ms": 0
+      },
+      "summaries": [
+        {
+          "mode": "orbit",
+          "warm": {
+            "frames": 360,
+            "fps": 38.162,
+            "p50Ms": 31.44,
+            "p95Ms": 31.92,
+            "p99Ms": 32.06,
+            "maxMs": 32.18,
+            "missed60Hz": 235,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 39.003,
+            "p95Ms": 31.88,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "follow",
+          "warm": {
+            "frames": 360,
+            "fps": 36.584,
+            "p50Ms": 31.46,
+            "p95Ms": 31.92,
+            "p99Ms": 32.1,
+            "maxMs": 32.28,
+            "missed60Hz": 261,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 36.059,
+            "p95Ms": 31.92,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 26,
+            "maxLayers": 7014
+          }
+        },
+        {
+          "mode": "grade",
+          "warm": {
+            "frames": 360,
+            "fps": 36.806,
+            "p50Ms": 31.48,
+            "p95Ms": 31.94,
+            "p99Ms": 32.1,
+            "maxMs": 32.18,
+            "missed60Hz": 257,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 34.915,
+            "p95Ms": 31.96,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8635
+          }
+        },
+        {
+          "mode": "overview",
+          "warm": {
+            "frames": 360,
+            "fps": 36.394,
+            "p50Ms": 31.48,
+            "p95Ms": 31.96,
+            "p99Ms": 32.08,
+            "maxMs": 38.36,
+            "missed60Hz": 264,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 35.343,
+            "p95Ms": 31.94,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 29,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "snap",
+          "warm": {
+            "frames": 360,
+            "fps": 36.111,
+            "p50Ms": 31.48,
+            "p95Ms": 31.92,
+            "p99Ms": 32.1,
+            "maxMs": 32.12,
+            "missed60Hz": 270,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 35.685,
+            "p95Ms": 31.92,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 27,
+            "maxLayers": 7086
+          }
+        },
+        {
+          "mode": "no effects",
+          "warm": {
+            "frames": 360,
+            "fps": 36.543,
+            "p50Ms": 31.46,
+            "p95Ms": 31.92,
+            "p99Ms": 32.16,
+            "maxMs": 32.26,
+            "missed60Hz": 262,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 36.07,
+            "p95Ms": 31.94,
+            "cpuP95Ms": 2,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 28,
+            "maxLayers": 8022
+          }
+        },
+        {
+          "mode": "no scenery",
+          "warm": {
+            "frames": 360,
+            "fps": 36.813,
+            "p50Ms": 31.48,
+            "p95Ms": 31.96,
+            "p99Ms": 32.1,
+            "maxMs": 32.18,
+            "missed60Hz": 257,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 36.91,
+            "p95Ms": 31.94,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": null,
+            "maxDraws": 13,
+            "maxLayers": 3321
+          }
+        },
+        {
+          "mode": "freight 1x",
+          "warm": {
+            "frames": 360,
+            "fps": 37.027,
+            "p50Ms": 31.48,
+            "p95Ms": 31.98,
+            "p99Ms": 32.08,
+            "maxMs": 32.16,
+            "missed60Hz": 253,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 36.528,
+            "p95Ms": 31.96,
+            "cpuP95Ms": 2,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 1,
+            "maxDraws": 28,
+            "maxLayers": 7287,
+            "endTick": 170
+          }
+        },
+        {
+          "mode": "freight 4x",
+          "warm": {
+            "frames": 360,
+            "fps": 36.419,
+            "p50Ms": 31.52,
+            "p95Ms": 31.94,
+            "p99Ms": 32.04,
+            "maxMs": 32.12,
+            "missed60Hz": 263,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 35.646,
+            "p95Ms": 31.96,
+            "cpuP95Ms": 1,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 7260,
+            "endTick": 290
+          }
+        },
+        {
+          "mode": "50 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 36.763,
+            "p50Ms": 31.48,
+            "p95Ms": 31.96,
+            "p99Ms": 32.1,
+            "maxMs": 40.06,
+            "missed60Hz": 257,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 37.256,
+            "p95Ms": 31.98,
+            "cpuP95Ms": 3,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 1,
+            "maxDraws": 30,
+            "maxLayers": 11302
+          }
+        },
+        {
+          "mode": "100 trains",
+          "warm": {
+            "frames": 360,
+            "fps": 36.067,
+            "p50Ms": 31.48,
+            "p95Ms": 31.94,
+            "p99Ms": 32.1,
+            "maxMs": 32.14,
+            "missed60Hz": 270,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 35.765,
+            "p95Ms": 31.9,
+            "cpuP95Ms": 4,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 25,
+            "maxLayers": 13399
+          }
+        },
+        {
+          "mode": "100 markers",
+          "warm": {
+            "frames": 360,
+            "fps": 37.019,
+            "p50Ms": 31.48,
+            "p95Ms": 31.98,
+            "p99Ms": 32.16,
+            "maxMs": 32.6,
+            "missed60Hz": 253,
+            "over50ms": 0
+          },
+          "fourth": {
+            "fps": 36.887,
+            "p95Ms": 32.1,
+            "cpuP95Ms": 3,
+            "gpuP95Ms": null,
+            "disjoint": 0,
+            "perTickP95Ms": 0,
+            "maxDraws": 28,
+            "maxLayers": 4895
+          }
+        }
+      ]
+    }
+  ]
+}

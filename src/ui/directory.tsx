@@ -1,28 +1,39 @@
 import { useRef, useState } from 'preact/hooks'
 import { type StationId, stationOf, table } from '../content/table.ts'
+import { type EngineId, freight } from '../content/freight.ts'
+import { routePreview, stopDetails } from './working.tsx'
+import { trainStatus } from '../session/journey.ts'
 import type { Controls } from '../input/controls.ts'
 import type { Point } from '../sim/geometry.ts'
 import { incident } from '../sim/network.ts'
 import { stationPoint } from '../render/landmarks.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
-type Place = { name: string; detail: string; at: Point; id: string; station?: StationId }
+type Place = { name: string; detail: string; at: Point; id: string; station?: StationId; train?: EngineId; mill?: boolean }
 type Group = { heading: string; icon: SymbolName; places: Place[] }
 
 export function Directory({ game }: { game: Controls }) {
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
-  const s = game.session, ed = game.editor, train = game.world.locomotive
+  const s = game.session, ed = game.editor, state = s.state
   const route = s.routes[s.choice]
   const groups: Group[] = [
     { heading: 'Stations', icon: 'station', places: table.stops.map(stop => ({
-      id: stop.id, name: stop.name, detail: stop.id === 'alder' ? 'Start and finish' : 'Outbound stop',
+      id: stop.id, name: stop.name, detail: stopDetails(s, stop.id === 'alder' ? 'alder' : 'pine'),
       at: stationPoint(stop.id), station: stationOf(stop.id),
     })) },
-    { heading: 'Trains', icon: 'train', places: [
-      { id: table.engine.id, name: table.engine.name, detail: 'Steam engine · Two wagons',
-        at: { x: train.x * 1000, y: train.y * 1000 } },
+    { heading: 'Trains', icon: 'train', places: state.trains.map(t => {
+      const p = game.world.engines[t.id] ?? game.world.locomotive
+      return { id: t.id, train: t.id, name: freight.engines[t.id].name,
+        detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true),
+        at: { x: p.x * 1000, y: p.y * 1000 } }
+    }) },
+    { heading: 'Timber line', icon: 'mill', places: [
+      { id: 'camp', name: 'Alderbrook forest', detail: stopDetails(s, 'alder'), at: { x: -9510, y: -2950 } },
+      ...(state.mill ? [{ id: 'mill', name: 'Sawmill · ' + freight.sites[state.mill].name,
+        detail: stopDetails(s, 'mill'), mill: true, at: freight.sites[state.mill] }] : []),
+      { id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
     ] },
     { heading: 'Junctions', icon: 'junction', places: s.plan.anchors.filter(a => incident(s.plan, a.id).length > 2)
       .map((a, i) => ({ id: a.id, name: 'Junction ' + (i + 1),
@@ -30,7 +41,7 @@ export function Directory({ game }: { game: Controls }) {
     { heading: 'Open ends', icon: 'plus', places: ed.open.map(n => ({
       id: n.id, name: ed.describe(n.id), detail: 'Open track end', at: n,
     })) },
-    { heading: 'Track sections', icon: 'build', places: s.plan.edges.map(edge => ({
+    { heading: 'Track sections', icon: 'build', places: [...s.plan.edges, ...(state.trains.length > 1 ? s.service?.sidings ?? [] : [])].map(edge => ({
       id: edge.id, name: edge.name, at: edge.samples[Math.floor(edge.samples.length / 2)]!,
       detail: (edge.fixed ? 'Fixed' : 'Editable') + ' · ' + (edge.length / 1000).toFixed(1) + ' m' +
         (route?.edges.includes(edge.id) ? ' · On route' : ''),
@@ -51,7 +62,15 @@ export function Directory({ game }: { game: Controls }) {
     if (results.current) results.current.scrollTop = 0
   }
   // A station opens its plaque as well as centring the map.
-  const show = (place: Place) => place.station ? game.visit(place.station) : game.focus(place.at)
+  const show = (place: Place) => {
+    if (place.station) game.visit(place.station)
+    else if (place.mill) game.showMill()
+    else {
+      game.station = undefined
+      if (place.train) game.selectTrain(place.train)
+      game.focus(place.at)
+    }
+  }
   const clear = () => {
     search('')
     input.current?.focus({ preventScroll: true })
@@ -92,9 +111,10 @@ export function Directory({ game }: { game: Controls }) {
         </li>)}</ul>
         {group.icon === 'train' && !terms.length && <section class="service">
           <h3>Dispatch route</h3>
-          <p>{route ? 'Alderbrook → Pine Ridge → Alderbrook' : 'Join the open ends to complete the circuit.'}</p>
-          <div>{s.routes.map((r, i) => <button key={i} disabled={!s.planning} aria-pressed={i === s.choice}
-            onClick={() => s.choose(i)}>Route {i + 1} · {(r.length / 1000).toFixed(1)} m
+          {route ? state.trains.map(t => <p key={t.id}>{freight.engines[t.id].name} · {routePreview(s, t)}</p>) :
+            <p>Join the open ends to complete the circuit.</p>}
+          <div>{s.routes.map((r, i) => <button key={i} disabled={!s.planning || ed.pending || !!game.site} aria-pressed={i === s.choice}
+            onClick={() => game.chooseRoute(i)}>Route {i + 1} · {(r.length / 1000).toFixed(1)} m
             {i === s.choice && <Icon name="check" size={18}/>}</button>)}</div>
         </section>}
       </section>)}

@@ -1,4 +1,4 @@
-import { replay } from '../../src/sim/replay.ts'
+import { baseline, improved, opposing, replay } from '../../src/sim/replay.ts'
 import { gap } from '../../src/sim/network.ts'
 import { tableScene, type TableScene } from './table.ts'
 import { fleet } from './fleet.ts'
@@ -7,7 +7,7 @@ import { visiblePixels } from './visibility.ts'
 
 // This entry is excluded from normal production builds.
 document.querySelector('output')!.textContent = JSON.stringify([
-  replay(1830), replay(1830, [gap, { ...gap, bend: -1400 }], 1),
+  replay(1830), replay(1830, [...baseline, { ...gap, bend: -1400 }], 1), replay(1830, improved), replay(1830, opposing),
 ])
 
 declare global {
@@ -15,7 +15,7 @@ declare global {
     tableScene: TableScene
     fleet: ReturnType<typeof fleet>
     measurement: ReturnType<typeof measure>
-    checkView: (distances: number[], angles: number[]) => ReturnType<typeof visiblePixels>
+    checkView: (distances: number[], angles: number[], workingDay?: 'solo' | 'passing') => ReturnType<typeof visiblePixels>
   }
 }
 
@@ -26,6 +26,6 @@ if (params.has('scene')) {
   const first = performance.now()
   if (params.has('fleet')) window.fleet = fleet(table.world)
   window.measurement = measure(table, window.fleet, first)
-  window.checkView = (distances, angles) => visiblePixels(table, distances, angles)
+  window.checkView = (distances, angles, day) => visiblePixels(table, distances, angles, day)
   window.tableScene = table
 }

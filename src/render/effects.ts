@@ -69,7 +69,7 @@ export class Effects {
   private shapes = field()
   private count = 0
   private puffs: Puff[] = []
-  private timer = 0
+  private timers = new Map<string, number>()
   private phase = 0
 
   constructor(scene: Scene, tunnel: TunnelWindow) {
@@ -119,9 +119,9 @@ export class Effects {
 
   // Short cosmetic releases: a whistle toot, the cylinder drain cocks on
   // arrival, and a strong first exhaust beat on departure.
-  burst(kind: Burst, p: Placement, reduced: boolean) {
+  burst(kind: Burst, p: Placement, reduced: boolean, chimneyPoint = engine.chimney) {
     if (!this.enabled || this.puffs.length > 44) return
-    const chimney = attachment(p, engine.chimney)
+    const chimney = attachment(p, chimneyPoint)
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw)
     if (kind !== 'blowoff') {
       const n = reduced ? 1 : kind === 'toot' ? 4 : 3
@@ -138,16 +138,21 @@ export class Effects {
     }
   }
 
-  steam(p: Placement, seconds: number, speed: number, reduced: boolean, camera: Camera, inTunnel: boolean, settle = 0) {
+  steam(p: Placement, seconds: number, speed: number, reduced: boolean, inTunnel: boolean,
+    stock: Pick<typeof engine, 'id' | 'lamp' | 'chimney'>, settle = 0) {
     if (!this.enabled) return
-    const lamp = attachment(p, engine.lamp, .06)
+    const lamp = attachment(p, stock.lamp, .06)
     this.glow(lamp.x, lamp.y, lamp.z, 1.35, .84)
-    this.timer -= seconds
-    if (!inTunnel && this.timer <= 0 && this.puffs.length < 32 && seconds) {
-      this.timer = reduced ? .68 : speed ? .105 : .38
-      this.timer -= settle * .2
-      this.exhaust(attachment(p, engine.chimney), .27, .07)
+    let timer = (this.timers.get(stock.id) ?? 0) - seconds
+    if (!inTunnel && timer <= 0 && this.puffs.length < 44 && seconds) {
+      timer = (reduced ? .68 : speed ? .105 : .38) - settle * .2
+      this.exhaust(attachment(p, stock.chimney), .27, .07)
     }
+    this.timers.set(stock.id, timer)
+  }
+
+  drift(camera: Camera, seconds: number, reduced: boolean) {
+    if (!this.enabled) return
     const m = camera.matrixWorldInverse.elements
     for (let i = this.puffs.length - 1; i >= 0; --i) {
       const a = this.puffs[i]!
@@ -184,8 +189,7 @@ export class Effects {
 }
 
 export function daylight(tint: Vector3, progress: number, evening = 0) {
-  // A single scenic circuit fades through warm gold, noon, then amber light.
-  // Evening holds the amber for the lamps and for a lingering homecoming.
+  // Morning gold, clear noon, then amber light held at sunset.
   const dawn = clamp(1 - progress * 4, 0, 1) * (1 - evening)
   const dusk = Math.max(clamp((progress - .65) / .35, 0, 1), evening)
   tint.set(1.01 + dawn * .065 + dusk * .02, 1 - dawn * .035 - dusk * .19, .99 - dawn * .1 - dusk * .26)

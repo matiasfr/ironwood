@@ -1,7 +1,7 @@
 import { expect, test, controls } from './table.ts'
 
 test('backgrounding a trip pauses it and requires an explicit resume', async ({ page, board }) => {
-  await board.join()
+  await board.build()
   await board.button('Dispatch').click()
   const progress = page.getByRole('progressbar')
   await expect.poll(() => progress.evaluate(el => (el as HTMLProgressElement).value)).toBeGreaterThan(0)
@@ -23,7 +23,7 @@ test('backgrounding a trip pauses it and requires an explicit resume', async ({ 
 test('WebGL context restoration resumes from the same track position', async ({ page, board }) => {
   const supported = await board.canvas.evaluate(c => !!(c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context'))
   test.skip(!supported, 'No WEBGL_lose_context test extension')
-  await board.join()
+  await board.build()
   await board.button('Dispatch').click()
   const progress = page.getByRole('progressbar')
   await expect.poll(() => progress.evaluate(el => (el as HTMLProgressElement).value)).toBeGreaterThan(0)
@@ -37,9 +37,9 @@ test('WebGL context restoration resumes from the same track position', async ({ 
   await expect(progress).toHaveAttribute('value', d!)
   await board.button('Resume').click()
   await expect.poll(() => progress.evaluate(el => (el as HTMLProgressElement).value)).toBeGreaterThan(Number(d))
-  await board.button('End run').click()
-  await board.button('Undo').click()
-  await expect(board.pins).toHaveCount(2)
+  await board.tomorrow()
+  await expect(board.button('Undo')).toBeDisabled()
+  await expect(board.button('Dispatch')).toBeEnabled()
 })
 
 test('explains a missing WebGL 2 capability', async ({ page }) => {

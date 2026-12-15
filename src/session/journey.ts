@@ -1,60 +1,69 @@
-import { type StationId } from '../content/table.ts'
+import { type StationId, stationInfo } from '../content/table.ts'
+import { freight, stopNames, type EngineId } from '../content/freight.ts'
+import { type Railway, type Train, type Run, delay, currentGoods, nextBlock, waypoint } from '../sim/day.ts'
+import { blockNames, type Service } from '../sim/traffic.ts'
+import { seconds } from '../sim/receipt.ts'
+import { type Phase } from './session.ts'
 
-// Read-only views of a trip for the plaque, the status ticket and the
-// platform staff. Nothing here feeds back into the rules or their hashes.
 export type Pose = 'idle' | 'approach' | 'greet' | 'depart'
 export type Signal = 'stop' | 'clear'
 export type StationState = { pose: Pose; signal: Signal; text: string; present: boolean }
 export type Journey = {
-  phase: 'planning' | 'running' | 'paused'
-  distance: number
-  completed?: boolean
-  routes?: { length: number }
-  run?: { dwell?: number; stops?: readonly string[]; route?: { via: number; length: number } }
+  phase: Phase; distance: number; completed?: boolean; routes?: { length: number }
+  state?: Railway; service?: Service; run?: Run | { speed: number }
 }
 
-// Distances in millimetres along the route. Braking from line speed takes
-// about 1.9 m, and the guard van clears a platform end after about 7 m.
-export const approachMm = 4500
-export const brakingMm = 1900
-export const clearMm = 7000
+export const approachMm = 5200
+export const brakingMm = 2700
+export const clearMm = 8000
 
 const state = (pose: Pose, signal: Signal, text: string, present = false): StationState => ({ pose, signal, text, present })
 
-function arriving(remaining: number, far: string) {
-  if (remaining <= brakingMm) return state('greet', 'clear', 'Chestnut approaching')
-  if (remaining <= approachMm) return state('approach', 'clear', 'Chestnut approaching')
-  return state('idle', 'stop', far)
+export function trainStatus(t: Train, s: Railway, duration = false) {
+  const wait = duration && delay(t, s)
+  const time = wait ? ' · ' + seconds(wait.ticks) + (wait.behind ? ' behind ' + freight.engines[wait.behind].name : '') : ''
+  switch (t.activity) {
+    case 'loading': return 'Loading ' + currentGoods(t)
+    case 'unloading': return 'Unloading ' + currentGoods(t)
+    case 'traffic': return 'Traffic · ' + blockNames[nextBlock(t)] + time
+    case 'queued': return 'Platform queue · ' + stopNames[t.at] + time
+    case 'supply': return 'Waiting for ' + currentGoods(t) + time
+    case 'platform': return 'At ' + stopNames[t.at]
+    default: return 'To ' + stopNames[t.next]
+  }
 }
 
-function leaving(gone: number, text: string) {
-  return gone < clearMm ? state('depart', 'clear', text) : state('idle', 'stop', text)
-}
-
+// Use the actual approaching service, whichever direction it is running.
 export function stationState(id: StationId, journey: Journey): StationState {
-  const home = id === 'alderbrook'
-  const run = journey.run, route = run?.route
-  if (!run || !route) {
-    if (journey.completed) return state('idle', 'stop', 'Back at Alderbrook', home)
-    if (!journey.routes?.length) return state('idle', 'stop', 'Circuit incomplete', home)
-    return state('idle', 'stop', home ? 'Chestnut at platform' : 'Chestnut calls here', home)
+  const stop = stationInfo[id].stop, s = journey.state, service = journey.service
+  if (!s || !service) {
+    if (!journey.routes?.length) return state('idle', 'stop', 'Circuit incomplete', stop === 'alder')
+    return state('idle', 'stop', stop === 'alder' ? 'Chestnut at platform' : 'Chestnut calls here', stop === 'alder')
   }
-  const d = journey.distance
-  const outbound = (run.stops?.length ?? 1) === 1
-  if (home) {
-    if (outbound) return leaving(d, 'Departed for Pine Ridge')
-    if (run.dwell) return state('idle', 'stop', 'Chestnut at Pine Ridge')
-    return arriving(route.length - d, 'Chestnut homeward bound')
+  const present = s.trains.find(t => t.at === stop && t.activity !== 'moving' && t.activity !== 'queued')
+  if (present) {
+    const name = freight.engines[present.id].name
+    if (!journey.run && present.activity === 'platform') return state('idle', 'stop', name + ' at platform', true)
+    const busy = present.activity === 'loading' || present.activity === 'unloading'
+    return state(busy ? 'greet' : 'idle', busy ? 'clear' : 'stop', name + ' · ' + trainStatus(present, s), true)
   }
-  if (outbound) return arriving(route.via - d, 'Chestnut calls here')
-  if (run.dwell) return state('greet', 'clear', 'Chestnut at platform', true)
-  return leaving(d - route.via, 'Departed for Alderbrook')
+  for (const t of s.trains) {
+    if (t.activity !== 'moving') continue
+    const road = service.roads[t.id], target = waypoint(t, road), name = freight.engines[t.id].name
+    if (target.stop === stop && target.at - t.distance <= approachMm) {
+      return state(target.at - t.distance <= brakingMm ? 'greet' : 'approach', 'clear', name + ' approaching')
+    }
+    if (t.at === stop && t.distance - road.stops[stop] < clearMm) {
+      return state('depart', 'clear', 'Departed for ' + stopNames[t.next])
+    }
+  }
+  const caller = s.trains.find(t => t.order.includes(stop))
+  return state('idle', 'stop', caller ? freight.engines[caller.id].name + ' calls here' : 'No scheduled calls')
 }
 
-// The trip as the status ticket words it, with or without a pause.
-export function journeyText(journey: Journey) {
-  const run = journey.run
-  const leg = run?.dwell ? 'Chestnut at Pine Ridge'
-    : 'Chestnut to ' + ((run?.stops?.length ?? 1) === 1 ? 'Pine Ridge' : 'Alderbrook')
-  return journey.phase === 'paused' ? 'Paused · ' + leg : leg
+export function journeyText(journey: Journey, selected: EngineId = 'chestnut') {
+  const s = journey.state
+  if (!s) return 'Working day'
+  const t = s.trains.find(t => t.id === selected) ?? s.trains[0]!
+  return (journey.phase === 'paused' ? 'Paused · ' : '') + freight.engines[t.id].name + ' · ' + trainStatus(t, s)
 }

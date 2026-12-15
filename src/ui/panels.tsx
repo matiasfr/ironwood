@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
+import { Orders } from './orders.tsx'
+import { ReceiptSlip } from './receipt.tsx'
 import { Directory } from './directory.tsx'
 import { buildDiagnostics, type FrameSummary, runSpinBenchmark } from './diagnostics.ts'
 import { Icon } from './icons.tsx'
@@ -96,14 +98,25 @@ function Help({ game }: { game: Controls }) {
     <p>To build by keyboard, press {key('snap')} to cycle through snap points. Use Enter to select each end,
       arrows to bend, and Enter to confirm. Use {key('handle')} to select another handle, then nudge with arrows.
       Arrows move the map cursor before drawing. Hold Shift for small steps.</p>
-    <h3>Watch the circuit</h3>
-    <p>Pull the brass lever or press {key('dispatch')}. Chestnut will stop at Pine Ridge and return to Alderbrook.
-      Pause to look around. End run returns the train to the depot.</p>
-    <p>{key('follow')} follows Chestnut. Rotate with {key('left')} and {key('right')}, Shift-drag or twist two fingers.
+    <h3>Work the timber line</h3>
+    <p>Select <b>Sawmill</b> or {key('mill')}. Choose a surveyed plot on the table, or use the arrows, then confirm.
+      You can move it for free between days. Alderbrook grows logs. The mill cuts one log into one bundle of lumber.
+      Pine Ridge pays extra for the finished load.</p>
+    <p>Use <b>Orders</b> or {key('orders')} to set each engine’s repeating calls and compare costs.
+      Buy a wagon to carry more at a time, or commission Kestrel to work the opposite way.
+      The station roads let trains pass. Both trains share Brook bridge and the tunnel.</p>
+    <h3>Watch the working day</h3>
+    <p>Pull the brass lever or press {key('dispatch')}. The trains run themselves from six to six.
+      Speed up with {key('double')} or {key('fast')}. Pause to inspect the table. Orders and construction resume after sunset.</p>
+    <p>A clock means the train is waiting for goods. A signal means another train has the track or the loading crew.
+      Trains keep their loads and positions overnight. Open the last receipt with {key('receipt')}.</p>
+    <p>Cash funds construction. Valuation measures growth. Each delivery pays once. Running costs follow the engine,
+      and shared upkeep comes off once at sunset. New purchases refund in full during planning. Older equipment sells for 75%.</p>
+    <p>{key('follow')} follows the selected engine. Rotate with {key('left')} and {key('right')}, Shift-drag or twist two fingers.
       Pinch or scroll to zoom. Pan with the hand tool, middle mouse or arrows in Pan mode. Use {key('home')} to fit the table.</p>
     <h3>Visit a station</h3>
     <p>Tap a station, its platform or its nameplate to open its plaque. <b>Watch platform</b> frames the arrival,
-      <b> Peek inside</b> lifts the roof and <b>Ring bell</b> does what it says. Tap Chestnut for a whistle, and again to follow.
+      <b> Peek inside</b> lifts the roof and <b>Ring bell</b> does what it says. Tap an engine for a whistle, and again to follow.
       The lantern lights the lamps at any hour. Escape closes the plaque.</p>
     <h3>Try a different line</h3>
     <p><b>Junction</b> suggests a passing loop. You can also start or finish a new line on an editable rail.
@@ -140,17 +153,23 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
       if (before instanceof HTMLElement) before.focus()
     }
   }, [])
-  return <dialog ref={ref} class={panel === 'network' ? 'directory' : undefined} aria-labelledby="drawer-title" onCancel={e => {
+  return <dialog ref={ref} class={panel === 'network' ? 'directory' : panel} aria-labelledby="drawer-title" onCancel={e => {
     e.preventDefault()
     game.togglePanel()
   }} onClick={e => { if (e.target === ref.current) game.togglePanel() }}>
     <section>
-      <header><h2 id="drawer-title">{panel === 'network' && <Icon name="network" size={24}/>}
-        {{ network: 'Find on map', settings: 'Settings', help: 'How to play' }[panel]}</h2>
+      {panel === 'receipt' ? <>
+        <button class="close-slip" aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close" size={18}/></button>
+        <ReceiptSlip game={game}/>
+      </> : <>
+      <header><h2 id="drawer-title">{panel === 'orders' && <Icon name="train" size={24}/>} {panel === 'network' && <Icon name="network" size={24}/>}
+        {{ network: 'Find on map', settings: 'Settings', help: 'How to play', orders: 'Train orders' }[panel]}</h2>
         <button aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close"/></button></header>
       <div class="paper">
-        {panel === 'network' ? <Directory game={game}/> : panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
+        {panel === 'network' ? <Directory game={game}/> : panel === 'orders' ? <Orders game={game}/> :
+          panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
       </div>
+      </>}
     </section>
   </dialog>
 }

@@ -6,6 +6,8 @@ import { railHeight } from '../render/track.ts'
 import { Session, type Speed } from '../session/session.ts'
 import { Editor, type Handle, marker, nearestEdges, pick } from './editor.ts'
 import { FrameProbe } from '../ui/diagnostics.ts'
+import { freight, millSites, type EngineId, type Site } from '../content/freight.ts'
+import { planningError } from '../sim/planning.ts'
 import { type StationId, stationInfo } from '../content/table.ts'
 import { type Framing, stationAt, watchFraming } from './stations.ts'
 
@@ -13,16 +15,17 @@ export const defaults = {
   left: 'KeyQ', right: 'KeyE', follow: 'KeyF', home: 'KeyH', in: 'Equal', out: 'Minus',
   dispatch: 'Space', normal: 'Digit1', double: 'Digit2', fast: 'Digit3',
   view: 'KeyV', build: 'KeyB', adjust: 'KeyA', remove: 'KeyR', junction: 'KeyJ',
+  mill: 'KeyM', orders: 'KeyO', receipt: 'KeyP',
   snap: 'KeyN', handle: 'KeyG', network: 'KeyL', settings: 'Comma',
 }
 export type Binding = keyof typeof defaults
-export type Panel = 'network' | 'settings' | 'help'
+export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt'
 export const actionNames: Record<Binding, string> = {
   left: 'Rotate left', right: 'Rotate right', follow: 'Follow Chestnut', home: 'Fit table',
   in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
   double: 'Double speed', fast: 'Fast speed', view: 'Pan', build: 'Lay track', adjust: 'Adjust track',
   remove: 'Remove track', junction: 'Add junction', snap: 'Next snap point', handle: 'Next handle',
-  network: 'Find on map', settings: 'Settings',
+  network: 'Find on map', settings: 'Settings', mill: 'Site the sawmill', orders: 'Train orders', receipt: 'Day receipt',
 }
 export const keyName = (code: string) => code.replace(/^Key|^Digit/, '').replace('Equal', '+').replace('Minus', '−').replace('Comma', ',')
 
@@ -68,8 +71,14 @@ export class Controls {
   private glide?: { from: Framing; to: Framing; t: number }
   private flourishTimer = 0
   private hailed = -Infinity
+  private lastHail?: EngineId
   drawOverlay = () => {}
   get view() { return this.world.view }
+  get site() { return this.world.previewSite }
+  get siteError() {
+    return this.site && planningError(this.session.revision, { kind: 'mill', site: this.site })
+  }
+  get selected() { return this.session.trains.find(t => t.id === this.world.selected) ?? this.session.trains[0]! }
 
   constructor(canvas: HTMLCanvasElement, world: World, update: () => void) {
     this.canvas = canvas
@@ -82,8 +91,12 @@ export class Controls {
       if (connected && !this.connected && this.session.planning) this.celebrate('complete')
       else if (cue === 'switch') this.celebrate('switch')
       this.connected = connected
-      if (cue === 'finish') this.offer = true
-      else if (cue === 'lever' || cue === 'track' || cue === 'reset') this.offer = false
+      if (cue === 'finish') {
+        this.panel = 'receipt'
+        this.rebinding = undefined
+        this.cameraOpen = false
+      }
+      if (cue === 'lever' || cue === 'track' || cue === 'reset') this.offer = false
       update()
     }
     const options = { signal: this.events.signal }
@@ -104,7 +117,7 @@ export class Controls {
     canvas.addEventListener('pointermove', this.move, options)
     canvas.addEventListener('pointerup', this.up, options)
     canvas.addEventListener('pointercancel', this.interrupt, options)
-    canvas.addEventListener('contextmenu', e => { e.preventDefault(); this.editor.cancel() }, options)
+    canvas.addEventListener('contextmenu', e => { e.preventDefault(); this.site ? this.cancelSite() : this.editor.cancel() }, options)
     canvas.addEventListener('wheel', e => {
       if (this.pageZoomed) return
       e.preventDefault()
@@ -179,12 +192,14 @@ export class Controls {
 
   history(action: 'undo' | 'redo' | 'reset') {
     if (!this.session.planning) return
+    this.world.previewSite = undefined
     this.editor.history(action)
     if (!this.session.routes.length) this.frameEdit(this.editor.open)
   }
 
   junction() {
     if (!this.session.planning) return
+    this.world.previewSite = undefined
     this.editor.junction()
     this.frameEdit()
   }
@@ -268,11 +283,77 @@ export class Controls {
     this.updateUI()
   }
 
-  follow() {
+  follow(id: EngineId = this.selected.id) {
     this.glide = this.watch = undefined
-    this.view.follow = !this.view.follow
-    const scale = Math.min(118, this.view.width / 8.65, (this.view.height - 108) / 5)
+    this.view.follow = this.world.selected !== id || !this.view.follow
+    this.world.selected = id
+    const span = id === 'chestnut' && this.selected.wagons > 1 ? 10.9 : 8.65
+    const scale = Math.min(99, this.view.width / span, (this.view.height - 108) / 6.5)
     if (this.view.follow) this.view.zoom = Math.max(this.view.zoom, scale / this.view.scale * this.view.zoom)
+    this.updateUI()
+  }
+
+  selectTrain(id: EngineId) {
+    this.world.selected = id
+    this.updateUI()
+  }
+
+  siteMill(site?: Site) {
+    if (!this.session.planning) return
+    const first = !this.site
+    this.station = undefined
+    this.cameraOpen = false
+    this.offer = false
+    if (first) {
+      this.editor.select('view')
+      this.home()
+    }
+    this.world.previewSite = site ?? this.session.state.mill ?? millSites.find(key =>
+      !planningError(this.session.revision, { kind: 'mill', site: key })) ?? 'meadow'
+    this.canvas.focus({ preventScroll: true })
+    this.updateUI()
+  }
+
+  stepSite(direction: number) {
+    const index = millSites.indexOf(this.site!)
+    this.siteMill(millSites[(index + direction + millSites.length) % millSites.length])
+  }
+
+  cancelSite() {
+    this.world.previewSite = undefined
+    this.editor.select(this.session.routes.length ? 'view' : 'build')
+    this.canvas.focus({ preventScroll: true })
+  }
+
+  confirmSite() {
+    if (!this.site || this.siteError) return
+    if (this.session.state.mill !== this.site) {
+      const error = this.session.commit({ kind: 'mill', site: this.site })
+      if (error) { this.editor.note = error; this.updateUI(); return }
+    }
+    this.cancelSite()
+    if (!this.session.issue) this.celebrate('complete')
+  }
+
+  showMill() {
+    const site = this.session.state.mill
+    if (!site) return
+    this.station = undefined
+    const p = freight.sites[site]
+    this.focus({ x: p.x, y: p.y - Math.sign(p.y) * 1090 }, 2.15, true)
+  }
+
+  nextDay() {
+    if (!this.session.accept()) return
+    this.panel = undefined
+    this.editor.select('view')
+    this.offer = true
+    this.canvas.focus({ preventScroll: true })
+    this.updateUI()
+  }
+
+  chooseRoute(choice: number) {
+    this.editor.note = this.session.choose(choice) ?? ''
     this.updateUI()
   }
 
@@ -399,31 +480,45 @@ export class Controls {
     }, kind === 'complete' ? 3000 : 1100)
   }
 
-  // A first tap on Chestnut earns a toot. A second one follows the train.
-  private hail() {
+  // First tap whistles. Two taps on the same engine engage its follow view.
+  private hail(id: EngineId) {
     const now = performance.now()
-    const again = now - this.hailed < 2600
+    const again = this.lastHail === id && now - this.hailed < 2600
     this.hailed = now
-    if (again && !this.view.follow) {
+    this.lastHail = id
+    if (again && (!this.view.follow || this.world.selected !== id)) {
       this.hailed = -Infinity
-      this.follow()
+      this.follow(id)
       return
     }
-    this.sound.chime('whistle', .8, 1.55)
+    this.selectTrain(id)
+    this.sound.chime('whistle', .8, id === 'chestnut' ? 1.55 : 1.25)
     this.world.toot()
   }
 
-  // A deliberate tap on Chestnut or on a station. Returns false for open ground.
   private tap(screen: Point) {
-    const p = this.world.locomotive
-    if (!this.world.overview &&
-        dist2(screen, this.view.project(p.x, p.y, 0.85)) <= Math.max(24, this.view.scale) ** 2) this.hail()
-    else {
-      const id = stationAt(this.view, screen)
-      if (!id) return false
-      this.select(id)
+    if (this.site) return true
+    if (!this.world.overview) {
+      for (const train of this.session.trains) {
+        const p = this.world.engines[train.id]
+        if (p && dist2(screen, this.view.project(p.x, p.y, .85)) <= Math.max(24, this.view.scale) ** 2) {
+          this.hail(train.id)
+          return true
+        }
+      }
     }
-    return true
+    const id = stationAt(this.view, screen)
+    if (id) { this.select(id); return true }
+    const mill = this.session.state.mill
+    if (mill) {
+      const p = freight.sites[mill]
+      if (dist2(screen, this.view.project(p.x / 1000, p.y / 1000, 1.35)) <= Math.max(22, this.view.scale * 1.37) ** 2) {
+        if (this.session.planning) this.siteMill(mill)
+        else this.showMill()
+        return true
+      }
+    }
+    return false
   }
 
   dispatch() {
@@ -431,8 +526,10 @@ export class Controls {
     const session = this.session
     if (session.phase === 'running') session.pause()
     else if (session.phase === 'paused') session.resume()
-    else if (this.editor.pending || !session.routes[session.choice]) {
-      this.editor.note = this.editor.pending ? 'Confirm or cancel this edit before dispatch.' : 'Connect the two track ends before dispatch.'
+    else if (session.completed) this.nextDay()
+    else if (this.site) { this.canvas.focus(); this.updateUI() }
+    else if (this.editor.pending || session.issue) {
+      this.editor.note = this.editor.pending ? 'Confirm or cancel this edit before dispatch.' : session.issue!
       this.updateUI()
     } else {
       this.editor.select('view')
@@ -477,7 +574,7 @@ export class Controls {
     if (e.button === 1) kind = 'pan'
     else if (e.shiftKey && e.pointerType === 'mouse') { kind = 'turn'; this.rotation = 0 }
     else if (handle) { kind = 'handle'; ed.handle = handle }
-    else if (ed.edit || !this.session.planning) kind = 'pan'
+    else if (this.site || ed.edit || !this.session.planning) kind = 'pan'
     else if (ed.mode === 'build' || (ed.mode === 'view' && typeof target === 'string' &&
         incident(ed.plan, target).length < 2)) kind = 'draw'
     else if (ed.mode === 'view') kind = 'pan'
@@ -596,10 +693,12 @@ export class Controls {
     } else if (e.code === 'Escape') {
       ed.cursor = undefined
       // Close the station plaque first. The chosen tool stays as it was.
-      if (this.station && !ed.pending) this.dismiss()
+      if (this.site) this.cancelSite()
+      else if (this.station && !ed.pending) this.dismiss()
       else ed.cancel()
     } else if (e.code === 'Enter') {
-      if (ed.edit) ed.confirm()
+      if (this.site) this.confirmSite()
+      else if (ed.edit) ed.confirm()
       else if (this.session.planning) {
         if (!ed.cursor) ed.snapNext(1)
         const screen = marker(this.view, ed.cursor!)
@@ -609,7 +708,8 @@ export class Controls {
     } else if (e.code.startsWith('Arrow')) {
       const dx = +(e.code === 'ArrowRight') - +(e.code === 'ArrowLeft')
       const dy = +(e.code === 'ArrowDown') - +(e.code === 'ArrowUp')
-      if (ed.edit) ed.nudge(dx - dy, e.shiftKey)
+      if (this.site) this.stepSite(dx + dy)
+      else if (ed.edit) ed.nudge(dx - dy, e.shiftKey)
       else if ((ed.mode === 'build' || ed.cursor) && this.session.planning) {
         const at = ed.cursor ?? anchor(ed.plan, 'west')
         const delta = e.shiftKey ? 100 : 500
@@ -631,19 +731,23 @@ export class Controls {
       if (this.session.planning && ['snap', 'handle', 'junction', 'view', 'build', 'adjust', 'remove'].includes(key)) {
         this.canvas.focus({ preventScroll: true })
       }
+      if (this.site && ['adjust', 'remove', 'view', 'build', 'junction'].includes(key)) this.cancelSite()
       if (key === 'left' || key === 'right') {
         this.glide = undefined
         const dir = key === 'right' ? 1 : -1
         if (this.reduced) this.rotate(dir)
         else this.held = { code: e.code, dir, time: 0 }
       } else if (key === 'snap') {
-        ed.snapNext(e.shiftKey ? -1 : 1)
+        if (this.site) this.stepSite(e.shiftKey ? -1 : 1)
+        else ed.snapNext(e.shiftKey ? -1 : 1)
         if (ed.cursor) this.keepVisible(ed.cursor)
       } else if (key === 'handle') ed.nextHandle(e.shiftKey ? -1 : 1)
       else if (key === 'in' || key === 'out') this.zoom(key === 'in' ? 1.25 : 0.8)
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()
-      else if (key === 'settings' || key === 'network') this.togglePanel(key, true)
+      else if (key === 'settings' || key === 'network' || key === 'orders') this.togglePanel(key, true)
+      else if (key === 'mill') this.siteMill()
+      else if (key === 'receipt') { if (this.session.paper) this.togglePanel('receipt') }
       else if (key === 'dispatch') this.dispatch()
       else if (key === 'junction') this.junction()
       else if (key === 'normal' || key === 'double' || key === 'fast') this.session.setSpeed(({ normal: 1, double: 2, fast: 4 })[key] as Speed)

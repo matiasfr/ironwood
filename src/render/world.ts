@@ -1,4 +1,5 @@
 import { Frustum, LinearFilter, Matrix4, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type Texture } from 'three'
+import { type EngineId, type Site, freight } from '../content/freight.ts'
 import { type Session } from '../session/session.ts'
 import { pose, wheels } from '../sim/motion.ts'
 import { type Plan } from '../sim/network.ts'
@@ -22,6 +23,8 @@ import { StationLife, type StationLifeManifest } from './stationLife.ts'
 import { type StationId, stationIds, stationInfo } from '../content/table.ts'
 import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
+import { FreightYard, kestrel, type Consist } from './yard.ts'
+import freightUrl from '../../assets/baked/freight.png'
 
 import lifeUrl from '../../assets/baked/station-life.png'
 import lifeManifest from '../../assets/baked/station-life.json'
@@ -32,9 +35,8 @@ const open = readStack(stock.models.open, stock.size), van = readStack(stock.mod
 const station = readStack(stock.models.station, stock.size)
 
 type Sheet = { url: string; frames: Stack[] }
-export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled' | 'phase'> & Journey & {
-  run?: { speed: number }
-}
+export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled' | 'phase'> & Journey &
+  Partial<Pick<Session, 'mileage' | 'position' | 'alpha'>>
 const ease = (t: number) => t * t * (3 - 2 * t)
 // The evening light and the last of the steam settle for this long after a homecoming.
 const afterglowMs = 2500
@@ -51,6 +53,7 @@ export class World {
   private engineBatch: LayerBatch
   private wagons: LayerBatch
   private stations: LayerBatch
+  private yard: FreightYard
   private detail: Blocks
   private table: Blocks
   private plinth: Plinth
@@ -70,6 +73,12 @@ export class World {
   private pages: Texture[]
   private frames: Stack[]
   private plan?: Plan
+  private site?: Site
+  private paired = false
+  private driving = new Map<EngineId, boolean>()
+  selected: EngineId = 'chestnut'
+  previewSite?: Site
+  engines: Partial<Record<EngineId, Placement>> = {}
   scenery = true
   effects = true
   overview = false
@@ -84,7 +93,7 @@ export class World {
     if (!context) throw new Error('Ironwood needs WebGL 2. Enable hardware acceleration or try a supported browser.')
     const limit = context.getParameter(context.MAX_TEXTURE_SIZE) as number
     if (limit < 4096) throw new Error('This graphics device needs support for 4096-pixel textures.')
-    const urls = [sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl, ...(lifeBake ? [lifeBake.url] : [])]
+    const urls = [sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl, lifeBake.url, freightUrl]
     const pages = await Promise.all(urls.map(url => loadPage(url, limit)))
     return new World(new WebGLRenderer({ canvas, context, alpha: false, antialias: false }), pages, sheet.frames)
   }
@@ -102,14 +111,15 @@ export class World {
     room.needsUpdate = true
     this.track = new Track(this.scene, this.daylight)
     this.engineBatch = new LayerBatch(pages[0]!, 41, this.daylight, true)
-    this.wagons = new LayerBatch(pages[1]!, 80, this.daylight, true)
+    this.wagons = new LayerBatch(pages[1]!, 136, this.daylight, true)
     this.stations = new LayerBatch(pages[1]!, 144, this.daylight)
     this.stations.reveal(this.focus, true, this.roofs)
     this.scene.add(this.engineBatch.mesh, this.wagons.mesh, this.stations.mesh)
     this.stations.stack(station, stations.alder)
     this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
     this.stations.upload()
-    this.detail = new Blocks(this.scene, this.daylight, 96, true)
+    this.yard = new FreightYard(this.scene, this.daylight, this.tunnel, pages[7]!)
+    this.detail = new Blocks(this.scene, this.daylight, 1300, true)
     this.table = new Blocks(this.scene, this.daylight, 3600)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
     this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
@@ -144,40 +154,66 @@ export class World {
 
   render(session: FrameState, ms: number, reduced: boolean) {
     this.metrics.dirty = 0
-    if (this.plan !== session.plan) {
+    const site = this.previewSite ?? session.state?.mill
+    const paired = session.state?.trains.length === 2
+    if (this.plan !== session.plan || site !== this.site || paired !== this.paired) {
       this.plan = session.plan
-      this.track.rebuild(session.plan)
-      this.greenery.rebuild(session.plan)
+      this.site = site
+      this.paired = paired
+      const plan = paired && session.service
+        ? { ...session.plan, edges: [...session.plan.edges, ...session.service.sidings] } : session.plan
+      this.track.rebuild(plan)
+      this.greenery.rebuild(plan, site)
       this.metrics.dirty = this.track.dirty
     }
     const view = this.view
-    const path = session.path, d = session.distance
-    const p = pose(path, d, 0)
-    const tail = pose(path, d, 2)
+    // Camera-independent positions for both trains. The reference atlas
+    // fixture supplies a single continuous path without a freight scenario.
+    const trains: Consist[] = (session.state?.trains ?? [undefined]).map(train => {
+      const id = train?.id ?? 'chestnut'
+      const path = session.service?.roads[id] ?? session.path
+      const d = train && session.position ? session.position(train) : session.distance
+      const mileage = train && session.mileage ? session.mileage(train) : session.travelled
+      const count = (train?.wagons ?? 1) + 1 + Number(freight.engines[id].guard)
+      const cars = Array.from({ length: count }, (_, i) => pose(path, d, i))
+      for (const car of cars) car.z += railHeight
+      this.engines[id] = cars[0]!
+      return { id, train, cars, mileage }
+    })
+    if (!paired) { delete this.engines.kestrel; this.selected = 'chestnut' }
+    const followed = trains.find(t => t.id === this.selected) ?? trains[0]!
+    const vehicles = followed.cars
+    const p = vehicles[0]!, tail = vehicles.at(-1)!
     this.locomotive = p
     if (view.follow) {
-      // Bias toward the engine while fitting the guard van on a phone.
-      view.x = p.x * .65 + tail.x * .35 - Math.sin(view.yaw) * 1.19
-      view.y = p.y * .65 + tail.y * .35 + Math.cos(view.yaw) * 1.19
+      // Long consists need more room behind the cab.
+      const lead = vehicles.length > 3 ? .55 : .65
+      // Fold the high rack into the frame as the train rounds Hollow Hill.
+      // Use distance along the track so the framing also freezes at sunset.
+      let lift = 1.19
+      const road = session.service?.roads[followed.id]
+      if (road?.site === 'hollow' && followed.train) {
+        const distance = session.position?.(followed.train) ?? followed.train.distance
+        const near = ease(clamp(1 - Math.abs(distance - road.stops.mill) / 6800, 0, 1))
+        lift += 1.7 * near * Math.max(0, Math.cos(view.yaw))
+      }
+      view.x = p.x * lead + tail.x * (1 - lead) - Math.sin(view.yaw) * lift
+      view.y = p.y * lead + tail.y * (1 - lead) + Math.cos(view.yaw) * lift
     }
     view.update()
     this.visible.setFromProjectionMatrix(this.matrix.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse))
     this.track.cull(this.visible)
-    const frame = wheels(session.travelled, engine.wheelRadius * 1000, this.frames.length)
     this.overview = view.zoom < (this.overview ? 0.78 : 0.68)
     this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
-    const vehicles = [p, pose(path, d, 1), tail]
-    for (const v of vehicles) v.z += railHeight
-    const progress = session.run ? d / path.length : .18
+    const progress = session.run ? ('ticks' in session.run ? session.run.ticks / freight.dayTicks
+      : session.distance / session.path.length) : .18
     const sunset = clamp((progress - .65) / .35, 0, 1)
     if (session.run) {
       this.evening = sunset
       this.afterglow = 0
     } else if (this.lastRun) {
-      // An abandoned run jumps to the depot, so its steam is cleared. After a
-      // completed circuit the amber light and the last puffs settle instead.
-      if (session.completed) this.afterglow = 1
-      else this.fx.reset()
+      this.afterglow = session.state || session.completed ? 1 : 0
+      this.driving.clear()
     }
     this.lastRun = !!session.run
     this.afterglow = Math.max(0, this.afterglow - ms / afterglowMs)
@@ -201,32 +237,49 @@ export class World {
     glows(this.fx, Math.max(session.run ? sunset : linger, ease(this.lamplight)), this.life.flare)
     this.fx.shadow(-5.33, -2.8, 0, 7.4, 4.86, 0, .63)
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
-    if (!this.overview) {
-      this.engineBatch.stack(this.frames[frame]!, p)
-      this.wagons.stack(open, vehicles[1]!)
-      this.wagons.stack(van, vehicles[2]!)
-      this.runningGear(vehicles, frame)
-      this.fx.rolling(vehicles)
-      if (!inHill(p)) for (const kind of [...moments, ...this.bursts]) this.fx.burst(kind, p, reduced)
-      this.fx.steam(p, session.phase === 'paused' ? 0 : ms / 1000, session.run?.speed ?? 0,
-        reduced, view.camera, inHill(p), ease(this.afterglow))
+    const seconds = session.phase === 'paused' ? 0 : ms / 1000
+    this.yard.draw(session.state, trains, this.detail, this.fx, this.previewSite,
+      session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight), this.overview)
+    if (!this.overview) for (const { id, train, cars, mileage } of trains) {
+      const vehicle = id === 'kestrel' ? kestrel : engine
+      const frame = wheels(mileage, vehicle.wheelRadius * 1000, vehicle.frames.length)
+      const head = cars[0]!
+      if (id === 'chestnut') this.engineBatch.stack(this.frames[frame]!, head)
+      for (let i = 1; i < cars.length; i++) {
+        this.wagons.stack(i <= (train?.wagons ?? 1) ? open : van, cars[i]!)
+      }
+      this.runningGear(cars, frame, vehicle.rear)
+      this.fx.rolling(cars)
+      const hidden = inHill(head)
+      if (!hidden) {
+        if (id === this.selected) for (const kind of this.bursts) this.fx.burst(kind, head, reduced, vehicle.chimney)
+        if (!train) for (const kind of moments) this.fx.burst(kind, head, reduced)
+        if (train && session.phase === 'running') {
+          const was = this.driving.get(id), moving = train.activity === 'moving'
+          if (was !== moving) this.fx.burst(moving ? 'departure' : 'blowoff', head, reduced, vehicle.chimney)
+        }
+      }
+      if (train) this.driving.set(id, train.activity === 'moving')
+      const speed = train?.speed ?? (session.run && 'speed' in session.run ? session.run.speed : 0)
+      this.fx.steam(head, seconds, session.phase === 'running' ? speed : 0, reduced, hidden, vehicle, ease(this.afterglow))
     }
+    this.fx.drift(view.camera, seconds, reduced)
     this.bursts.length = 0
     this.fx.finish()
     this.engineBatch.upload()
     this.wagons.upload()
     this.detail.batch.upload()
     this.renderer.render(this.scene, view.camera)
-    this.metrics.vehicles = this.overview ? 0 : vehicles.filter(v => {
+    this.metrics.vehicles = this.overview ? 0 : trains.flatMap(t => t.cars).filter(v => {
       const p = view.project(v.x, v.y, v.z)
       return p.x >= 0 && p.y >= 0 && p.x < view.width && p.y < view.height
     }).length
     this.metrics.draws = this.renderer.info.render.calls
     this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
-      this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5
+      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5
   }
 
-  private runningGear(vehicles: Placement[], frame: number) {
+  private runningGear(vehicles: Placement[], frame: number, drawbar: number[]) {
     const p = vehicles[0]!
     const phase = frame * Math.PI / 6
     for (const sign of [-1, 1]) {
@@ -238,7 +291,7 @@ export class World {
     }
     for (let n = 1; n < vehicles.length; n++) {
       const a = vehicles[n - 1]!, b = vehicles[n]!
-      const rear = attachment(a, n === 1 ? engine.rear : stock.vehicles.open.rear)
+      const rear = attachment(a, n === 1 ? drawbar : stock.vehicles.open.rear)
       const front = attachment(b, n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front)
       const dx = rear.x - front.x, dy = rear.y - front.y, dz = rear.z - front.z
       const bar = {
@@ -254,6 +307,7 @@ export class World {
     this.fx.dispose()
     this.life.dispose()
     this.greenery.dispose()
+    this.yard.dispose()
     for (const layer of [this.engineBatch, this.wagons, this.stations, this.track, this.detail, this.table]) layer.dispose()
     for (const page of this.pages) page.dispose()
     this.renderer.dispose()

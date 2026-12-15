@@ -241,7 +241,7 @@ export class StationLife {
   update(journey: Journey, seconds: number, reduced: boolean): Burst[] {
     const bursts: Burst[] = []
     const running = !!journey.run
-    if (this.running && !running && journey.completed) {
+    if (this.running && !running && journey.completed && !journey.state) {
       this.home = welcome
       bursts.push('blowoff')
     }
@@ -250,7 +250,7 @@ export class StationLife {
     stationIds.forEach((id, i) => {
       const now = stationState(id, journey), actor = this.cast[i]!
       const target = !running && id === 'alderbrook' && this.home > 0 ? 'greet' : now.pose
-      const dwell = running && !!journey.run!.dwell && id === 'pineridge'
+      const dwell = running && now.present && target === 'greet'
       if (dwell && !actor.dwell) bursts.push('blowoff')
       actor.dwell = dwell
       this.flare[i] = Math.max(target === 'greet' ? .5 : 0, this.flare[i]! - seconds / 1.5)

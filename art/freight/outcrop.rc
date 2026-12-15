@@ -1,0 +1,1 @@
+rockery = rock(preset="sandstone", size_m=1.45, joints=3, moss=0.5, burial=0.2, res=16, seed=1830)

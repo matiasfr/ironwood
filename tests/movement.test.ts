@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { startingPlan, gap, propose, circuits } from '../src/sim/network.ts'
-import { depart, tick, pose, wheels, hashRun, type Run } from '../src/sim/motion.ts'
+import { pose, wheels } from '../src/sim/motion.ts'
+import { depart, tick, hashRun, type Run } from './visual/trip.ts'
 
 describe('D01 / D07 / D46 • Chestnut, seed 1830', () => {
   it('requires a real connection between the two open ends', () => {

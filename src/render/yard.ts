@@ -1,0 +1,233 @@
+import type { Scene, Texture, Vector3 } from 'three'
+import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
+import { currentGoods, forestLevel, type Railway, type Train } from '../sim/day.ts'
+import { clamp } from '../sim/geometry.ts'
+import { wheels } from '../sim/motion.ts'
+import { quantity } from '../sim/ledger.ts'
+import { type Blocks } from './blocks.ts'
+import { type Effects } from './effects.ts'
+import type { TunnelWindow } from './tunnel.ts'
+import { LayerBatch, readStack, localPoint, type Placement } from './stack.ts'
+import page from '../../assets/baked/freight.json'
+
+const model = (key: keyof typeof page.models) => readStack(page.models[key], page.size)
+const models = {
+  mill: model('mill'), camp: model('camp'), market: model('market'), pine: model('pine'), stone: model('stone'),
+  logs: model('logs'), lumber: model('lumber'),
+}
+export const kestrel = {
+  ...page.vehicle,
+  frames: page.poses.map(i => model(String(i) as keyof typeof page.models)),
+}
+export type Consist = { id: EngineId; train?: Train; cars: Placement[]; mileage: number }
+const camp = { x: -9.57, y: -1.89, z: .015, yaw: .13 }
+const market = { x: 9.58, y: 7.14, z: .015, yaw: -.14 }
+const ground = (x: number, y: number, yaw = 0) => ({ x, y, z: 0, yaw })
+export function works(site: Site) {
+  return ground(freight.sites[site].x / 1000, freight.sites[site].y / 1000)
+}
+
+type Rack = 'forest' | 'in' | 'out' | 'town'
+type GoodsYard = { x: number; y: number; scale: number; depth: number; goods: Goods }
+const clearing: GoodsYard = { x: -9.52, y: -3.41, scale: .56, depth: 1, goods: 'logs' }
+const square: GoodsYard = { x: 7.70, y: 6.99, scale: .415, depth: 2, goods: 'lumber' }
+function yards(mill: Placement): Record<Rack, GoodsYard> {
+  return {
+    forest: clearing, town: square,
+    in: { x: mill.x - 2.41, y: mill.y, scale: .51, depth: 1, goods: 'logs' },
+    out: { x: mill.x + 2.41, y: mill.y, scale: .51, depth: 1, goods: 'lumber' },
+  }
+}
+const rackKeys: Rack[] = ['forest', 'town', 'in', 'out']
+type Load = Placement & { scale: number }
+function stackSlot(yard: GoodsYard, i: number): Load {
+  const { x, y, goods, scale, depth } = yard
+  const tier = Math.floor(i / (depth * 3))
+  return {
+    x: x + ((i % 3) - 1) * .79 * scale,
+    y: y + (Math.floor(i / 3) % depth - (depth - 1) * .5) * 1.49 * scale,
+    z: .16 + tier * scale * (goods === 'logs' ? .61 : .56),
+    yaw: Math.PI / 2, scale,
+  }
+}
+function wagonSlot(cars: Placement[], i: number, goods: Goods): Load {
+  const v = cars[1 + Math.floor(i / freight.wagonCapacity)]!
+  const z = .53 + (i % freight.wagonCapacity) * (goods === 'logs' ? .595 : .555)
+  return { ...localPoint(v, 0, 0, z), yaw: v.yaw, grade: v.grade, scale: .97 }
+}
+const ease = (t: number) => t * t * (3 - 2 * t)
+const mix = (a: number, b: number, u: number) => a + (b - a) * u
+
+// Lift clear of the sideboards, swing the tackle, then settle in the bed.
+// At both ends the parcel has the exact pose used by its static pile.
+export function swing(a: Load, b: Load, t: number, mill = false): Load {
+  const u = ease(clamp((t - .16) / .68, 0, 1))
+  // Leave the side rack towards the track before slewing across the
+  // front of the works. A straight diagonal can cut through the roof.
+  const acrossRoof = mill && Math.abs(b.x - a.x) > .86
+  const cross = acrossRoof ? ease(clamp((t - .34) / .5, 0, 1)) : u
+  const reach = acrossRoof ? ease(clamp((t - .16) / .46, 0, 1)) : u
+  let turn = b.yaw - a.yaw
+  // Both bundles are symmetric about their centre.
+  turn -= Math.round(turn / Math.PI) * Math.PI
+  const lift = Math.sin(Math.PI * t)
+  return {
+    x: mix(a.x, b.x, cross), y: mix(a.y, b.y, reach), yaw: a.yaw + turn * u,
+    z: mix(a.z, b.z, u) + 1.53 * lift, grade: mix(a.grade ?? 0, b.grade ?? 0, u),
+    scale: mix(a.scale, b.scale, u),
+  }
+}
+
+function rack(b: Blocks, yard: GoodsYard) {
+  const { x, y, scale, depth } = yard, width = scale * 2.52, length = scale * 1.57 * depth
+  b.block(x, y, 0, width + .075, length + .11, .105, 0x573921)
+  for (let i = -2; i <= 2; i++) {
+    b.block(x, y + i * length / 5, .104, width, length * .184, .056, i % 2 ? 0xb46f3a : 0xcd904b)
+  }
+  for (const side of [-1, 1]) for (const end of [-1, 1]) {
+    const u = x + side * width * .494, v = y + end * length * .42
+    b.block(u, v, .105, .105, .105, .42, 0x64351f)
+    b.block(u, v, .525, .12, .12, .08, 0xe4a149)
+  }
+}
+
+function crane(b: Blocks, key: Rack, yard: GoodsYard, parcel?: Load) {
+  const toward = key !== 'forest' && yard.y < 0 ? 1 : -1
+  const x = yard.x + (key === 'forest' ? .54 : key === 'town' ? -.28 : 0)
+  const y = yard.y + toward * (key === 'town' ? .91 : key === 'forest' ? .66 : 1.16)
+  b.block(x, y, 0, .34, .34, .27, 0x45392d)
+  b.block(x, y, .27, .21, .21, 1.76, 0x814426)
+  b.block(x, y, 1.81, .27, .27, .16, 0xe9a43c)
+  b.block(x, y, 2.03, .135, .135, .37, 0x3d3d37)
+  const to = parcel ?? yard
+  const dx = to.x - x, dy = to.y - y, reach = Math.hypot(dx, dy)
+  const lift = parcel ? parcel.z + .75 * parcel.scale : 1.89
+  const top = Math.max(2.36, lift + .38)
+  const yaw = Math.atan2(dy, dx), grade = Math.atan2(top - 2.06, reach)
+  const boom = { x: x + dx / 2, y: y + dy / 2, z: (top + 2.06) / 2, yaw, grade }
+  const length = Math.hypot(reach, top - 2.06) + .28
+  b.local(boom, 0, 0, -.105, length, .129, .13, 0x8c4824)
+  b.local(boom, 0, 0, .025, length, .139, .045, 0xf2b44f)
+  b.block(to.x, to.y, top - .11, .174, .174, .185, 0x343c37, yaw)
+  b.block(to.x, to.y, lift, .05, .05, top - lift, 0x4e3926)
+  b.block(to.x, to.y, lift - .115, .116, .13, .15, 0xf7b343)
+  if (parcel) {
+    b.local(parcel, 0, 0, .647 * parcel.scale, 1.05 * parcel.scale, .13, .08, 0x4d3e2d)
+    for (const sign of [-1, 1]) {
+      b.local(parcel, sign * .425 * parcel.scale, 0, .5 * parcel.scale, .078, .079, .2 * parcel.scale, 0xe4ad5e)
+    }
+  }
+}
+
+// Freight is a read-only projection of lots and transfer progress. During
+// the lift exactly one bundle leaves its display stack, never the ledger.
+export class FreightYard {
+  private scenery: LayerBatch
+  private freight: LayerBatch
+  private drawn = ''
+  private racks = yards(works('meadow'))
+
+  constructor(scene: Scene, tint: Vector3, window: TunnelWindow, texture: Texture) {
+    this.scenery = new LayerBatch(texture, 550, tint)
+    // Keep the cab and the wagons visible through a mill in the foreground.
+    this.scenery.tunnel(window)
+    this.freight = new LayerBatch(texture, 1380, tint, true)
+    scene.add(this.scenery.mesh, this.freight.mesh)
+  }
+
+  get layers() { return this.scenery.count + this.freight.count }
+  dispose() { this.scenery.dispose(); this.freight.dispose() }
+
+  private rebuild(site: Site | undefined, level: number) {
+    const key = (site ?? '-') + level
+    if (key === this.drawn) return
+    this.drawn = key
+    const batch = this.scenery
+    batch.count = 0
+    batch.stack(models.camp, camp, .88)
+    batch.stack(models.market, market, .94)
+    batch.stack(models.pine, ground(-8.11, -1.24, .31), .66 + .04 * level)
+    batch.stack(models.pine, ground(-10.84, -1.55, 1.9), .56 + .057 * level)
+    batch.stack(models.pine, ground(-7.73, -.38, 1.48), .8)
+    if (site) {
+      const mill = works(site)
+      this.racks = yards(mill)
+      batch.stack(models.mill, mill)
+      batch.stack(models.stone, ground(mill.x + 1.95, mill.y + Math.sign(mill.y) * .69, 1.13), .46)
+      batch.stack(models.stone, ground(mill.x + 2.37, mill.y + Math.sign(mill.y) * .88, .52), .29)
+    }
+    batch.upload()
+  }
+
+  draw(s: Railway | undefined, trains: Consist[], b: Blocks, fx: Effects, preview: Site | undefined,
+    progress: number, lowMotion: boolean, evening: number, overview: boolean) {
+    this.freight.count = 0
+    this.scenery.mesh.visible = !!s
+    if (!s) { this.freight.upload(); return }
+    const site = preview ?? s.mill
+    this.rebuild(site, forestLevel(s))
+    fx.shadow(camp.x, camp.y, 0, 3.9, 2.57, camp.yaw, .56)
+    fx.shadow(market.x, market.y, 0, 4.62, 3.41, market.yaw, .61)
+    if (evening > 0) {
+      fx.glow(camp.x - .3, camp.y - .7, .76, 1.95, evening * .74)
+      fx.glow(market.x - .11, market.y - 1.05, .875, 2.13, evening * .74)
+    }
+    if (site) {
+      const p = works(site)
+      fx.shadow(p.x, p.y, .01, 5.94, 3.75, 0, .58)
+      fx.glow(p.x - .65, p.y - .94, 1.145, 2.52, evening * .73)
+      if (preview) for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+        b.block(p.x + dx * 1.59, p.y + dy * 1.18, .02, .82, .114, .079, 0xffde6a)
+        b.block(p.x + dx * 1.97, p.y + dy * .84, .02, .113, .83, .084, 0xffde6a)
+      }
+      if (s.logs.length && s.processing > 0) {
+        const feed = (s.processing + progress) / freight.processTicks
+        this.freight.stack(models.logs, { ...p, x: p.x + .79, y: p.y + .72 - feed * .71, z: .81, yaw: Math.PI / 2 }, .61)
+        fx.glow(p.x + .78, p.y - 1.09, 1.05, 1.01, .42)
+        const turn = lowMotion ? 0 : feed * Math.PI * 4
+        b.block(p.x + .785 + Math.cos(turn) * .34, p.y - .963, 1.12 + Math.sin(turn) * .34, .115, .06, .112, 0xfff4d7)
+      }
+    }
+    const inventory: Record<Rack, number> = {
+      forest: quantity(s.forest), in: quantity(s.logs) - Number(s.processing > 0),
+      out: quantity(s.lumber), town: s.town,
+    }
+    const lifting: Partial<Record<Rack, Load>> = {}
+    for (const { id, train, cars, mileage } of trains) {
+      if (!train || overview) continue
+      if (id === 'kestrel') {
+        const i = wheels(mileage, kestrel.wheelRadius * 1000, kestrel.frames.length)
+        this.freight.stack(kestrel.frames[i]!, cars[0]!)
+      }
+      let count = quantity(train.cargo)
+      const unloading = train.activity === 'unloading'
+      if (!lowMotion && (unloading || train.activity === 'loading')) {
+        const key = train.at === 'alder' ? 'forest' : train.at === 'pine' ? 'town' : unloading ? 'in' : 'out'
+        const goods = currentGoods(train)
+        const bed = wagonSlot(cars, unloading ? --count : count, goods)
+        const stack = stackSlot(this.racks[key], unloading ? inventory[key] : --inventory[key])
+        const u = clamp((s.elapsed - train.since + progress) / freight.transferTicks, 0, 1)
+        const load = swing(stack, bed, unloading ? 1 - u : u, train.at === 'mill')
+        lifting[key] = load
+        this.freight.stack(models[goods], load, load.scale)
+        fx.shadow(load.x, load.y, 0, 2.21, 1.48, load.yaw, .46)
+      }
+      for (let i = 0; i < count; i++) {
+        const stage = train.cargo[0]!.stage
+        const bed = wagonSlot(cars, i, stage)
+        this.freight.stack(models[stage], bed, bed.scale)
+      }
+    }
+    for (const key of rackKeys) {
+      if (!site && (key === 'in' || key === 'out')) continue
+      const yard = this.racks[key]
+      rack(b, yard)
+      if (!overview) crane(b, key, yard, lifting[key])
+      for (let i = 0; i < inventory[key]; i++) {
+        const load = stackSlot(yard, i)
+        this.freight.stack(models[yard.goods], load, load.scale)
+      }
+    }
+    this.freight.upload()
+  }
+}

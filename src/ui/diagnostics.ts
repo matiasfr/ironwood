@@ -1,5 +1,7 @@
 import { type Controls } from '../input/controls.ts'
-import { replay } from '../sim/replay.ts'
+import { delay } from '../sim/day.ts'
+import { quantity } from '../sim/ledger.ts'
+import { hashRun, replay } from '../sim/replay.ts'
 
 export type FrameSummary = {
   samples: number
@@ -114,9 +116,9 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
   const check = replay(1830)
   return {
     app: 'ironwood',
-    milestone: 'A',
+    milestone: 'B',
     timestamp: new Date().toISOString(),
-    url: location.href,
+    url: location.origin + location.pathname,
     device: {
       userAgent: navigator.userAgent,
       platform: navigator.platform,
@@ -153,6 +155,20 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
     simulation: {
       phase: game.session.phase,
       planning: game.session.planning,
+      workingDay: game.session.state.day,
+      tick: game.session.ticks,
+      sawmill: game.session.state.mill,
+      stock: { logsAtForest: quantity(game.session.state.forest), logsAtMill: quantity(game.session.state.logs),
+        lumberAtMill: quantity(game.session.state.lumber), lumberInTown: game.session.state.town,
+        demand: game.session.state.demand },
+      cash: game.session.state.cash, valuation: game.session.state.valuation,
+      trains: game.session.trains.map(t => ({
+        id: t.id, wagons: t.wagons, next: t.next, activity: t.activity, order: [...t.order],
+        distanceMm: t.distance, reserved: t.block, wait: delay(t, game.session.state),
+        cargo: t.cargo[0]?.stage, bundles: quantity(t.cargo),
+      })),
+      currentHash: game.session.run ? hashRun(game.session.run) : undefined,
+      lastDayHash: game.session.lastHash,
       routes: game.session.routes.length,
       edges: game.session.plan.edges.length,
       replay1830: {

@@ -1,0 +1,74 @@
+import { z } from 'zod'
+import { table } from './table.ts'
+import { fingerprint } from '../sim/seed.ts'
+
+export type EngineId = 'chestnut' | 'kestrel'
+export type Stop = 'alder' | 'mill' | 'pine'
+export type Goods = 'logs' | 'lumber'
+export type Site = 'meadow' | 'orchard' | 'hollow'
+
+const price = z.int().min(1).max(10000)
+const engine = z.object({
+  name: z.string(), speed: z.int().min(1000).max(5000), acceleration: price,
+  costPerM: price, maxWagons: price, guard: z.boolean(),
+}).readonly()
+const lot = z.object({
+  name: z.string(), anchor: z.string().refine(key => table.anchors.some(([id]) => id === key)),
+  x: z.int().min(-13400).max(13400), y: z.int().min(-8000).max(8000),
+}).readonly()
+const coordinate = z.tuple([z.int().min(-18000).max(18000), z.int().min(-9000).max(9000)]).readonly()
+const cubic = z.tuple([coordinate, coordinate, coordinate, coordinate]).readonly()
+const siding = z.object({ berth: coordinate, curves: z.array(cubic).min(1).readonly() }).readonly()
+const tariff = z.object({ base: price, demand: price, completion: z.int().nonnegative(), factor: price }).readonly()
+
+// Mill sites are surveyed plots on the ground, beside existing rail anchors.
+// Their loading apron and a train's clearance must still fit after any edit.
+export const freight = z.object({
+  version: z.literal(2), dayTicks: z.int().min(600).max(900), wagonCapacity: price,
+  startingGrant: price, dailyGrant: price, millPrice: price, enginePrice: price, wagonPrice: price,
+  trackPerM: price, upkeep: price, upkeepPerWagon: price, resalePercent: z.int().min(0).max(100),
+  transferTicks: price, growthTicks: price, consumptionTicks: price, processTicks: price, supplyTimeout: price,
+  engines: z.object({ chestnut: engine, kestrel: engine }).readonly(),
+  relief: z.object({ south: siding, north: siding }).readonly(),
+  stores: z.object({ forest: price, mill: price, orders: price, market: price }).readonly(),
+  sites: z.object({ meadow: lot, orchard: lot, hollow: lot }).readonly(),
+  goods: z.object({ logs: tariff, lumber: tariff }).readonly(),
+}).readonly().parse({
+  version: 2, dayTicks: 880, wagonCapacity: 2, startingGrant: 1000, dailyGrant: 90,
+  millPrice: 260, enginePrice: 440, wagonPrice: 175, trackPerM: 10, upkeep: 24, upkeepPerWagon: 8,
+  resalePercent: 75, transferTicks: 16, growthTicks: 110, consumptionTicks: 74, processTicks: 32, supplyTimeout: 44,
+  engines: {
+    chestnut: { name: 'Chestnut', speed: 3400, acceleration: 110, costPerM: 1, maxWagons: 2, guard: true },
+    kestrel: { name: 'Kestrel', speed: 3950, acceleration: 128, costPerM: 2, maxWagons: 1, guard: false },
+  },
+  // Survey control points are millimetres. Some handles extend past the
+  // edge of the plinth, while the fitted rails stay inside the border.
+  relief: {
+    south: { berth: [-8750, -6950], curves: [
+      [[-12400, -900], [-12400, -1700], [-15800, -6950], [-9380, -6950]],
+      [[-9380, -6950], [-8300, -6950], [-7500, -6950], [-6300, -6950]],
+      [[-6300, -6950], [-3300, -6950], [-3100, -5250], [-2050, -5250]],
+    ] },
+    north: { berth: [5450, 3490], curves: [
+      [[12400, 1000], [12400, 3160], [8670, 3490], [6600, 3490]],
+      [[6600, 3490], [5290, 3490], [4200, 3490], [2900, 3490]],
+      [[2900, 3490], [900, 3490], [400, 5100], [-1600, 5100]],
+    ] },
+  },
+  stores: { forest: 8, mill: 12, orders: 10, market: 24 },
+  sites: {
+    meadow: { name: 'Brook Meadow', anchor: 'bend', x: 8000, y: -7350 },
+    orchard: { name: 'Orchard Bank', anchor: 'east', x: 4650, y: -7350 },
+    hollow: { name: 'Hollow Hill', anchor: 'hill', x: -10580, y: 7240 },
+  },
+  goods: {
+    logs: { base: 40, demand: 8, completion: 0, factor: 2 },
+    lumber: { base: 72, demand: 16, completion: 24, factor: 4 },
+  },
+})
+export const millSites = Object.keys(freight.sites) as Site[]
+export const stopNames: Record<Stop, string> = { alder: 'Alderbrook', mill: 'Sawmill', pine: 'Pine Ridge' }
+export const order: readonly Stop[] = ['alder', 'mill', 'pine']
+export const rulesHash = fingerprint([table, freight])
+export const resale = (amount: number) => Math.floor(amount * freight.resalePercent / 100)
+export const trackPrice = (length: number) => Math.round(length * freight.trackPerM / 1000)

@@ -1,6 +1,7 @@
 import { Box3, Frustum, Matrix4, Scene, Vector3, type Mesh } from 'three'
 import { gap } from '../../src/sim/network.ts'
-import { depart, pose, tick, wheels, type Run } from '../../src/sim/motion.ts'
+import { pose, wheels } from '../../src/sim/motion.ts'
+import { depart, tick, type Run } from './trip.ts'
 import { Session } from '../../src/session/session.ts'
 import { Track, railHeight } from '../../src/render/track.ts'
 import { LayerBatch, readStack } from '../../src/render/stack.ts'

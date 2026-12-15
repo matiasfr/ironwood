@@ -1,0 +1,302 @@
+[
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 1920,
+    "height": 1080,
+    "dpr": 1,
+    "speed": 1,
+    "plan": "baseline",
+    "build": "ironwood-b/0.2.0",
+    "seed": 1830,
+    "contentHash": "7e9cf10c",
+    "seconds": 43.968,
+    "frames": 1156,
+    "fps": 26.3,
+    "p95Ms": 47,
+    "maxMs": 52,
+    "over50": 4,
+    "states": [
+      "platform",
+      "loading",
+      "moving",
+      "unloading",
+      "supply"
+    ],
+    "hash": "450044fd",
+    "units": {
+      "logs": 4,
+      "lumber": 2
+    },
+    "net": 382,
+    "closingCash": 1055,
+    "valuation": "1261",
+    "observation": "Chestnut left Alderbrook full twice. The last load held 2 bundles and left 6 logs waiting.",
+    "nextMorning": [
+      {
+        "id": "chestnut",
+        "wagons": 1,
+        "next": "pine",
+        "activity": "moving",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 17914,
+        "reserved": "bridge",
+        "cargo": "lumber",
+        "bundles": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 1210,
+    "height": 748,
+    "dpr": 2,
+    "speed": 4,
+    "plan": "opposing",
+    "build": "ironwood-b/0.2.0",
+    "seed": 1830,
+    "contentHash": "7e9cf10c",
+    "seconds": 10.991,
+    "frames": 149,
+    "fps": 13.6,
+    "p95Ms": 80,
+    "maxMs": 94,
+    "over50": 148,
+    "states": [
+      "loading",
+      "queued",
+      "moving",
+      "unloading",
+      "supply",
+      "traffic"
+    ],
+    "hash": "634d97bb",
+    "units": {
+      "logs": 6,
+      "lumber": 2
+    },
+    "net": 309,
+    "closingCash": 542,
+    "valuation": "1249",
+    "observation": "Kestrel waited 6.1 s for Brook bridge. Both trains share this stretch until the last wagon clears.",
+    "nextMorning": [
+      {
+        "id": "chestnut",
+        "wagons": 1,
+        "next": "mill",
+        "activity": "supply",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 13317,
+        "reserved": "bridge",
+        "wait": {
+          "reason": "supply",
+          "ticks": 11,
+          "count": 0
+        },
+        "cargo": "lumber",
+        "bundles": 1
+      },
+      {
+        "id": "kestrel",
+        "wagons": 1,
+        "next": "pine",
+        "activity": "moving",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 31111,
+        "reserved": "tunnel",
+        "cargo": "lumber",
+        "bundles": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 640,
+    "height": 360,
+    "dpr": 2,
+    "speed": 4,
+    "plan": "improved",
+    "build": "ironwood-b/0.2.0",
+    "seed": 1830,
+    "contentHash": "7e9cf10c",
+    "seconds": 10.982,
+    "frames": 291,
+    "fps": 26.5,
+    "p95Ms": 47,
+    "maxMs": 55,
+    "over50": 1,
+    "states": [
+      "loading",
+      "moving",
+      "unloading",
+      "supply"
+    ],
+    "hash": "c75ef782",
+    "units": {
+      "logs": 4,
+      "lumber": 4
+    },
+    "net": 631,
+    "closingCash": 1129,
+    "valuation": "2302",
+    "observation": "Two open wagons carried 4 bundles per full load. Pine Ridge received 4 bundles of lumber.",
+    "nextMorning": [
+      {
+        "id": "chestnut",
+        "wagons": 2,
+        "next": "mill",
+        "activity": "moving",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 11194,
+        "reserved": "bridge",
+        "cargo": "logs",
+        "bundles": 4
+      }
+    ],
+    "errors": []
+  },
+  {
+    "browser": "chromium",
+    "version": "160.0.8195.19",
+    "width": 1920,
+    "height": 1080,
+    "dpr": 1,
+    "speed": 4,
+    "plan": "baseline",
+    "build": "ironwood-b/0.2.0",
+    "seed": 1830,
+    "contentHash": "7e9cf10c",
+    "seconds": 10.883,
+    "frames": 639,
+    "fps": 58.7,
+    "p95Ms": 16.8,
+    "maxMs": 216.6,
+    "over50": 1,
+    "states": [
+      "loading",
+      "moving",
+      "unloading",
+      "supply"
+    ],
+    "hash": "450044fd",
+    "units": {
+      "logs": 4,
+      "lumber": 2
+    },
+    "net": 382,
+    "closingCash": 1055,
+    "valuation": "1261",
+    "observation": "Chestnut left Alderbrook full twice. The last load held 2 bundles and left 6 logs waiting.",
+    "nextMorning": [
+      {
+        "id": "chestnut",
+        "wagons": 1,
+        "next": "pine",
+        "activity": "moving",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 17914,
+        "reserved": "bridge",
+        "cargo": "lumber",
+        "bundles": 2
+      }
+    ],
+    "errors": []
+  },
+  {
+    "browser": "firefox",
+    "version": "162.0",
+    "width": 1366,
+    "height": 768,
+    "dpr": 1,
+    "speed": 4,
+    "plan": "opposing",
+    "build": "ironwood-b/0.2.0",
+    "seed": 1830,
+    "contentHash": "7e9cf10c",
+    "seconds": 11.01,
+    "frames": 436,
+    "fps": 39.6,
+    "p95Ms": 31.58,
+    "maxMs": 32.02,
+    "over50": 0,
+    "states": [
+      "loading",
+      "queued",
+      "moving",
+      "unloading",
+      "supply",
+      "traffic"
+    ],
+    "hash": "634d97bb",
+    "units": {
+      "logs": 6,
+      "lumber": 2
+    },
+    "net": 309,
+    "closingCash": 542,
+    "valuation": "1249",
+    "observation": "Kestrel waited 6.1 s for Brook bridge. Both trains share this stretch until the last wagon clears.",
+    "nextMorning": [
+      {
+        "id": "chestnut",
+        "wagons": 1,
+        "next": "mill",
+        "activity": "supply",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 13317,
+        "reserved": "bridge",
+        "wait": {
+          "reason": "supply",
+          "ticks": 11,
+          "count": 0
+        },
+        "cargo": "lumber",
+        "bundles": 1
+      },
+      {
+        "id": "kestrel",
+        "wagons": 1,
+        "next": "pine",
+        "activity": "moving",
+        "order": [
+          "alder",
+          "mill",
+          "pine"
+        ],
+        "distanceMm": 31111,
+        "reserved": "tunnel",
+        "cargo": "lumber",
+        "bundles": 2
+      }
+    ],
+    "errors": []
+  }
+]

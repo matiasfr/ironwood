@@ -1,0 +1,11 @@
+# Three courses of sawn pine boards with dark rope and painted bands.
+units("m")
+_batten = box(1.43,0.215,0.145,z0=0) | bevel(vertical,0.023,segs=1)
+planks = _batten | move(0,-0.244,0) | pattern_linear(3,step=(0,0.244,0))
+  | pattern_linear(2,step=(0,0,0.372)) | mat("pine",color=(1,0.80,0.49))
+mid = _batten | move(0,-0.244,0.186) | pattern_linear(3,step=(0,0.244,0))
+  | mat("amber",color=(0.91,0.56,0.22))
+strap = box(0.099,0.739,0.558,z0=0) | move(-0.442,0,0)
+  | pattern_linear(2,step=(0.884,0,0)) | mat("bindings",color=(0.12,0.34,0.36))
+tag = box(0.186,0.151,0.045,at=(-0.442,0,0.578))
+  | mat("makers_mark",color=(0.98,0.44,0.095))

@@ -3,8 +3,10 @@ import { type Mode, modeNames } from '../input/editor.ts'
 import { MapLayer } from './map.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Drawer } from './panels.tsx'
+import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, stopDetails } from './working.tsx'
+import { freight } from '../content/freight.ts'
 import { stationInfo } from '../content/table.ts'
-import { journeyText, stationState } from '../session/journey.ts'
+import { stationState } from '../session/journey.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
@@ -18,6 +20,18 @@ export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
 function Planning({ game }: { game: Controls }) {
   const e = game.editor, s = game.session
   const preview = e.preview
+  if (game.site) {
+    const site = freight.sites[game.site]
+    return <nav class="dock plaque edit-dock plot-dock" aria-label="Sawmill placement">
+      <Tool icon="close" label="Cancel placement" run={() => game.cancelSite()}/>
+      <Tool icon="previous" label="Previous site" run={() => game.stepSite(-1)}/>
+      <span class="plot-choice"><b>{site.name}</b>
+        <small>{s.state.mill ? 'Free to move' : 'Build · ' + money(freight.millPrice)}</small></span>
+      <Tool icon="chevron" label="Next site" run={() => game.stepSite(1)}/>
+      <Tool icon="check" label="Confirm sawmill" text={s.state.mill ? 'Confirm' : 'Build'}
+        disabled={!!game.siteError} run={() => game.confirmSite()} extra="confirm"/>
+    </nav>
+  }
   if (e.ambiguous.length) return <div class="dock plaque pick-list">
     <span>Which track?</span>
     {e.ambiguous.map(edge => <button class="choice" key={edge.id} onClick={() => e.inspect(edge)}>{edge.name}</button>)}
@@ -25,10 +39,12 @@ function Planning({ game }: { game: Controls }) {
   </div>
   if (e.edit && preview) {
     const remove = e.edit.kind === 'remove'
+    const price = preview.ok && <small>{preview.price ? (preview.price > 0 ? money(preview.price) :
+      cashDelta(-preview.price) + ' refund') : 'No charge'}</small>
     const bend = e.edit.kind !== 'remove' ? e.edit.bend : 0
     return <div class="dock plaque edit-dock">
       <Tool icon="close" label="Cancel edit" run={() => e.cancel()}/>
-      {remove ? <span class="length">{e.curve?.name}</span> : <>
+      {remove ? <span class="length">{e.curve?.name}{price}</span> : <>
         <Tool icon="previous" label="Nudge left" run={() => { e.nudge(-1); game.frameEdit() }}/>
         <button class="bend" onClick={() => {
           if (e.handle !== 'bend') { e.handle = 'bend'; game.updateUI() }
@@ -39,31 +55,40 @@ function Planning({ game }: { game: Controls }) {
           <small>{e.handle === 'bend' ? 'Bend' : 'End point'}</small>
         </button>
         <Tool icon="chevron" label="Nudge right" run={() => { e.nudge(1); game.frameEdit() }}/>
-        {e.curve && <span class="length">{(e.curve.length / 1000).toFixed(1)} m</span>}
+        {e.curve && <span class="length">{(e.curve.length / 1000).toFixed(1)} m{price}</span>}
       </>}
       <Tool icon={remove ? 'remove' : 'check'} label={remove ? 'Confirm removal' : 'Confirm track'}
         text={remove ? 'Remove' : 'Confirm'} run={() => e.confirm()} disabled={!preview.ok} extra={'confirm' + (remove ? ' danger' : '')}/>
     </div>
   }
-  return <nav aria-label="Track tools" class="dock plaque">
+  return <nav aria-label="Track tools" class="dock plaque planning-dock">
     {(['view', 'build'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
     <Tool icon="junction" label="Add junction" text="Junction" extra="junction-tool" run={() => game.junction()}/>
     {(['adjust', 'remove'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
     <i/>
+    <Tool icon="mill" label={s.state.mill ? 'Move sawmill' : 'Place sawmill'} text="Sawmill"
+      extra={s.routes.length && !s.state.mill ? 'next-step' : ''} run={() => game.siteMill()}/>
+    <Tool icon="train" label="Train orders" text="Orders" run={() => game.togglePanel('orders')}/>
+    <i/>
     <Tool icon="undo" label="Undo" disabled={!s.canUndo} run={() => game.history('undo')}/>
     <Tool icon="redo" label="Redo" disabled={!s.canRedo} run={() => game.history('redo')}/>
-    <Tool icon="reset" label="Reset railway" disabled={s.plan === s.initial.plan} run={() => game.history('reset')}/>
+    <Tool icon="reset" label="Reset railway" disabled={s.revision === s.initial} run={() => game.history('reset')}/>
   </nav>
 }
 
-const complete = 'Circuit complete · Back at Alderbrook'
 function status(game: Controls) {
   const e = game.editor, s = game.session
-  if (!s.planning) return journeyText(s)
+  if (s.completed) return 'Sunset · Day ' + s.state.day
+  if (game.site) {
+    if (game.siteError) return game.siteError
+    const rate = rates(game.site)
+    return 'Mill site · ' + money(rate.logs) + ' per log · ' + money(rate.lumber) + ' per bundle'
+  }
   if (e.note) return e.note
   if (e.preview && !e.preview.ok) return e.preview.reason
+  if (e.preview?.ok && e.preview.affected.length) return e.preview.affected.join(' · ')
   if (e.edit?.kind === 'remove') return 'Remove this section?'
   if (e.edit && e.handle !== 'bend') return e.handle === 'from' ? 'Move the starting point' : 'Move the end point'
   if (e.edit) return 'Adjust the bend, then confirm'
@@ -71,20 +96,21 @@ function status(game: Controls) {
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
-  if (s.completed) return complete
-  if (s.routes.length) return 'Circuit ready · Pull the lever'
+  if (s.routes.length && !s.state.mill) return 'Place a sawmill · ' + money(freight.millPrice)
+  if (s.routes.length) return s.issue ?? 'Circuit ready · Pull the lever'
   return 'Connect the two track ends'
 }
 
 function Lever({ game, unlocked }: { game: Controls; unlocked: boolean }) {
   const s = game.session
-  const ready = s.routes.length && !game.editor.pending
-  const label = s.planning ? 'Dispatch' : s.phase === 'paused' ? 'Resume' : 'Pause'
+  const ready = !s.issue && !game.editor.pending && !game.site
+  const label = s.planning ? 'Dispatch' : s.completed ? 'Next day' : s.phase === 'paused' ? 'Resume' : 'Pause'
+  const hint = game.site ? 'Choose site' : !s.routes.length ? 'Track open' : !s.state.mill ? 'Mill needed' : 'Check plan'
   return <button class={'lever plaque ' + (!s.planning ? 'pulled' : ready ? 'ready' : 'locked') + (unlocked && ready ? ' unlocked' : '')}
     onClick={() => game.dispatch()} aria-label={label} aria-disabled={s.planning && !ready}
-    title={s.planning && !ready ? 'Complete the circuit to dispatch' : label + ' (' + keyName(game.bindings.dispatch) + ')'}>
+    title={s.planning && !ready ? s.issue ?? 'Confirm your edit' : label + ' (' + keyName(game.bindings.dispatch) + ')'}>
     <span class="escutcheon" aria-hidden="true"><span class="channel"/><span class="arm"><i/></span><span class="pivot"/></span>
-    <span class="lever-caption"><strong>{label}</strong><small>{s.planning ? ready ? 'Ready' : 'Track open' : 'Viewing'}</small></span>
+    <span class="lever-caption"><strong>{label}</strong><small>{s.planning ? ready ? 'Ready' : hint : s.completed ? 'Plan' : 'Viewing'}</small></span>
   </button>
 }
 
@@ -99,7 +125,7 @@ function StationPlaque({ game }: { game: Controls }) {
   return <section class={'station-plaque plaque ' + info.stop} aria-label={info.name + ' station'}>
     <header>
       <span class="station-crest"><Icon name="station" size={20}/></span>
-      <div><h2>{info.name}</h2><small>{info.subtitle}</small></div>
+      <div><h2>{info.name}</h2><small>{stopDetails(s, info.stop)}</small></div>
       <button class="station-close" aria-label={'Close ' + info.name + ' plaque'} title="Close"
         onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
     </header>
@@ -111,7 +137,7 @@ function StationPlaque({ game }: { game: Controls }) {
       <Tool icon="peek" label="Peek inside" text="Peek" active={game.world.peek[id]} run={() => game.peek(id)}/>
       <Tool icon="bell" label="Ring bell" text="Bell" run={() => game.ring(id)}/>
       {s.routes.length
-        ? <Tool icon="follow" label="Follow Chestnut" text="Follow" active={game.view.follow} run={() => game.follow()}/>
+        ? <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} text="Follow" active={game.view.follow} run={() => game.follow()}/>
         : <Tool icon="build" label="Show gap" text="Show gap" run={() => game.showGap()}/>}
     </div>
   </section>
@@ -119,43 +145,53 @@ function StationPlaque({ game }: { game: Controls }) {
 
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
-  const warning = e.preview && !e.preview.ok
+  const warning = (e.preview && !e.preview.ok) || game.siteError
+  const active = !s.planning && !s.completed
+  const siteStep = s.planning && !game.site && !e.pending && !!s.routes.length && !s.state.mill && e.mode === 'view'
   const text = status(game)
   const unlocked = game.flourish?.kind === 'complete'
   return <>
     <span id="instructions" class="sr">{keyName(game.bindings.snap)} cycles snap points. Enter selects each end, then confirms.{' '}
       {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape cancels.{' '}
-      {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
+      {keyName(game.bindings.mill)} previews a mill. Use the arrows and Enter to place it.{' '}
+      {keyName(game.bindings.orders)} edits train orders. {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
     <MapLayer game={game}/>
     <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>Willowmere · 1830</small></div></header>
+    <Accounts session={s}/>
     <nav class="menus plaque" aria-label="Table menu">
+      {s.paper && !s.completed && <Tool icon="receipt" label="Last receipt" run={() => game.togglePanel('receipt')}/>}
       <Tool icon="search" label="Find on map" text="Find" extra="find" run={() => game.togglePanel('network')}/>
       <Tool icon={!game.sound.available || game.sound.muted ? 'mute' : 'sound'} disabled={!game.sound.available}
         label={!game.sound.available ? 'Sound unavailable' : game.sound.muted ? 'Unmute' : 'Mute'} run={() => game.mute()}/>
       <Tool icon="help" label="How to play" run={() => game.togglePanel('help')}/>
       <Tool icon="settings" label="Settings" run={() => game.togglePanel('settings')}/>
     </nav>
-    <div class={'objective' + (warning ? ' warning' : '')}>
-      <Icon name={warning ? 'close' : s.planning ? e.pending || !s.routes.length ? 'build' : 'check' : 'train'} size={20}/>
-      <span role="status" aria-live="polite">{text}</span>
+    {active ? <TrainTicket game={game}/> : <div class={'objective' + (warning ? ' warning' : '')}>
+      <Icon name={warning ? 'close' : s.completed ? 'clock' : game.site || siteStep ? 'mill' :
+        e.pending || !s.routes.length ? 'build' : s.issue ? 'stop' : 'check'} size={20}/>
+      {siteStep ? <button class="site-step" onClick={() => game.siteMill()}><span role="status" aria-live="polite">{text}</span>
+        <Icon name="chevron" size={13}/></button> : <span role="status" aria-live="polite">{text}</span>}
+      {s.completed && <button class="route-choice" aria-label="View receipt" onClick={() => game.togglePanel('receipt')}>
+        <Icon name="receipt" size={16}/>Receipt
+      </button>}
       {e.start !== undefined && !e.edit && <button onClick={() => e.cancel()} aria-label="Cancel start"><Icon name="close" size={17}/></button>}
-      {s.planning && !e.pending && s.routes.length > 1 &&
-        <button class="route-choice" onClick={() => s.choose((s.choice + 1) % s.routes.length)}>
+      {s.planning && !game.site && !e.pending && s.routes.length > 1 &&
+        <button class="route-choice" onClick={() => game.chooseRoute((s.choice + 1) % s.routes.length)}>
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}
-      {game.offer && text === complete && <>
+      {game.offer && !game.site && !s.issue && !e.pending && e.mode === 'view' && <>
         <button class="route-choice another" onClick={() => game.another()}>
           Try another line<Icon name="chevron" size={15}/>
         </button>
         <button class="dismiss-offer" aria-label="Dismiss suggestion" title="Dismiss"
           onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>
       </>}
-    </div>
+    </div>}
     <StationPlaque game={game}/>
     <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
       onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
     <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">
-      <Tool icon="follow" label="Follow Chestnut" active={v.follow} run={() => game.follow()}/>
+      <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} active={v.follow} run={() => game.follow()}/>
       <Tool icon="fit" label="Fit table" run={() => game.home()}/>
       <Tool icon="lantern" label="Dusk lamps" active={game.world.dusk} run={() => game.dusk()}/>
       <i/>
@@ -167,16 +203,18 @@ export function Interface({ game }: { game: Controls }) {
       <Tool icon="right" label="Rotate right" run={() => game.rotate(1)}/>
     </nav>
     {s.planning ? <Planning game={game}/> : <nav class="dock plaque playback" aria-label="Playback">
+      <Clock ticks={s.ticks}/><i/>
       <Tool icon="follow" label="Follow train" text="Follow" active={v.follow} run={() => game.follow()}/>
-      <i/>
+      <ServiceToggle game={game}/>
+      <Tool icon="receipt" label="Inspect train orders" text="Manifest" run={() => game.togglePanel('orders')}/>
+      {!s.completed && <><i/>
       {([1, 2, 4] as const).map(n => <button key={n} class="tool" aria-pressed={s.speed === n}
         title={n + '× speed'} onClick={() => s.setSpeed(n)}>{n}×</button>)}
       <i/>
-      <Tool icon="end" label="End run" text="End run" run={() => s.end()}/>
-      <progress value={s.run?.distance} max={s.run?.route.length} aria-label="Circuit progress"/>
+      <progress value={s.ticks} max={freight.dayTicks} aria-label="Working day progress"/></>}
     </nav>}
     <Lever game={game} unlocked={unlocked}/>
-    {game.panel && <Drawer game={game} panel={game.panel}/>}
+    {game.panel && <Drawer key={game.panel} game={game} panel={game.panel}/>}
     {game.lost && <div class="loading plaque" role="alert">Graphics paused. Restoring the table…</div>}
   </>
 }

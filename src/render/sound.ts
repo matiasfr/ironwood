@@ -133,6 +133,8 @@ export class RailwaySound {
         this.play('bell')
         break
       case 'track': this.play('track'); break
+      case 'load': this.play('timber', .87); break
+      case 'delivery': this.play('bell', .42, 1.3); break
       default: this.play('switch')
     }
   }
@@ -143,10 +145,12 @@ export class RailwaySound {
   }
 
   update(session: Session, scale: number) {
-    if (this.muted || !this.unlocked || session.phase !== 'running' || !session.run?.speed) return
+    if (this.muted || !this.unlocked || session.phase !== 'running') return
+    const moving = session.trains.find(t => t.speed > 0)
+    if (!moving) return
     const now = this.context?.currentTime ?? performance.now() / 1000
     if (now - this.lastSound < .04) return
-    const d = session.distance
+    const d = session.mileage(moving)
     const proximity = clamp(scale / 70, .4, 1)
     const tie = Math.floor(d / 1160), pulse = Math.floor(d / 754)
     const rate = Math.sqrt(session.speed)

@@ -4,6 +4,8 @@ import { World } from './render/world.ts'
 import { Controls } from './input/controls.ts'
 import { Interface } from './ui/interface.tsx'
 import './ui/table.css'
+import './ui/freight.css'
+import './ui/enamel.css'
 
 function App() {
   const board = useRef<HTMLCanvasElement>(null)
@@ -23,7 +25,7 @@ function App() {
   return <main class={game?.reduced ? 'reduced' : ''} style={{ '--ui': game?.scale ?? 1 }}>
     <canvas ref={board} class={'board ' + (game?.editor.mode ?? '')} tabIndex={0}
       aria-label="Willowmere railway table" aria-describedby="instructions">
-      The railway needs WebGL 2. Find on map lists the stations, tracks and train.
+      The railway needs WebGL 2. Find on map lists the stations, tracks and trains.
     </canvas>
     {game ? <Interface game={game}/> :
       <section class="loading plaque" role="status">

@@ -38,7 +38,7 @@ def waiting_room(out, ridge):
 
 
 def detail(name, voxels, scale):
-    if name not in ("station", "ridge", "open", "van"):
+    if name not in ("station", "ridge", "open", "van", "mill", "market", "camp", "logs", "lumber"):
         return voxels
     out = voxels.copy()
     z, y, x = np.indices(out.shape[:3])
@@ -68,6 +68,20 @@ def detail(name, voxels, scale):
         for dx, dz in ((0, 0), (-1, 1), (-2, 1), (1, 1), (2, 2), (3, 2)):
             out[centre + dz, row:row + 2, mid + dx] = [62, 42, 32, 255]
         waiting_room(out, name == "ridge")
+    if name in ("camp", "mill", "market"):
+        # Alternate courses and moss or patina on three distinct roof materials.
+        threshold = {"camp": 1.17, "mill": 1.94, "market": 1.53}[name]
+        roofs = {"camp": (g > r) & (g > b), "mill": (b > r * 1.5) & (b > g),
+                 "market": (r > g * 1.8) & (r > b * 2)}
+        roof = (z >= scale * threshold) & roofs[name]
+        seam = ((x + 3 * (z // 3 % 2)) % 6 == 0) | (z % 3 == 0)
+        value = np.where(seam, 0.81, 1.09)
+        rgb[roof] = np.clip(rgb[roof] * value[roof, None], 0, 255)
+        boards = (z < scale * threshold) & (r > 1.45 * g) & (r < 235) & (z % 4 == 0)
+        rgb[boards] = rgb[boards] * 0.86
+    if name in ("logs", "lumber"):
+        streak = ((x // 6 + y * 13 + z * 5) % 7 == 0) & (r > 1.18 * g)
+        rgb[streak] = rgb[streak] * 0.84
     if name == "open":
         wood = (z >= 12) & (r > 1.8 * g)
         line = ((x // 3 + y * 17 + z * 7) % 9 == 0)

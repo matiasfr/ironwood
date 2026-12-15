@@ -1,0 +1,66 @@
+import { freight, stopNames } from '../content/freight.ts'
+import type { Controls } from '../input/controls.ts'
+import { goodsLabel, seconds, type Receipt } from '../sim/receipt.ts'
+import { Crest, Icon } from './icons.tsx'
+import { cashDelta, clockTime, money, number, signed } from './working.tsx'
+
+function Consignments({ paper }: { paper: Receipt }) {
+  return <details class="consignments">
+    <summary><Icon name="receipt" size={18}/> Consignment book <span>{paper.trace.length}<span class="unit"> {paper.trace.length === 1 ? 'delivery' : 'deliveries'}</span></span></summary>
+    <p>Each delivery pays once. Subtract that engine’s costs since its previous payment, then multiply a positive margin
+      by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber. Losses count once.</p>
+    {paper.engines.map(t => <div key={t.id} class="engine-entry">
+      <b>{t.name} · {(t.distance / 1000).toFixed(1)} m</b>
+      <span>{money(t.running)} running · {cashDelta(t.net)} before upkeep</span>
+      <small>Waits · {seconds(t.bridge + t.tunnel)} traffic · {seconds(t.queued)} platform · {seconds(t.supply)} supply</small>
+    </div>)}
+    {paper.trace.map(({ delivery: d, running, valuation }) => <div class="consignment" key={d.id}>
+      <strong>{clockTime(d.tick)} · {freight.engines[d.engine].name} → {stopNames[d.to]}</strong>
+      <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
+      <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
+        {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
+      <small>Alderbrook · {d.lot.paid.join(' → ')}</small>
+    </div>)}
+    <p>Remaining running costs {money(paper.unallocated)} and shared upkeep {money(paper.upkeep)} count once.</p>
+  </details>
+}
+
+export function ReceiptSlip({ game }: { game: Controls }) {
+  const s = game.session, paper = s.paper!
+  return <div class="slip">
+    <div class="masthead">
+      <Crest/>
+      <div><strong>Ironwood Railway</strong><small>Willowmere division · 1830</small></div>
+      <span aria-hidden="true" class="postmark">Day<b>{paper.day}</b></span>
+    </div>
+    <div class="bill">
+      <div class="accounts-heading">
+        <h2 id="drawer-title">Day {paper.day} receipt</h2><span>{freight.sites[paper.site].name}<span class="unit"> mill</span></span>
+      </div>
+      <dl class="charges">
+        <div><dt><Icon name="logs" size={17}/> Logs to sawmill × {paper.units.logs}</dt><dd>{money(paper.freight.logs)}</dd></div>
+        <div><dt><Icon name="lumber" size={17}/> Lumber to town × {paper.units.lumber}</dt><dd>{money(paper.freight.lumber)}</dd></div>
+        <div class="sum"><dt>Freight receipts</dt><dd>{money(paper.revenue)}</dd></div>
+        <div><dt>Running expenses</dt><dd>{money(-paper.running)}</dd></div>
+        <div><dt>Shared upkeep</dt><dd>{money(-paper.upkeep)}</dd></div>
+      </dl>
+    </div>
+    <div class="result">
+      <div class="receipt-totals">
+        <div><span><Icon name="cash" size={19}/> Net cash</span><b>{cashDelta(paper.net)}</b>
+          <small>{money(paper.closingCash)} on hand</small></div>
+        <div><span><Icon name="valuation" size={19}/><span>Valuation<span class="unit"> change</span></span></span><b>{signed(paper.valuation)}</b>
+          <small>{number(paper.closingValue)} cumulative</small></div>
+      </div>
+      <div class="observation">
+        <strong>From the stationmaster</strong><p>{paper.observation}</p>
+      </div>
+    </div>
+    <Consignments paper={paper}/>
+    <div class="receipt-actions">
+      <button class="ink-link" onClick={() => game.togglePanel()}>{s.completed ? 'Inspect table' : 'Close receipt'}</button>
+      {s.completed && <button class="choice" onClick={() => game.nextDay()}>Plan day {paper.day + 1}<Icon name="chevron" size={15}/></button>}
+    </div>
+    {s.completed && <small class="grant">Trains stay in place · {money(freight.dailyGrant)} grant at sunrise</small>}
+  </div>
+}

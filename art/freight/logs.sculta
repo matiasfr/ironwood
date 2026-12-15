@@ -1,0 +1,13 @@
+# One bundle of three pine logs. Ropes, bark and pale end grain.
+units("m")
+_pile = cyl(0.167,1.32,axis=x,segs=12,at=[(0,-0.177,0.168),(0,0.177,0.168),(0,0,0.462)])
+bark = _pile | mat("bark",color=(0.47,0.20,0.075))
+endgrain = cyl(0.137,1.385,axis=x,segs=12,at=[(0,-0.177,0.168),(0,0.177,0.168),(0,0,0.462)])
+  | cut(box(1.321,0.88,1.44)) | mat("cut",color=(1,0.765,0.42))
+heart = cyl(0.057,1.428,axis=x,segs=8,at=[(0,-0.177,0.168),(0,0.177,0.168),(0,0,0.462)])
+  | cut(box(1.383,0.88,1.44)) | mat("core",color=(0.77,0.405,0.14))
+_cord = box(0.083,0.735,0.307,at=(0,0,0.175)) | bevel(vertical,0.018,segs=1)
+  | add(cyl(0.365,0.083,axis=x,segs=12,at=(0,0,0.298)))
+  | cut(box(0.54,0.78,0.22,at=(0,0,-0.107)))
+ropes = _cord | move(-0.411,0,0) | pattern_linear(2,step=(0.822,0,0))
+  | mat("straw",color=(0.98,0.675,0.25))

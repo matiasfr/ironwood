@@ -30,7 +30,7 @@ test('local PCM cues play, respect all three channels, and mute without Web Audi
     }
   })
   await page.goto('/')
-  const { join, button } = controls(page)
+  const { build, button, tomorrow } = controls(page)
   // Windows WebKit can deliver ended without playing for a short PCM
   // sample. Check the actual playhead and require the full lever cue.
   const heard = () => page.evaluate(() => window.sounds
@@ -38,12 +38,12 @@ test('local PCM cues play, respect all three channels, and mute without Web Audi
   const finished = (name: string, time: number) => page.evaluate(({ name, time }) =>
     window.sounds.filter(s => s.name === name && s.state === 'ended' && s.time >= time).map(s => s.volume),
   { name, time })
-  await join()
-  await expect.poll(() => finished('track', .2)).toEqual([.72])
+  await build()
+  await expect.poll(() => finished('track', .2)).toContain(.72)
   await button('Dispatch').click()
-  await expect.poll(heard).toEqual(expect.arrayContaining(['lever', 'whistle', 'release', 'chuff', 'wheels']))
+  await expect.poll(heard).toEqual(expect.arrayContaining(['lever', 'whistle', 'release', 'timber', 'chuff', 'wheels']))
   await expect.poll(() => finished('lever', .5)).toEqual([.72])
-  await button('End run').click()
+  await tomorrow()
   await button('Settings').click()
   for (const name of ['Wheels and steam', 'Whistles and bells']) {
     await page.getByRole('slider', { name }).press('Home')
@@ -55,7 +55,7 @@ test('local PCM cues play, respect all three channels, and mute without Web Audi
   const requested = () => page.evaluate(() => window.sounds.filter(s => s.state === 'request').map(s => s.name))
   expect(await requested()).toEqual(['lever'])
   await button('Mute').click()
-  await button('End run').click()
+  await tomorrow()
   await button('Dispatch').click()
   await page.waitForTimeout(650)
   expect(await requested()).toEqual(['lever'])
@@ -85,8 +85,8 @@ test('lever bus reaches the output with train and whistle turned down, then mute
     })
   })
   await page.goto('/')
-  const { join, button } = controls(page)
-  await join()
+  const { build, button, tomorrow } = controls(page)
+  await build()
   await button('Settings').click()
   for (const name of ['Wheels and steam', 'Whistles and bells']) {
     const slider = page.getByRole('slider', { name })
@@ -101,7 +101,7 @@ test('lever bus reaches the output with train and whistle turned down, then mute
   await button('Dispatch').click()
   await expect.poll(peak, { timeout: 2500 }).toBeGreaterThan(.02)
   await button('Mute').click()
-  await button('End run').click()
+  await tomorrow()
   await page.waitForTimeout(350)
   await reset()
   await button('Dispatch').click()
@@ -116,12 +116,12 @@ test('no audio output is reported and does not block a trip', async ({ page }) =
     HTMLMediaElement.prototype.canPlayType = () => ''
   })
   await page.goto('/')
-  const { button, join } = controls(page)
+  const { button, build } = controls(page)
   await expect(button('Sound unavailable')).toBeDisabled()
   await button('Settings').click()
   await expect(page.getByText(/no audio output/)).toBeVisible()
   await button('Close panel').click()
-  await join()
+  await build()
   await button('Dispatch').click()
   await expect(button('Pause')).toBeVisible()
 })

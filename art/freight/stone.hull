@@ -1,0 +1,1 @@
+stone = load("${outcrop}") | weld(preserve_parts=true) | fix_normals()

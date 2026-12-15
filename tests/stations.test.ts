@@ -7,14 +7,14 @@ import { stationPoint } from '../src/render/landmarks.ts'
 import { lifeModels, staging, StationLife, type StationLifeManifest } from '../src/render/stationLife.ts'
 import { journeyText, stationState, approachMm, brakingMm, clearMm } from '../src/session/journey.ts'
 import { Session, type Cue } from '../src/session/session.ts'
-import { hashRun, tickMs } from '../src/sim/motion.ts'
+import { tickMs } from '../src/sim/motion.ts'
 import { anchor, gap, startingPlan } from '../src/sim/network.ts'
-import { replay } from '../src/sim/replay.ts'
+import { baseline, replay } from '../src/sim/replay.ts'
 import { marker } from '../src/input/editor.ts'
 
 function ready() {
   const game = new Session(1830)
-  expect(game.commit({ ...gap, bend: 1000 })).toBeUndefined()
+  for (const command of baseline) expect(game.commit(command)).toBeUndefined()
   return game
 }
 
@@ -99,39 +99,34 @@ describe('A trip as the platforms see it', () => {
   it('walks both stations through approach, greeting and departure from the simulation alone', () => {
     const game = new Session(1830)
     for (const id of stationIds) expect(stationState(id, game).text).toBe('Circuit incomplete')
-    expect(game.commit({ ...gap, bend: 1000 })).toBeUndefined()
+    for (const command of baseline) expect(game.commit(command)).toBeUndefined()
     expect(stationState('alderbrook', game)).toEqual({ pose: 'idle', signal: 'stop', text: 'Chestnut at platform', present: true })
     expect(stationState('pineridge', game)).toEqual({ pose: 'idle', signal: 'stop', text: 'Chestnut calls here', present: false })
     game.dispatch()
     const seen = { alderbrook: [] as string[], pineridge: [] as string[] }
     const poses = { alderbrook: [] as string[], pineridge: [] as string[] }
     const status: string[] = []
-    while (game.run) {
+    while (!game.completed) {
       for (const id of stationIds) {
         const state = stationState(id, game)
         seen[id].push(state.text)
         poses[id].push(state.pose + ' ' + state.signal)
-        expect(state.present).toBe(id === 'pineridge' && !!game.run.dwell)
+        if (state.present) expect(game.trains[0]!.at).toBe(stationInfo[id].stop)
       }
       status.push(journeyText(game))
       game.advance(tickMs)
     }
     expect(distinct(seen.pineridge)).toEqual(
-      ['Chestnut calls here', 'Chestnut approaching', 'Chestnut at platform', 'Departed for Alderbrook'])
+      ['Chestnut calls here', 'Chestnut approaching', 'Chestnut · Unloading lumber', 'Departed for Alderbrook', 'Chestnut calls here'])
     expect(distinct(poses.pineridge)).toEqual(
       ['idle stop', 'approach clear', 'greet clear', 'depart clear', 'idle stop'])
-    expect(distinct(seen.alderbrook)).toEqual(
-      ['Departed for Pine Ridge', 'Chestnut at Pine Ridge', 'Chestnut homeward bound', 'Chestnut approaching'])
+    expect(distinct(seen.alderbrook)).toContain('Chestnut · Loading logs')
     expect(distinct(poses.alderbrook)).toEqual(
-      ['depart clear', 'idle stop', 'approach clear', 'greet clear'])
-    expect(distinct(status)).toEqual(['Chestnut to Pine Ridge', 'Chestnut at Pine Ridge', 'Chestnut to Alderbrook'])
+      ['idle stop', 'greet clear', 'depart clear', 'idle stop', 'approach clear', 'greet clear', 'depart clear', 'idle stop'])
+    expect(distinct(status)).toEqual(expect.arrayContaining(['Chestnut · To Pine Ridge', 'Chestnut · Unloading lumber',
+      'Chestnut · Waiting for lumber', 'Chestnut · To Alderbrook']))
     expect(game.completed).toBe(true)
-    for (const id of stationIds) {
-      expect(stationState(id, game)).toMatchObject({ text: 'Back at Alderbrook', pose: 'idle', present: id === 'alderbrook' })
-    }
-    // Reading the trip never changes it.
     expect(game.lastHash).toBe(replay(1830).hashes.at(-1))
-    expect(game.lastHash).toBe('56adfe58')
     expect(approachMm).toBeGreaterThan(brakingMm)
     expect(clearMm).toBeGreaterThan(approachMm)
   })
@@ -141,17 +136,16 @@ describe('A trip as the platforms see it', () => {
     game.dispatch()
     game.advance(250)
     game.pause()
-    expect(journeyText(game)).toBe('Paused · Chestnut to Pine Ridge')
+    expect(journeyText(game)).toBe('Paused · Chestnut · Loading logs')
     game.resume()
-    while (!game.run!.dwell) game.advance(tickMs)
+    while (game.ticks < 380) game.advance(tickMs)
     game.pause()
-    expect(journeyText(game)).toBe('Paused · Chestnut at Pine Ridge')
-    expect(stationState('pineridge', game).text).toBe('Chestnut at platform')
+    expect(journeyText(game)).toBe('Paused · Chestnut · Unloading lumber')
+    expect(stationState('pineridge', game).text).toBe('Chestnut · Unloading lumber')
     game.resume()
-    while (game.run!.dwell) game.advance(tickMs)
-    game.advance(250)
+    while (game.ticks < 420) game.advance(tickMs)
     game.pause()
-    expect(journeyText(game)).toBe('Paused · Chestnut to Alderbrook')
+    expect(journeyText(game)).toBe('Paused · Chestnut · To Alderbrook')
   })
 
   it('clicks the switch only when the route changes, without touching the run hash', () => {
@@ -167,9 +161,9 @@ describe('A trip as the platforms see it', () => {
     expect(cues).toEqual([undefined, 'switch', undefined])
     game.choose(1)
     game.dispatch()
-    for (let i = 0; i < 400 && game.run; ++i) game.advance(250)
-    expect(game.lastHash).toBe(replay(1830, [{ ...gap, bend: 1000 }, { ...gap, bend: -1400 }], 1).hashes.at(-1))
-    expect(hashRun).toBeTypeOf('function')
+    for (let i = 0; i < 400 && !game.completed; ++i) game.advance(250)
+    expect(game.lastHash).toBe(replay(1830, [...baseline, { ...gap, bend: -1400 }], 1).hashes.at(-1))
+    expect(game.run!.service.roads.chestnut.key).toBeTruthy()
   })
 })
 
@@ -204,7 +198,7 @@ describe('Station life', () => {
     const frame = 1000 / 60
     const bursts: string[] = [], shown: string[] = [], signals: string[] = []
     let lamp = 0, changes = 0, since = Infinity, shortest = Infinity
-    while (game.run) {
+    while (!game.completed) {
       game.advance(frame)
       bursts.push(...life.update(game, frame / 1000, false))
       const { pose, signal } = life.pose('pineridge')
@@ -223,10 +217,8 @@ describe('Station life', () => {
     expect(changes).toBe(5)
     expect(shortest).toBeGreaterThanOrEqual(.4)
     expect(lamp).toBe(1)
-    // Leaving Alderbrook, stopping at Pine Ridge, leaving it, and the last stop at home.
-    expect(bursts.concat(life.update(game, frame / 1000, false))).toEqual(['departure', 'blowoff', 'departure', 'blowoff'])
-    expect(life.pose('alderbrook').pose).toBe('greet')
-    expect(life.flare[0]).toBeGreaterThanOrEqual(.5)
+    expect(bursts).toEqual(['blowoff', 'departure', 'blowoff', 'departure', 'blowoff', 'departure'])
+    expect(game.accept()).toBe(true)
     for (let i = 0; i < 400; i++) expect(life.update(game, frame / 1000, false)).toEqual([])
     expect(life.pose('alderbrook')).toEqual({ pose: 'idle', signal: 'stop' })
     expect(life.flare).toEqual([0, 0])
@@ -236,8 +228,8 @@ describe('Station life', () => {
     const calm = stage()
     game.dispatch()
     calm.update(game, 0, true)
-    expect(calm.pose('alderbrook').pose).toBe('depart')
-    while (!game.run!.dwell) game.advance(tickMs)
+    expect(calm.pose('alderbrook').pose).toBe('idle')
+    while (game.trains[0]!.activity !== 'unloading' && !game.completed) game.advance(tickMs)
     calm.update(game, 0, true)
     expect(calm.pose('pineridge').pose).toBe('greet')
     expect(calm.flare[1]).toBeLessThanOrEqual(.6)

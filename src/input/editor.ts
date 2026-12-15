@@ -1,7 +1,7 @@
 import { type Point, dist2, mmLength, point, quantize, sub, unit, dot, clamp } from '../sim/geometry.ts'
 import {
-  anchor, type Edge, type Edit, type Target, type Proposal, gap,
-  incident, location, propose, section, minLength, type Plan,
+  anchor, type Edge, type Edit, type Target, gap,
+  incident, location, section, minLength, type Plan,
 } from '../sim/network.ts'
 import { type Session } from '../session/session.ts'
 import { type View } from '../render/camera.ts'
@@ -62,7 +62,7 @@ export class Editor {
   mode: Mode = 'build'
   start?: Target
   edit?: Edit
-  preview?: Proposal
+  preview?: ReturnType<Session['quote']>
   handle: Handle = 'bend'
   cursor?: Point
   hover?: Target
@@ -106,7 +106,7 @@ export class Editor {
     this.cursor = undefined
     this.start = edit.kind === 'build' ? edit.from : undefined
     this.edit = edit
-    this.preview = propose(this.plan, edit)
+    this.preview = this.session.quote(edit)
     this.update()
   }
 
@@ -149,7 +149,7 @@ export class Editor {
       for (const edge of main ? [main, ...candidates.filter(e => e !== main)] : candidates) {
         for (const bend of [-1400, 1400, -1300, 1300]) {
           const edit = { ...gap, from: edge.a, to: edge.b, bend }
-          if (!propose(this.plan, edit).ok) continue
+          if (!this.session.quote(edit).ok) continue
           this.start = edit.from
           this.prepare(edit)
           return

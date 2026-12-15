@@ -1,7 +1,19 @@
 import { parseArgs } from 'node:util'
-import { replay } from '../src/sim/replay.ts'
+import { baseline, improved, opposing, replay } from '../src/sim/replay.ts'
 
-const { values } = parseArgs({ options: { seed: { type: 'string', default: '1830' } } })
+const { values } = parseArgs({ options: {
+  seed: { type: 'string', default: '1830' },
+  plan: { type: 'string', default: 'baseline' },
+  compare: { type: 'boolean', default: false },
+} })
 const seed = Number(values.seed)
 if (!Number.isSafeInteger(seed)) throw new Error('Use an integer seed')
-console.log(JSON.stringify(replay(seed), null, 2))
+const plans = new Map(Object.entries({ baseline, improved, opposing }))
+const chosen = plans.get(values.plan)
+if (!chosen) throw new Error('Choose --plan baseline, improved or opposing')
+const output = values.compare ? [...plans].map(([plan, edits]) => {
+  const day = replay(seed, edits)
+  return { plan, seed, buildId: day.buildId, contentHash: day.contentHash, ticks: day.ticks, payments: day.units,
+    net: day.net, closingCash: day.cash, valuation: day.valuation, finalHash: day.hashes.at(-1), observation: day.observation }
+}) : replay(seed, chosen)
+console.log(JSON.stringify(output, null, 2))

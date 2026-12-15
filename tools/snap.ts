@@ -3,13 +3,13 @@
 //
 //   npm run snap -- [--browser webkit|chromium|firefox] [--views csv]
 //                   [--out .local/snap/latest] [--baseline .local/snap/baseline]
-//                   [--save-baseline] [--no-build]
+//                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { platform } from 'node:os'
+import { availableParallelism, platform } from 'node:os'
 import { performance } from 'node:perf_hooks'
 import { parseArgs } from 'node:util'
 
@@ -20,6 +20,7 @@ type ViewAudit = {
   status: string
   errors: string[]
   clipped: { label: string; rect: number[] }[]
+  covered: string[]
   tinyTouchTargets: { label: string; w: number; h: number }[]
   pixelDiffPct?: number
 }
@@ -36,12 +37,15 @@ type ViewSpec = {
 const { values } = parseArgs({ options: {
   browser: { type: 'string', default: 'webkit' },
   views: { type: 'string', default: '' },
+  jobs: { type: 'string' },
   out: { type: 'string', default: '.local/snap/latest' },
   baseline: { type: 'string', default: '.local/snap/baseline' },
   'save-baseline': { type: 'boolean', default: false },
   'no-build': { type: 'boolean', default: false },
 } })
 
+const jobs = Number(values.jobs ?? Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))))
+if (!Number.isInteger(jobs) || jobs < 1 || jobs > 4) throw new Error('Choose one to four snapshot workers.')
 const engines = { webkit, chromium, firefox }
 if (!(values.browser in engines)) {
   throw new Error('Choose --browser webkit, chromium, or firefox.')
@@ -76,6 +80,67 @@ async function findStation(page: Page, name: string, touch: boolean) {
   await tapOrClick(dialog.getByRole('button', { name: new RegExp(`^${name}`) }), touch)
   await dialog.waitFor({ state: 'hidden' })
   await page.waitForTimeout(180)
+}
+
+// Use the same UI as a player. The verification build can hold a tick so
+// the grapple, load and visible stock count are comparable between captures.
+type FreightView = 'plots' | 'built' | 'orders' | 'loading' | 'unloading' | 'lumber' | 'supply' | 'traffic' | 'map' | 'kestrel' | 'receipt' | 'morning' | 'hollow'
+function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): ViewSpec {
+  const touch = screen !== 'desktop'
+  const [width, height] = screen === 'phone' ? [640, 360] as const :
+    screen === 'ipad' ? [1210, 748] as const : [1366, 768] as const
+  return {
+    name: screen + '-' + shot, width, height, dpr: touch ? 2 : 1, touch,
+    async run(page, base) {
+      page.setDefaultTimeout(12000)
+      await page.goto(base)
+      await waitReady(page)
+      const choose = (name: string) => tapOrClick(page.getByRole('button', { name, exact: true }), touch)
+      if (screen === 'phone') {
+        await choose('Settings')
+        await page.getByLabel('Interface size').selectOption('1.3')
+        await choose('Close panel')
+      }
+      await joinGap(page, touch)
+      await choose('Place sawmill')
+      if (shot !== 'plots') {
+        if (shot === 'hollow') await choose('Preview Hollow Hill')
+        await choose('Confirm sawmill')
+        const closeUp = ['loading', 'unloading', 'lumber', 'supply'].includes(shot)
+        if (!closeUp) {
+          // Hollow Hill uses two open wagons and a different loading apron.
+          await choose('Train orders')
+          if (!['receipt', 'morning', 'hollow'].includes(shot)) await choose('Commission Kestrel $440')
+          if (!['traffic', 'map', 'kestrel'].includes(shot)) await choose('Buy wagon $175')
+          if (shot !== 'orders') await choose('Done')
+        }
+        if (shot !== 'built' && shot !== 'orders') {
+          const ticks = { hollow: 421, loading: 25, unloading: 159, lumber: 385, supply: 178, traffic: 300, map: 300, kestrel: 300, receipt: 880, morning: 880 }[shot]
+          await page.evaluate(hold => {
+            Object.assign(window, { __fastSim: 40, __holdAtTick: hold })
+          }, ticks)
+          if (closeUp || shot === 'hollow') await choose('Follow Chestnut')
+          await choose('Dispatch')
+          await choose('4×')
+          if (ticks === 880) {
+            await page.getByRole('dialog', { name: 'Day 1 receipt' }).waitFor()
+            if (shot === 'morning') await choose('Plan day 2')
+          } else {
+            await page.locator('progress[value="' + ticks + '"]').waitFor()
+            if (shot === 'map') {
+              await choose('Zoom out')
+              await choose('Zoom out')
+            }
+            if (shot === 'kestrel') {
+              await choose('Follow Kestrel instead')
+              await choose('Pause')
+            }
+          }
+        }
+      }
+      await page.waitForTimeout(160)
+    },
+  }
 }
 
 const ALL_VIEWS: ViewSpec[] = [
@@ -153,6 +218,7 @@ const ALL_VIEWS: ViewSpec[] = [
   },
   {
     name: 'tunnel-reveal',
+    // Retain the independent camera fixture after adding the live freight views.
     width: 1210, height: 748, dpr: 1, touch: false,
     async run(page, base) {
       await page.goto(base + 'tests/visual/fixture.html?scene')
@@ -166,6 +232,24 @@ const ALL_VIEWS: ViewSpec[] = [
       await page.waitForTimeout(80)
     },
   },
+  {
+    name: 'pine-passing', width: 1050, height: 635, dpr: 1, touch: false,
+    async run(page, base) {
+      await page.goto(base + 'tests/visual/fixture.html?scene')
+      await page.waitForFunction(() => !!window.tableScene)
+      await page.evaluate(() => window.tableScene.freight(385, 0))
+    },
+  },
+  freightView('desktop', 'plots'), freightView('desktop', 'built'),
+  freightView('desktop', 'orders'), freightView('desktop', 'loading'),
+  freightView('desktop', 'unloading'), freightView('desktop', 'lumber'),
+  freightView('desktop', 'supply'), freightView('desktop', 'hollow'),
+  freightView('desktop', 'traffic'), freightView('desktop', 'map'),
+  freightView('desktop', 'kestrel'), freightView('desktop', 'receipt'),
+  freightView('ipad', 'built'), freightView('ipad', 'receipt'),
+  freightView('phone', 'plots'), freightView('phone', 'orders'),
+  freightView('phone', 'traffic'), freightView('phone', 'receipt'),
+  freightView('phone', 'morning'),
 ]
 
 const wanted = values.views
@@ -197,7 +281,10 @@ try {
   const audits: ViewAudit[] = []
   const captured: { name: string; buf: Buffer; audit: ViewAudit }[] = []
 
-  for (const spec of specs) {
+  // Isolate each table in its own browser context. Preserve sheet order
+  // regardless of how long a given dispatch or screenshot takes.
+  async function capture(index: number) {
+    const spec = specs[index]!
     const context = await browser.newContext({
       viewport: { width: spec.width, height: spec.height },
       deviceScaleFactor: spec.dpr,
@@ -214,7 +301,9 @@ try {
       const vw = window.innerWidth, vh = window.innerHeight
       const clipped: { label: string; rect: number[] }[] = []
       const tinyTouchTargets: { label: string; w: number; h: number }[] = []
-      for (const el of document.querySelectorAll('button, input, select')) {
+      const covered: string[] = []
+      const modal = document.querySelector('dialog[open]')
+      for (const el of (modal ?? document).querySelectorAll('button, input, select, summary')) {
         const style = getComputedStyle(el)
         if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue
         const r = el.getBoundingClientRect()
@@ -222,7 +311,7 @@ try {
         const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40)
         // Skip projected world pins/markers when checking viewport clip (they intentionally project near edges)
         const isWorldMarker = el.classList.contains('end-pin') || el.classList.contains('switch') ||
-          el.classList.contains('station-name') || el.classList.contains('train-marker')
+          el.classList.contains('station-target') || el.classList.contains('train-marker')
         let inScrollY = false
         for (let p = el.parentElement; p; p = p.parentElement) {
           const ps = getComputedStyle(p)
@@ -236,12 +325,15 @@ try {
         if (!isWorldMarker && (horizClip || vertClip)) {
           clipped.push({ label, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] })
         }
-        if (isTouch && !isWorldMarker && (r.width < 34 || r.height < 34)) {
+        if (!modal && !isWorldMarker && !inScrollY && !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
+          covered.push(label)
+        }
+        if (isTouch && (r.width < 44 || r.height < 44)) {
           tinyTouchTargets.push({ label, w: Math.round(r.width), h: Math.round(r.height) })
         }
       }
       const status = (document.querySelector('[role="status"]')?.textContent ?? '').trim()
-      return { clipped, tinyTouchTargets, status }
+      return { clipped, covered, tinyTouchTargets, status }
     }, spec.touch)
 
     const file = join(outDir, `${spec.name}.png`)
@@ -253,14 +345,20 @@ try {
       status: dom.status,
       errors,
       clipped: dom.clipped,
+      covered: dom.covered,
       tinyTouchTargets: dom.tinyTouchTargets,
     }
-    audits.push(audit)
-    captured.push({ name: spec.name, buf, audit })
+    audits[index] = audit
+    captured[index] = { name: spec.name, buf, audit }
     await context.close()
   }
 
-  // Render a labeled 2-column contact sheet (+ optional baseline pixel diffs) in one page.
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(jobs, specs.length) }, async () => {
+    while (next < specs.length) await capture(next++)
+  }))
+
+  // Render a labeled contact sheet (+ optional baseline pixel diffs) in one page.
   const sheetPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   const tiles = await Promise.all(captured.map(async ({ name, buf, audit }) => {
     const baseFile = join(baselineDir, `${name}.png`)
@@ -282,9 +380,12 @@ try {
       img.onerror = rej
       img.src = src
     })
-    const cols = items.length === 1 ? 1 : 2
+    // Keep the complete table of views small enough to inspect as one
+    // image. Targeted reviews and each individual capture stay detailed.
+    const compact = items.length > 12
+    const cols = compact ? 4 : Math.min(2, items.length)
     const rows = Math.ceil(items.length / cols)
-    const tileW = 680, tileH = 420, headerH = 34, pad = 12
+    const tileW = compact ? 396 : 680, tileH = compact ? 232 : 420, headerH = 34, pad = 12
     const canvas = document.createElement('canvas')
     canvas.width = cols * tileW + (cols + 1) * pad
     canvas.height = rows * (tileH + headerH) + (rows + 1) * pad
@@ -365,9 +466,11 @@ try {
   }
 
   for (const a of audits) {
+    if (a.errors.length || a.clipped.length || a.covered.length || a.tinyTouchTargets.length) process.exitCode = 1
     const flags = [
       a.errors.length ? `ERR:${a.errors.length}` : '',
       a.clipped.length ? `CLIP:${a.clipped.length}` : '',
+      a.covered.length ? `COVER:${a.covered.length}` : '',
       a.tinyTouchTargets.length ? `TINY:${a.tinyTouchTargets.length}` : '',
       a.pixelDiffPct !== undefined ? `Δ${a.pixelDiffPct}%` : '',
     ].filter(Boolean).join(' ') || 'ok'

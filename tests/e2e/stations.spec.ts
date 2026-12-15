@@ -1,18 +1,10 @@
 import { type Locator, type Page } from '@playwright/test'
-import { expect, test, controls, type XY } from './table.ts'
+import { expect, test, controls, spot } from './table.ts'
 
 declare global {
   interface Window { cues: string[] }
 }
 
-// Screen position of a point on the table, in metres, from the two open ends.
-// They mark (-2.05, -5.25) and (4.65, -5.25) on the rails at any camera angle.
-async function spot(board: ReturnType<typeof controls>, x: number, y: number, z: number): Promise<XY> {
-  const a = await board.point(0), b = await board.point(1)
-  const c = (b[0] - a[0]) / 6.7, s = (b[1] - a[1]) / (6.7 * .5592)
-  const dx = x + 2.05, dy = y + 5.25
-  return [a[0] + dx * c + dy * s, a[1] + (dx * s - dy * c) * .5592 - (z - .19) * .829 * Math.hypot(c, s)]
-}
 const alderRoof = [-5.55, -3.08, 2] as const, pineRoof = [4.6, 7.26, 2] as const
 const chestnut = [-5.55, -5.25, .85] as const, meadow = [0, 1.5, 0] as const
 
@@ -43,7 +35,7 @@ test('a station tap opens its plaque under Lay track and leaves pins, drags and 
   await page.mouse.click(...await spot(board, ...alderRoof))
   const alder = plaque(page, 'Alderbrook station')
   await expect(alder).toBeVisible()
-  await expect(alder).toContainText('Home depot · 1830')
+  await expect(alder).toContainText('Forest · 8 logs')
   await expect(alder.locator('.station-state')).toHaveText('Circuit incomplete')
   await expect(alder.getByRole('button')).toHaveText(['', 'Watch', 'Peek', 'Bell', 'Show gap'])
   await expect(page.locator('.station-name.selected')).toHaveText('Alderbrook')
@@ -51,7 +43,7 @@ test('a station tap opens its plaque under Lay track and leaves pins, drags and 
   await expect(status).toHaveText('Connect the two track ends')
   await expect(page.locator('.end-pin.selected')).toHaveCount(0)
   await page.mouse.click(...await spot(board, ...pineRoof))
-  await expect(plaque(page, 'Pine Ridge station')).toContainText('Countryside halt · 1830')
+  await expect(plaque(page, 'Pine Ridge station')).toContainText('Town · 10 lumber wanted')
   await expect(alder).toHaveCount(0)
   // Escape closes the plaque and keeps the tool. The close button does the same.
   await board.press('Escape')
@@ -196,7 +188,7 @@ test('the bell, a route switch and a tap on Chestnut are all heard, and a second
   expect(await heard()).toEqual([])
 })
 
-test('a completed circuit runs a gold trace, keeps the journey on a paused ticket and offers another line at home', async ({ page, board }) => {
+test('a completed line traces, shows calls on its paused ticket and offers work after sunset', async ({ page, board }) => {
   const { button, status } = board
   await expect(page.locator('.trace')).toHaveCount(0)
   await board.join()
@@ -205,7 +197,7 @@ test('a completed circuit runs a gold trace, keeps the journey on a paused ticke
   expect(drawn!.split('L').length).toBeGreaterThan(200)
   await expect(page.locator('.trace-spark')).toHaveCSS('animation-name', 'trace-spark')
   await expect(page.locator('.station-name.hail')).toHaveCount(2)
-  await expect(button('Dispatch')).toHaveClass(/unlocked/)
+  await expect(button('Dispatch')).toBeDisabled()
   await expect(page.locator('.trace')).toHaveCount(0, { timeout: 6000 })
   await expect(page.locator('.station-name.hail')).toHaveCount(0)
   // Undo and redo replay the moment. Nothing is traced while the gap is open.
@@ -213,58 +205,57 @@ test('a completed circuit runs a gold trace, keeps the journey on a paused ticke
   await expect(page.locator('.trace')).toHaveCount(0)
   await button('Redo').click()
   await expect(page.locator('.trace path')).toHaveCount(3)
+  await board.mill()
+  await expect(button('Dispatch')).toHaveClass(/unlocked/)
   await page.locator('.station-name', { hasText: 'Pine Ridge' }).click()
   const pine = plaque(page, 'Pine Ridge station')
   const state = pine.locator('.station-state')
   await expect(state).toHaveText('Chestnut calls here')
+  await board.hold(8)
   await button('Dispatch').click()
-  await expect(status).toHaveText('Chestnut to Pine Ridge')
-  await button('Pause').click()
-  await expect(status).toHaveText('Paused · Chestnut to Pine Ridge')
-  await expect(pine.getByRole('button', { name: 'Follow Chestnut' })).toBeVisible()
-  // Watch every frame: at speed a platform state can pass between two polls.
-  const reads = (text: string) => page.waitForFunction(
-    text => document.querySelector('.station-state')?.textContent === text, text, { timeout: 30_000 })
   await button('2×').click()
-  await button('Resume').click()
-  await reads('Chestnut approaching')
-  await button('1×').click()
-  await expect(state.locator('i')).toHaveClass('clear')
-  await reads('Chestnut at platform')
-  // The selected station keeps its plate with the train standing right in front of it.
+  await board.until(8)
+  await expect(status).toContainText('Loading logs')
   await button('Pause').click()
-  await expect(status).toHaveText('Paused · Chestnut at Pine Ridge')
-  await expect(page.locator('.station-name.selected')).toBeVisible()
-  await expect(page.locator('.station-name.selected')).toHaveText('Pine Ridge')
-  await page.evaluate(() => { (window as { __fastSim?: number }).__fastSim = 4 })
+  await expect(status).toHaveText(/Paused.*Chestnut.*Loading logs/)
+  await expect(pine.getByRole('button', { name: 'Follow Chestnut' })).toBeVisible()
   await button('4×').click()
   await button('Resume').click()
+  await board.until(357)
+  await expect(state).toHaveText('Chestnut approaching')
+  await expect(state.locator('i')).toHaveClass('clear')
+  await board.until(387)
+  await expect(state).toHaveText('Chestnut · Unloading lumber')
+  // The selected station keeps its plate with the train standing right in front of it.
+  await button('Pause').click()
+  await expect(status).toHaveText(/Paused.*Chestnut.*Unloading lumber/)
+  await expect(page.locator('.station-name.selected')).toBeVisible()
+  await expect(page.locator('.station-name.selected')).toHaveText('Pine Ridge')
+  await button('Resume').click()
+  await board.until(417)
   await expect(state).toHaveText('Departed for Alderbrook')
   await button('Pause').click()
-  await expect(status).toHaveText('Paused · Chestnut to Alderbrook')
+  await expect(status).toHaveText(/Paused.*Chestnut.*To Alderbrook/)
   await button('Resume').click()
-  await expect(status).toHaveText('Circuit complete · Back at Alderbrook', { timeout: 20_000 })
-  await expect(state).toHaveText('Back at Alderbrook')
-  // Home again: the tools are back at once and the ticket suggests a second line.
+  await board.tomorrow()
   await expect(button('Lay track')).toBeEnabled()
-  await expect(button('Undo')).toBeEnabled()
+  await expect(button('Undo')).toBeDisabled()
   await button('Try another line').click()
   await expect(button('Confirm track')).toBeEnabled()
   await expect(button('Try another line')).toHaveCount(0)
   await button('Confirm track').click()
-  await expect(button('Route 2/2')).toBeVisible()
+  await expect(button('Route 1/2')).toBeVisible()
 })
 
 test('the offer can be dismissed, and with a loop already built it hands over the bend', async ({ page, board }) => {
-  const { button, status } = board
+  const { button } = board
   await board.join()
   await button('Add junction').click()
   await button('Confirm track').click()
-  await page.evaluate(() => { (window as { __fastSim?: number }).__fastSim = 6 })
+  await board.mill()
   for (const answer of ['Dismiss suggestion', 'Try another line']) {
     await button('Dispatch').click()
-    await button('4×').click()
-    await expect(status).toHaveText('Circuit complete · Back at Alderbrook', { timeout: 25_000 })
+    await board.tomorrow()
     await expect(button('Try another line')).toBeVisible()
     await button(answer).click()
     await expect(button('Try another line')).toHaveCount(0)
@@ -325,7 +316,7 @@ test.describe('landscape phone', () => {
     }
     for (const key of await alder.getByRole('button').all()) {
       const box = (await key.boundingBox())!
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36)
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
     }
     await button('Dusk lamps').tap()
     await button('Camera tools').tap()
@@ -341,7 +332,7 @@ test.describe('landscape phone', () => {
     await button('Ring bell').tap()
     await button('Show gap').tap()
     await board.join()
-    await expect(button('Dispatch')).toBeEnabled()
+    await expect(button('Dispatch')).toBeDisabled()
     await expect(page.locator('.trace')).toHaveCount(0)
     await expect(alder.locator('.station-state')).toHaveText('Chestnut at platform')
     await button('Close Alderbrook plaque').tap()

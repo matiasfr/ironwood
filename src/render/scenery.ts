@@ -1,4 +1,5 @@
 import { Box3, type Scene, type Vector3, type Texture, type Frustum } from 'three'
+import { type Site, freight } from '../content/freight.ts'
 import { type Plan } from '../sim/network.ts'
 import { next, stream } from '../sim/seed.ts'
 import decor from '../../assets/baked/decor.json'
@@ -86,8 +87,16 @@ function planting() {
   return items
 }
 
-function blocksTrain(p: Item, plan: Plan) {
+function blocksTrain(p: Item, plan: Plan, site?: Site) {
   if (p.z > 2 || p.name === 'tunnel') return false
+  const r = p.radius * .73
+  if (Math.abs(p.x + 9.49) < 1.17 + r && Math.abs(p.y + 2.59) < 1.36 + r) return true
+  if (Math.abs(p.x - 8.96) < 1.91 + r && Math.abs(p.y - 7.15) < 1.28 + r) return true
+  if (site) {
+    const { x, y } = freight.sites[site]
+    const clearance = site === 'hollow' ? 2.55 : 1.11
+    if (Math.abs(p.x - x / 1000) < 3.08 + r && Math.abs(p.y - y / 1000) < clearance + r) return true
+  }
   const margin = p.radius * .78 + .72
   return plan.edges.some(e => e.samples.some(t => {
     const x = p.x - t.x / 1000, y = p.y - t.y / 1000
@@ -126,9 +135,9 @@ export class Scenery {
     }
   }
 
-  rebuild(plan: Plan) {
+  rebuild(plan: Plan, site?: Site) {
     for (const cell of this.patches) {
-      const next = cell.items.filter(p => !blocksTrain(p, plan))
+      const next = cell.items.filter(p => !blocksTrain(p, plan, site))
       if (next.length === cell.active.length && next.every((p, i) => p === cell.active[i])) continue
       cell.active = next
       cell.batch.count = 0

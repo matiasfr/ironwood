@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { anchor, circuits, gap, incident, propose, section, startingPlan, type Edit, type Plan } from '../src/sim/network.ts'
 import { dist2, dot, sub } from '../src/sim/geometry.ts'
 import { fingerprint } from '../src/sim/seed.ts'
-import { hashRun, depart } from '../src/sim/motion.ts'
+import { hashRun, depart } from './visual/trip.ts'
 
 function apply(plan: Plan, edit: Edit) {
   const result = propose(plan, edit)

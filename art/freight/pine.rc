@@ -1,0 +1,1 @@
+pine = tree(species="scots_pine", age=0.85, height=3.2, seed=1830)

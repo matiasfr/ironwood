@@ -1,0 +1,273 @@
+import { freight, millSites, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { quantity } from './ledger.ts'
+import { type Railway, type Train, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
+import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, startingPlan, section } from './network.ts'
+import { type Road, type Service, millConflict, survey, tailLength, wrap } from './traffic.ts'
+
+export type Manage =
+  | { kind: 'mill'; site: Site }
+  | { kind: 'wagon'; buy: boolean }
+  | { kind: 'engine'; buy: boolean }
+  | { kind: 'order'; engine: EngineId; stops: Stop[] }
+  | { kind: 'route'; choice: number }
+export type Command = Edit | Manage
+// Uncommitted construction is always the first part to be refunded.
+type TrackValue = { value: number; committed: number }
+type Ownership = { track: Record<string, TrackValue>; wagon: boolean; kestrel: boolean }
+export type Revision = {
+  plan: Plan; choice: number; routes: Circuit[]; state: Railway; owned: Ownership
+  service?: Service; issue?: string
+  // A temporary return to the last call may span several edits while the line is open.
+  displaced?: EngineId[]
+}
+type Result = { ok: true; revision: Revision; affected: string[] } | { ok: false; reason: string }
+export type Quote = { price: number; affected: string[] }
+const error = (reason: string) => ({ ok: false as const, reason })
+
+export function beginPlan(seed: number, previous?: Revision, resumed?: Railway): Revision {
+  const plan = previous?.plan ?? startingPlan()
+  const state = resumed ?? startingRailway(seed)
+  const track = Object.fromEntries(plan.edges.map(e => {
+    const value = previous?.owned.track[e.id]?.value ?? trackPrice(e.length)
+    return [e.id, { value, committed: value }]
+  }))
+  return {
+    plan, state, choice: previous?.choice ?? 0, routes: previous?.routes ?? [],
+    service: previous?.service, issue: previous ? undefined : 'Connect the two track ends before dispatch.',
+    owned: { track, wagon: state.trains[0]!.wagons > 1, kestrel: state.trains.length > 1 },
+  }
+}
+
+function touches(t: Train, road: Road, id: string) {
+  const tail = tailLength(t.id, t.wagons)
+  return road.spans.some(span => span.id === id && [-road.length, 0, road.length].some(shift =>
+    span.start + shift <= t.distance + 1180 && span.end + shift >= t.distance - tail))
+}
+
+export function quoteTrack(rev: Revision, edit: Edit, result: Extract<Proposal, { ok: true }>): Quote {
+  const edge = result.edge
+  if (edit.kind === 'build') return { price: trackPrice(edge.length), affected: [] }
+  const old = rev.owned.track[edge.id]!
+  const value = edit.kind === 'remove' ? 0 : trackPrice(edge.length)
+  const refund = (v: number) => Math.max(0, v - old.committed) + resale(Math.min(old.committed, v))
+  const price = value >= old.value ? value - old.value : refund(value) - refund(old.value)
+  const moved = edit.kind === 'remove' || section(rev.plan, edge.id).bend !== edge.bend
+  const affected = moved && rev.service ? rev.state.trains.filter(t => touches(t, rev.service!.roads[t.id], edge.id))
+    .map(t => freight.engines[t.id].name + ' returns to ' + stopNames[t.at] + ' with cargo intact') : []
+  return { price, affected }
+}
+
+export function salePrice(rev: Revision, kind: 'wagon' | 'engine') {
+  const amount = kind === 'wagon' ? freight.wagonPrice : freight.enginePrice
+  return (kind === 'wagon' ? rev.owned.wagon : rev.owned.kestrel) ? resale(amount) : amount
+}
+export function planningError(rev: Revision, cmd: Manage) {
+  const s = rev.state, chestnut = s.trains[0]!, kestrel = s.trains[1]
+  switch (cmd.kind) {
+    case 'mill':
+      if (!millSites.includes(cmd.site)) return 'Choose a marked plot beside the railway.'
+      if (!s.mill && s.cash < freight.millPrice) return 'Leave $' + freight.millPrice + ' for the sawmill.'
+      return millConflict(rev.plan, cmd.site)
+    case 'wagon':
+      if (cmd.buy) {
+        if (chestnut.wagons >= freight.engines.chestnut.maxWagons) return 'A longer train would foul the station points.'
+        if (s.cash < freight.wagonPrice) return 'Not enough cash for another wagon.'
+      } else {
+        if (chestnut.wagons === 1) return 'Keep one open wagon on Chestnut.'
+        const inTransfer = Number(chestnut.activity === 'loading')
+        if (quantity(chestnut.cargo) + inTransfer > (chestnut.wagons - 1) * freight.wagonCapacity) {
+          return 'That wagon still carries freight. Deliver it before selling.'
+        }
+      }
+      return
+    case 'engine':
+      if (cmd.buy) {
+        if (kestrel) return 'Kestrel is already in service.'
+        if (s.cash < freight.enginePrice) return 'Not enough cash to commission Kestrel.'
+        const inspection = survey(rev.plan, rev.routes[rev.choice], s.mill, true)
+        if (!inspection.ok) return inspection.reason
+      } else {
+        if (!kestrel) return 'Kestrel has not been commissioned.'
+        if (kestrel.cargo.length || kestrel.activity === 'loading') return 'Kestrel still has a consignment. Deliver it before selling.'
+      }
+      return
+    case 'order': {
+      const t = s.trains.find(t => t.id === cmd.engine)
+      if (!t) return 'Choose a commissioned train.'
+      return orderError(cmd.stops, t)
+    }
+    case 'route':
+      if (!Number.isSafeInteger(cmd.choice) || !rev.routes[cmd.choice]) return 'Choose a connected route.'
+  }
+}
+
+function reprice(rev: Revision, plan: Plan, result: Extract<Proposal, { ok: true }>, edit: Edit) {
+  const track = { ...rev.owned.track }
+  const e = result.edge
+  if (edit.kind === 'remove') delete track[e.id]
+  else {
+    if (edit.kind === 'build') {
+      // A junction cuts a section without changing its total refund basis.
+      for (const target of [edit.from, edit.to]) {
+        if (typeof target !== 'object' || !('edge' in target)) continue
+        const old = section(rev.plan, target.edge), left = section(plan, target.edge)
+        const right = plan.edges.find(edge => edge.a === left.b && edge.b === old.b && edge.id !== e.id)!
+        const total = track[old.id]!
+        const value = Math.round(total.value * left.length / old.length)
+        const committed = Math.round(total.committed * left.length / old.length)
+        track[left.id] = { value, committed }
+        track[right.id] = { value: total.value - value, committed: total.committed - committed }
+      }
+    }
+    const value = trackPrice(e.length)
+    track[e.id] = { value, committed: Math.min(value, track[e.id]?.committed ?? 0) }
+  }
+  return track
+}
+
+function displace(t: Train, road: Road, elapsed: number) {
+  t.distance = road.stops[t.at]
+  t.remainder = t.speed = 0
+  delete t.block
+  t.activity = t.next === t.at ? 'platform' : 'ready'
+  t.since = elapsed
+}
+
+// Compare the actual occupied chords from the front buffer to the last axle.
+// A turnout just behind the cab is still occupied by the wagons. Inserting
+// a junction on an unchanged alignment retains the same integer samples.
+function sameFootprint(t: Train, before: Road, from: number, road: Road) {
+  const tail = tailLength(t.id, t.wagons)
+  const here = new Map(road.samples.map(p => [p.d, p]))
+  for (const sample of before.samples) {
+    const offset = wrap(sample.d - from + tail, before.length) - tail
+    if (offset > 1180) continue
+    const q = here.get(wrap(t.distance + offset, road.length))
+    if (!q || q.x !== sample.x || q.y !== sample.y || q.z !== sample.z) return false
+  }
+  return true
+}
+
+function remap(t: Train, before: Road, road: Road, elapsed: number, returned: boolean) {
+  if (before.key === road.key) return
+  const blocked = 'The points are occupied by ' + freight.engines[t.id].name + '. Keep that line until the train clears it.'
+  const old = t.distance
+  const movedMill = t.at === 'mill' && before.site !== road.site
+  if (old === before.stops[t.at] && !movedMill) t.distance = road.stops[t.at]
+  else {
+    const chord = before.samples.findLast(p => p.d <= old)!
+    const at = road.samples.find(p => p.x === chord.x && p.y === chord.y)
+    if (!at) return blocked
+    t.distance = wrap(at.d + old - chord.d, road.length)
+  }
+  if (!returned && !sameFootprint(t, before, old, road)) return blocked
+  if (movedMill) {
+    // Relocating the works leaves the train on the original rails. It keeps
+    // its consignment and reservation, even after a return during repairs.
+    t.at = t.distance < road.stops.pine ? 'alder' : 'pine'
+    t.block = nextBlock(t)
+    if (t.activity !== 'moving') {
+      t.activity = 'moving'
+      t.since = elapsed
+    }
+  }
+}
+
+export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Result {
+  let { plan, routes, choice } = rev
+  const owned = { ...rev.owned }
+  const state = structuredClone(rev.state)
+  const displaced = new Set(rev.displaced)
+  let affected: string[] = []
+  if (cmd.kind === 'remove' || cmd.kind === 'reshape' || cmd.kind === 'build') {
+    const result = proposal ?? propose(plan, cmd)
+    if (!result.ok) return result
+    const quote = quoteTrack(rev, cmd, result)
+    if (quote.price > state.cash && quote.price > 0) return error('Not enough cash to lay this track.')
+    if (state.mill && cmd.kind !== 'remove') {
+      const reason = millConflict(result.plan, state.mill)
+      if (reason) return error(reason)
+    }
+    affected = quote.affected
+    if (affected.length) for (const t of state.trains) {
+      const road = rev.service!.roads[t.id]
+      if (touches(t, road, result.edge.id)) {
+        displace(t, road, state.elapsed)
+        displaced.add(t.id)
+      }
+    }
+    state.cash -= quote.price
+    plan = result.plan
+    owned.track = reprice(rev, plan, result, cmd)
+    routes = circuits(plan)
+    const previous = rev.routes[choice]
+    const last = routes.findIndex(r => r.edges.join() === previous?.edges.join())
+    const prefer = routes.findIndex(r => r.edges.includes(result.edge.id))
+    choice = last >= 0 && (state.day > 1 || prefer < 0) ? last : Math.max(0, prefer)
+  } else {
+    const reason = planningError(rev, cmd)
+    if (reason) return error(reason)
+    switch (cmd.kind) {
+      case 'mill':
+        if (!state.mill) state.cash -= freight.millPrice
+        state.mill = cmd.site
+        break
+      case 'wagon':
+        state.trains[0]!.wagons += cmd.buy ? 1 : -1
+        state.cash += cmd.buy ? -freight.wagonPrice : salePrice(rev, 'wagon')
+        if (!cmd.buy) owned.wagon = false
+        break
+      case 'engine':
+        if (cmd.buy) {
+          state.cash -= freight.enginePrice
+          state.trains.push({ ...newTrain('kestrel'), since: state.elapsed })
+        } else {
+          state.cash += salePrice(rev, 'engine')
+          owned.kestrel = false
+          state.trains.pop()
+        }
+        break
+      case 'order': {
+        const t = state.trains.find(t => t.id === cmd.engine)!
+        t.order = [...cmd.stops]
+        // A loaded consignment keeps its destination. Otherwise honour the
+        // chosen first call, including on the first morning at the depot.
+        t.next = t.cargo[0]?.stage === 'lumber' ? 'pine' : t.cargo.length ? 'mill' : t.order[0]!
+        if (t.activity !== 'moving' && t.at !== t.next && t.activity !== 'traffic') {
+          t.activity = 'ready'
+          t.since = state.elapsed
+        } else if (t.at === t.next && (t.activity === 'ready' || t.activity === 'traffic')) t.activity = 'platform'
+        break
+      }
+      case 'route': choice = cmd.choice
+    }
+  }
+  // Calling orders and wagons cannot alter the track survey. It already
+  // checks the longest supported consist on both station approaches.
+  const result = (cmd.kind === 'order' || cmd.kind === 'wagon') && rev.service && !rev.issue
+    ? { ok: true as const, service: rev.service }
+    : survey(plan, routes[choice], state.mill, state.trains.length > 1)
+  const service = result.ok ? result.service : rev.service
+  if (result.ok && rev.service) {
+    for (const t of state.trains) {
+      if (!rev.state.trains.some(train => train.id === t.id)) continue
+      const reason = remap(t, rev.service.roads[t.id], result.service.roads[t.id], state.elapsed, displaced.has(t.id))
+      if (reason) return error(reason)
+    }
+  }
+  const issue = result.ok ? undefined : result.reason
+  return { ok: true, revision: { plan, routes, choice, state, owned, service, issue,
+    displaced: issue && displaced.size ? [...displaced] : undefined }, affected }
+}
+
+export function routeIssue(rev: Revision) {
+  if (rev.issue || !rev.service) return rev.issue ?? 'Connect the two track ends before dispatch.'
+  for (const t of rev.state.trains) {
+    const reason = orderError(t.order, t)
+    if (reason) return reason
+    if (!t.order.includes(t.next)) return 'Choose the next stop for ' + freight.engines[t.id].name + '.'
+  }
+  const stops = rev.state.trains.flatMap(t => t.order)
+  if (!stops.includes('alder')) return 'Give one train a forest stop at Alderbrook to supply the mill.'
+  return undefined
+}

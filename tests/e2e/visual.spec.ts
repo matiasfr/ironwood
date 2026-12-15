@@ -132,3 +132,51 @@ test('marker hysteresis, direction and train selection survive a change of scale
   const after = await train.evaluate(e => e.style.transform)
   expect(after.split('rotate(')[1]).not.toEqual(before.split('rotate(')[1])
 })
+
+test('a working train remains visible past the mill and timber travels between the wagon and each yard', async ({ page }) => {
+  await page.goto('/tests/visual/fixture.html?scene')
+  await page.waitForFunction(() => !!window.tableScene)
+  const views = await page.evaluate(() => window.checkView([25, 159, 178, 385],
+    Array.from({ length: 8 }, (_, i) => i * Math.PI / 4), 'solo'))
+  const passing = await page.evaluate(() => window.checkView([385],
+    Array.from({ length: 8 }, (_, i) => i * Math.PI / 4), 'passing'))
+  // At yaw zero the fully loaded opposing wagon passes in the foreground.
+  // It should mask some driving gear but leave the cab and chimney readable.
+  const overlap = passing.find(p => p.yaw === 0)!.fraction
+  expect(overlap).toBeGreaterThan(.5)
+  expect(overlap).toBeLessThan(.7)
+  for (const p of passing) if (p.yaw !== 0) expect(p.fraction).toBeGreaterThan(.7)
+  for (const { d, yaw, fraction } of views) {
+    expect(fraction, 'Chestnut at tick ' + d + ' and yaw ' + yaw).toBeGreaterThan(.7)
+  }
+  const images = await page.evaluate(() => {
+    const { world, freight } = window.tableScene
+    const gl = world.renderer.getContext()
+    const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight
+    function frame(tick: number, reduced: boolean) {
+      const result = freight(tick, .36, 'chestnut', reduced)
+      const data = new Uint8Array(width * height * 4)
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data)
+      return { ...result, data }
+    }
+    const motion = (tick: number) => {
+      // Same lots, yaw and lighting. Reduced motion leaves the freight on
+      // its starting pile until it settles. Count the moving tackle and load.
+      const a = frame(tick, false), b = frame(tick, true)
+      const other = freight(tick, Math.PI, 'kestrel', false)
+      let changed = 0
+      for (let n = 0; n < a.data.length; n += 4) {
+        if (Math.abs(a.data[n]! - b.data[n]!) + Math.abs(a.data[n + 1]! - b.data[n + 1]!) +
+          Math.abs(a.data[n + 2]! - b.data[n + 2]!) > 60) changed++
+      }
+      return { tick, changed, same: a.hash === b.hash && b.hash === other.hash,
+        draws: a.metrics.draws, layers: a.metrics.layers }
+    }
+    return [25, 159, 193, 385].map(motion)
+  })
+  for (const frame of images) {
+    expect(frame.same, 'view-independent freight').toBe(true)
+    expect(frame.changed, 'lift at tick ' + frame.tick).toBeGreaterThan(1000)
+    expect(frame.draws).toBeLessThan(40)
+  }
+})

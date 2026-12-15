@@ -22,6 +22,9 @@ CACHE.mkdir(parents=True, exist_ok=True)
 BINARIES = {
     "SCULTA_MCP_BIN": ROOT / "tools/bin/sculta-mcp.exe",
     "BONEDRY_MCP_BIN": ROOT / "tools/bin/bonedry.exe",
+    "ROOTCAUSE_MCP_BIN": ROOT / "tools/bin/rootcause.exe",
+    "HULLYEAH_MCP_BIN": ROOT / "tools/bin/hullyeah-mcp.exe",
+    "JOLTEON_MCP_BIN": ROOT / "tools/bin/jolteon-mcp.exe",
 }
 for key, path in BINARIES.items():
     os.environ[key] = str(path)
@@ -39,6 +42,7 @@ def products():
                 "output": {"file": name + ".glb", "preview": name + ".png"}, "png_size": [512, 512]}
 
     wagon = source(ART / "wagon.sculta")
+    timber = ART / "freight"
     return {
         "engine": cad("engine", source(PROTOTYPE / "train.sculta")),
         "wheels": {"engine": "bonedry", "kind": "animation", "requires": {"engine": "assembly"},
@@ -47,6 +51,16 @@ def products():
         "open": cad("open", wagon + "\n" + source(ART / "open.sculta")),
         "van": cad("van", wagon + "\n" + source(ART / "van.sculta")),
         "station": cad("station", source(ART / "station.sculta")),
+        **{k: cad(k, source(timber / (k + ".sculta")))
+           for k in ("kestrel", "logs", "lumber", "camp", "mill", "market")},
+        "saddle": {"engine": "bonedry", "kind": "animation", "requires": {"kestrel": "assembly"},
+                   "code": source(timber / "kestrel.bd").replace('"kestrel.glb"', '"${kestrel:file}"'),
+                   "output": {"file": "kestrel_anim.glb", "preview": "kestrel_cycle.png"}, "png_size": [1280, 480]},
+        "pine": {"engine": "rootcause", "code": source(timber / "pine.rc"), "output": "pine.glb"},
+        "outcrop": {"engine": "rootcause", "code": source(timber / "outcrop.rc"), "output": "outcrop.glb"},
+        "stone": {"engine": "hullyeah", "code": source(timber / "stone.hull"), "output": "stone.glb"},
+        "studio": {"engine": "jolteon", "code": source(timber / "studio.jolt"),
+                   "output": "freight_studio.png", "png_size": [1280, 720]},
     }
 
 
@@ -115,6 +129,13 @@ def build_models(verify, check_paint):
             assert changed["wheels"]["sha256"]["file"] != base["wheels"]["sha256"]["file"]
             restored, ran = achieve("Restore original sources")
             assert restored == base and not ran
+            works = dict(graph["mill"])
+            works["code"] = works["code"].replace("0.17,0.365,0.451", "0.71,0.365,0.451")
+            changed, ran = achieve("Mill roof and dependent studio", {"mill": works})
+            assert ran == {"mill", "studio"}
+            assert changed["studio"]["sha256"]["file"] != base["studio"]["sha256"]["file"]
+            restored, ran = achieve("Restore mill")
+            assert restored == base and not ran
 
         save_cache(gateway, index)
         (CACHE / "latest.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
@@ -130,5 +151,5 @@ def provenance(models):
     return {
         "tools": VERSIONS,
         "sources": {key: hashlib.sha256(value["code"].encode()).hexdigest() for key, value in products().items()},
-        "glb": {key: digest(value) for key, value in models.items()},
+        "glb": {key: digest(value) for key, value in models.items() if value.suffix == ".glb"},
     }

@@ -3,7 +3,7 @@ import type { TableScene } from './table.ts'
 
 // Diagnostic render only. Count real depth-tested engine fragments and
 // compare to the isolated engine at exactly the same camera and wheel pose.
-export function visiblePixels(table: TableScene, distances: number[], angles: number[]) {
+export function visiblePixels(table: TableScene, distances: number[], angles: number[], workingDay?: 'solo' | 'passing') {
   const { world } = table
   const { scene, renderer, view } = world
   const engine = scene.children.find(c => c instanceof Mesh && c.material instanceof ShaderMaterial &&
@@ -36,7 +36,8 @@ export function visiblePixels(table: TableScene, distances: number[], angles: nu
   renderer.setRenderTarget(target)
   try {
     for (const d of distances) for (const yaw of angles) {
-      table.render('follow', 0, yaw, d)
+      if (workingDay) table.freight(d, yaw, 'chestnut', false, workingDay === 'passing')
+      else table.render('follow', 0, yaw, d)
       const p = world.locomotive
       const centre = view.project(p.x, p.y, p.z + .76)
       const x = centre.x * size.width / view.width, y = centre.y * size.height / view.height

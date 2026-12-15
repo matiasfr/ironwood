@@ -2,6 +2,9 @@ import { type FrameState, World } from '../../src/render/world.ts'
 import { type Cell } from '../../src/render/stack.ts'
 import { engine } from '../../src/render/engine.ts'
 import { Session } from '../../src/session/session.ts'
+import { baseline, opposing, hashRun } from '../../src/sim/replay.ts'
+import { tickMs } from '../../src/sim/motion.ts'
+import { type EngineId } from '../../src/content/freight.ts'
 import { gap } from '../../src/sim/network.ts'
 import { buildGrade, Crossing } from './crossing.ts'
 import originalUrl from '../../prototypes/train-stack-test/train_anim_slices.png'
@@ -83,6 +86,41 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
     return draw(shot, yaw ?? angle, distance ?? d, zoom ?? k, frame === 1 ? 0 : 1000 / 60)
   }
 
+  // Unlike the isolated geometry fixture this drives the actual freight
+  // session and renderer, with both engines and every intervening tick.
+  function startService(paired = true) {
+    const day = new Session(1830)
+    for (const cmd of paired ? opposing : baseline) {
+      const issue = day.commit(cmd)
+      if (issue) throw new Error(issue)
+    }
+    if (!day.dispatch()) throw new Error(day.issue)
+    return day
+  }
+
+  function working(day: Session, yaw: number, ms: number, selected: EngineId, reduced = false) {
+    if (crossing) crossing.group.visible = false
+    world.effects = ms > 0
+    world.scenery = true
+    world.selected = selected
+    view.follow = true
+    view.yaw = yaw
+    view.zoom = 3.15
+    world.render(day, ms, reduced)
+    return { ...world.metrics, marker: world.overview, distance: day.distance, yaw, zoom: view.zoom }
+  }
+
+  let freightDay: Session | undefined
+  function freight(tick: number, yaw: number, selected: EngineId = 'chestnut', reduced = false, paired = true) {
+    if (!freightDay || tick < freightDay.ticks || (freightDay.trains.length === 2) !== paired) {
+      freightDay = startService(paired)
+    }
+    if (tick < 0 || tick > 880 || !Number.isInteger(tick)) throw new Error('Bad tick')
+    while (freightDay.ticks < tick) freightDay.advance(Math.min(5, tick - freightDay.ticks) * tickMs)
+    const metrics = working(freightDay, yaw, 0, selected, reduced)
+    return { hash: hashRun(freightDay.run!), metrics, engine: world.locomotive }
+  }
+
   function edit(bend: number) {
     const start = performance.now()
     const issue = session.commit({ kind: 'reshape', id: 's1', bend })
@@ -109,7 +147,7 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
     marker.remove()
     world.dispose()
   }
-  return { world, render, edit, rest, resize, dispose }
+  return { world, render, freight, startService, working, edit, rest, resize, dispose }
 }
 
 export type TableScene = Awaited<ReturnType<typeof tableScene>>

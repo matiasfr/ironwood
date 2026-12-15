@@ -16,9 +16,15 @@ from glb_to_slices import load_glb, voxelize_frame_to_slices, build_check_sheet
 from finish import detail
 from landscape import landscape
 
+
+def source_hash(file):
+    """Hash checked-in text the same way on LF and CRLF checkouts."""
+    return hashlib.sha256(file.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+
+
 OUTPUT = ROOT / "assets/baked"
 OUTPUT.mkdir(exist_ok=True, parents=True)
-SLICER = digest(ROOT / "tools/glb_to_slices.py")
+SLICER = source_hash(ROOT / "tools/glb_to_slices.py")
 STOCK = ROOT / "art/rolling-stock.json"
 METADATA = json.loads(STOCK.read_text(encoding="utf-8"))
 COORDS = {k: METADATA[k] for k in ("units", "forward", "up", "rowZero", "origin")}
@@ -48,7 +54,7 @@ def _record_page(cache, name, key, files):
 
 
 def bake_model(name, model, resolution, poses=1, force=False):
-    inputs = (digest(model), SLICER, digest(ROOT / "tools/finish.py"), digest(ROOT / "tools/bake_table.py"), digest(STOCK),
+    inputs = (digest(model), SLICER, source_hash(ROOT / "tools/finish.py"), source_hash(ROOT / "tools/bake_table.py"), source_hash(STOCK),
               platform.python_version(), np.__version__, PIL.__version__, resolution, poses)
     key = hashlib.sha256(json.dumps(inputs).encode()).hexdigest()
     cache = CACHE / f"{name}-{key}.npy"
@@ -66,6 +72,17 @@ def bake_model(name, model, resolution, poses=1, force=False):
         b = next(v for v, _, m in evaluate(0.3) if "wheel" in str(m))
         assert b[np.argmin(a[:, 0]), 2] > 0.43
     frames = [evaluate(t) for t in times]
+    # RootCause includes below-ground roots and rock. Set each on its own
+    # contact plane and give the pine a narrow silhouette at diorama scale.
+    if name in ("pine", "stone"):
+        floor = min(v[:, 2].min() for v, _, _ in frames[0])
+        for verts, _, material in frames[0]:
+            verts[:, 2] -= floor
+            if name == "pine":
+                verts *= [0.31, 0.31, 0.68]
+                # The slicer doesn't sample the leaf cards' texture.
+                if material["name"] == "scots_pine_needles":
+                    material["srgb"] = np.array([0.18, 0.426, 0.289])
     pts = np.concatenate([v for parts in frames for v, _, _ in parts])
     low, high = pts.min(axis=0), pts.max(axis=0)
     # The polygon wheels fluctuate by less than 5 mm across the reference
@@ -158,11 +175,11 @@ def main():
     args = parser.parse_args()
     models = build_models(args.verify, check_paint)
     env = (platform.python_version(), np.__version__, PIL.__version__)
-    finish_hash = digest(ROOT / "tools/finish.py")
-    baker_hash = digest(ROOT / "tools/bake_table.py")
-    stock_hash = digest(STOCK)
-    landscape_hash = digest(ROOT / "tools/landscape.py")
-    props_hash = digest(ROOT / "tools/props.py")
+    finish_hash = source_hash(ROOT / "tools/finish.py")
+    baker_hash = source_hash(ROOT / "tools/bake_table.py")
+    stock_hash = source_hash(STOCK)
+    landscape_hash = source_hash(ROOT / "tools/landscape.py")
+    props_hash = source_hash(ROOT / "tools/props.py")
     page_cache = {}
     if not args.verify and PAGE_CACHE.is_file():
         try:
@@ -201,6 +218,26 @@ def main():
         stock.save("railway", coordinates=COORDS, vehicles={k: METADATA[k] for k in ("open", "van")})
         _record_page(page_cache, "railway", railway_key, railway_files)
 
+    freight = {"logs": 26, "lumber": 26, "mill": 20, "market": 20, "camp": 20, "pine": 20, "stone": 20}
+    freight_key = _page_key(([digest(models[k]) for k in ["saddle", *freight]], freight, SLICER,
+                             finish_hash, baker_hash, stock_hash, *env))
+    freight_files = ("freight.png", "freight.json")
+    if not args.verify and _page_hit(page_cache, "freight", freight_key, freight_files):
+        print("Pack freight: cached")
+    else:
+        works = Page()
+        frames = bake_model("kestrel", models["saddle"], 26, 12, args.verify)
+        assert all(not np.array_equal(frames[i], frames[i - 1]) for i in range(len(frames)))
+        for i, layers in enumerate(frames):
+            works.add(str(i), layers, 26)
+        build_check_sheet(frames[0], CACHE / "kestrel-angles.png")
+        for name, scale in freight.items():
+            layers = detail(name, bake_model(name, models[name], scale, force=args.verify)[0], scale)
+            works.add(name, layers, scale)
+            build_check_sheet(layers, CACHE / (name + "-angles.png"))
+        works.save("freight", coordinates=COORDS, vehicle=METADATA["kestrel"], poses=list(range(len(frames))))
+        _record_page(page_cache, "freight", freight_key, freight_files)
+
     landscape_key = _page_key((landscape_hash, props_hash, baker_hash, *env))
     landscape_files = ("terrain.png", "terrain.json", "walnut.png", "decor.png", "decor.json")
     if not args.verify and _page_hit(page_cache, "landscape", landscape_key, landscape_files):
@@ -214,7 +251,7 @@ def main():
               "pillow": PIL.__version__, "slicer": SLICER, "corrections": finish_hash,
               "metadata": stock_hash, "landscape": landscape_hash,
               "props": props_hash, "baker": baker_hash,
-              "texelsPerMetre": {"engine": 26, "wagons": 26, "station": 20, "meadow": 16},
+              "texelsPerMetre": {"engine": 26, "kestrel": 26, "wagons": 26, "station": 20, "meadow": 16, **freight},
               "pages": {p.name: digest(p) for p in sorted(OUTPUT.glob("*.png"))}}
     prov_path = OUTPUT / "provenance.json"
     prov_text = json.dumps(record, indent=2) + "\n"

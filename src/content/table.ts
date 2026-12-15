@@ -55,7 +55,7 @@ export const table = schema.parse({
 })
 
 export const contentHash = fingerprint(table)
-export const buildId = 'ironwood-a/0.1.0'
+export const buildId = 'ironwood-b/0.2.0'
 export const halfWidth = 15500
 export const halfHeight = 9250
 
@@ -68,6 +68,8 @@ export function obstruction(x: number, y: number): string | undefined {
       (x > 6900 && Math.abs(y) < 1210 && !approach)) return 'Keep clear of the water. Use the bridge.'
   if ((x > -7990 && x < -3070 && y > -4430 && y < -1480) ||
       (x > 2160 && x < 7180 && y > 5910)) return 'Leave space for the station.'
+  if (x > -11150 && x < -8030 && y > -4130 && y < -800) return 'Leave room for the forest loading yard.'
+  if (x > 7110 && x < 11300 && y > 5860) return 'Leave room for the Pine Ridge market.'
   if (x > -7320 && x < -1800 && y > 3000) return 'Connect at a tunnel entrance.'
   if (x < -9190 && y > -900 && y < 350) return 'Connect at the footbridge.'
 }

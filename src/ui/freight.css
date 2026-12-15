@@ -1,0 +1,424 @@
+/* The little account plate hangs beneath the name of the railway. */
+.accounts {
+  left: calc(var(--left) + 9px); top: calc(var(--top) + 59px); z-index: 0;
+  min-width: 257px; gap: 6px; padding: 9px 14px 8px; border-radius: 0 0 11px 11px;
+  justify-content: space-between; pointer-events: none; font-size: min(1em, 15px);
+  font-variant-numeric: tabular-nums
+}
+.brand { z-index: 1 }
+.accounts > span { display: grid; align-items: center; column-gap: .38em; line-height: 1 }
+.accounts > span:not(.day-no) { grid-template-columns: auto auto }
+.accounts svg { grid-row: 1 / 3; grid-column: 1; color: #f4c46d }
+.accounts .worth svg { color: #abdac5 }
+.accounts small, .timepiece small {
+  color: #e2c594; font-size: .63em; letter-spacing: .09em; font-weight: bold; text-transform: uppercase
+}
+.accounts b { padding-top: 3px; color: #fff1c6; font-family: Georgia, serif; font-size: 1.1em }
+.accounts .day-no { text-align: center }
+.accounts > i { height: 24px; margin: 0 1px }
+@media (min-width: 1000px) and (min-height: 551px) {
+  .station-plaque { top: calc(var(--top) + 128px) }
+}
+.site-step { gap: 6px; color: #244d40 }
+.next-step { background: #ffe89c20; color: #ffda88; box-shadow: inset 0 0 0 1px #f6c36270 }
+.length { display: grid; text-align: center; font-weight: bold }
+.length small, .plot-choice small { color: #ffda8d; font-size: .81em }
+.plot-choice { display: grid; text-align: center; min-width: 10em; line-height: 1.3 }
+.plot-choice b { font-family: Georgia, serif }
+.plot-pin, .station-target, .mill-label { min-width: 44px; min-height: 44px; border-radius: 5px }
+.station-target .station-name { pointer-events: auto }
+.station-target .station-name, .mill-label span { display: flex; align-items: center; position: relative }
+.mill-label span {
+  gap: .4em; color: #ffefc3; text-transform: uppercase; letter-spacing: .07em;
+  font: bold .78em/1.2 Georgia, serif; padding: 6px 11px; border-radius: 4px;
+  background: var(--sheen), linear-gradient(#85462a,#582f1c); border: 1px solid #371c10;
+  box-shadow: inset 0 0 0 1px #ffedbe, inset 0 0 0 2.7px #804722, inset 0 0 0 3.6px #e1b167, 0 3px 0 #431d0f, 0 5px 5px #200a0166
+}
+.mill-label span::after, .plot-pin span::after {
+  content: ''; position: absolute; bottom: -10px; left: calc(50% - 4px); width: 8px; height: 10px;
+  background: var(--brass); clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)
+}
+.plot-pin span {
+  position: relative; display: grid; place-items: center; border-radius: 50%; width: 34px; height: 34px;
+  font: bold 16px Georgia, serif; color: #ffecb8; background: var(--enamel);
+  box-shadow: inset 0 0 0 2px #fad386, inset 0 0 0 4px #203b31, inset 0 0 0 5px #be9659,
+    0 0 0 2px var(--walnut), 0 3px 0 2px var(--walnut), 0 5px 6px #1b0e0966
+}
+.plot-pin[aria-pressed=true] span {
+  color: #412711; background: var(--brass);
+  box-shadow: inset 0 0 0 2px #fff0c1, inset 0 0 0 3px #5f2d0a,
+    0 0 0 2px var(--walnut), 0 4px 0 1px var(--walnut), 0 0 0 6px #ffecae7a
+}
+.train-marker { width: 44px; height: 44px; background: transparent; border: none; box-shadow: none }
+.train-marker span { background: var(--brass); border: 2px solid #562a17; border-radius: 50%; padding: 4px; box-shadow: 0 2px 0 #482815 }
+.train-marker.kestrel span { background: #225779; color: #ffedb9; border-color: #f8dc95 }
+.payment span {
+  display: inline-flex; align-items: center; gap: 5px; color: #fff2c7; font: bold 15px Georgia, serif; white-space: nowrap;
+  padding: 4px 8px; background: var(--enamel); border: 1.5px solid #ffdf8b; border-radius: 3px;
+  box-shadow: 0 2px 0 1px #4b2916, 0 3px 6px #22090066; animation: received .35s ease-out both
+}
+.payment svg { color: #ffce6d }
+.wait-sign {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 6px;
+  font: bold 13px Georgia, serif; color: #fff3d3; white-space: nowrap;
+  border: 1px solid #ffda92; border-radius: 4px; background: var(--sheen), #81321d;
+  box-shadow: 0 0 0 1px #43261a, 0 2px 0 1px #42230e, 0 5px 6px #16090255
+}
+.wait-sign.supply { background: var(--sheen), #1f5146 }
+.wait-sign svg { color: #ffdd92 }
+.wait-sign:not(.tiny)::after {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 3px; height: 9px;
+  background: var(--brass); box-shadow: 0 1px 0 1px #442914
+}
+.wait-sign.tiny { padding: 2px 4px; border-radius: 10px; gap: 2px }
+.wait-sign.tiny svg { width: 13px; height: 13px }
+@media (max-height: 420px) {
+  .wait-sign:not(.tiny) { font-size: 12px; padding: 3px 5px }
+}
+@keyframes received { from { transform: translateY(10px); opacity: .45 } to { transform: translateY(0); opacity: 1 } }
+
+/* One printed line per locomotive. Each wait has a word and its own mark. */
+.train-lines { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums }
+.train-line { display: inline-flex; align-items: center; gap: 10px; text-align: left }
+.train-line + .train-line { padding-left: 11px; margin-left: 2px; border-left: 1px dashed #a48149 }
+.operator, .tonnage { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap }
+.chestnut .operator, .chestnut .operator svg { color: #93391d }
+.kestrel .operator, .kestrel .operator svg { color: #16526c }
+.tonnage { color: #5d4221; font: bold .9em "Trebuchet MS", sans-serif }
+.traffic > :nth-child(2), .queued > :nth-child(2) { color: #9c301c }
+.supply > :nth-child(2) { color: #255443 }
+.service-ticket::after { background: none }
+.paused { color: #853317; border-right: 1px dotted #936032; padding-right: 8px }
+.service-ticket.pair .train-lines { display: grid; gap: 3px }
+.service-ticket.pair .train-line { display: grid; grid-template-columns: 7.25em 1fr auto; gap: 10px }
+.service-ticket.pair .train-line + .train-line { padding: 0; margin: 0; border: 0 }
+.service-ticket.pair .paused { position: absolute; left: 50%; top: 90%; transform: translateX(-50%); background: var(--paper); padding: 3px 8px; border-radius: 3px; border: 1px solid #af864e }
+.timepiece { display: flex; align-items: center; gap: .72em; margin: .1em .5em 0 .3em }
+.timepiece > span + span { display: grid; text-align: left; width: 5.4em; font-variant-numeric: tabular-nums }
+.timepiece strong { font: bold 1.22em Georgia, serif; white-space: nowrap }
+.dial {
+  width: 50px; height: 50px; flex-shrink: 0; border-radius: 50%; position: relative;
+  border: 4px solid transparent; box-shadow: 0 0 0 1px #140f0b, 0 3px 0 #101a15, inset 0 0 0 1px #604322, inset 0 0 4px #4c301b;
+  background: radial-gradient(closest-side,#fff3c9 70%,#f5deac 75%,transparent 79%) padding-box,
+    repeating-conic-gradient(#573817 0 2deg,#0000 3deg 30deg) padding-box,
+    linear-gradient(#f0dfb4,#241c0c10 28%,#fff1c3) padding-box, var(--brass) border-box
+}
+.dial::before, .dial::after, .dial i { content: ''; display: block; position: absolute; left: 50% }
+.dial::before { top: -8px; width: 10px; height: 5px; margin-left: -5px; background: var(--brass); border-radius: 2px }
+.dial::after { top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #e68738; box-shadow: 0 0 0 1px #452512 }
+.dial i { width: 3px; bottom: 50%; height: 26%; margin-left: -1.5px; background: #1c3d36; border-radius: 3px; transform-origin: 50% 100% }
+.dial .minute { background: #ac3c20; width: 2px; margin-left: -1px; height: 38% }
+.engine-select.kestrel { color: #a5ddf4 }
+.engine-select.chestnut { color: #ffb28b }
+.station-close { min-width: 44px; min-height: 44px }
+
+/* Dispatcher's order book. */
+dialog.orders { width: min(568px, 96vw) }
+.orders header h2, .ledger-strip > span, .fleet, .consist, .consist > span, .stop-tools, .order-message,
+.purchase, .ink-link, .order-title, .actions, .receipt-actions { display: flex; align-items: center; gap: 8px }
+.orders header h2 svg { color: #edbe66 }
+.orders .paper { padding: 0 22px 14px 26px }
+.order-book { color: #273f37; font-size: .98em; font-variant-numeric: tabular-nums }
+.ledger-strip, .consist, .order-title, .actions, .receipt-actions {
+  display: flex; justify-content: space-between; align-items: center; gap: .5em
+}
+.ledger-strip { padding: 10px 2px 7px; color: #684221; border-bottom: 3px double #ae8958 }
+.ledger-strip b { font: bold 1.1em Georgia, serif; color: #233c35 }
+.fleet { padding: 7px 0 5px; gap: 3px }
+.fleet button, .ink-link, .restore-stop { min-height: 44px; padding: 0 9px; gap: .44em; font-weight: bold; border-radius: 5px }
+.fleet .chestnut { color: #93391d }
+.fleet .kestrel { color: #16526c }
+.fleet [aria-pressed=true] { background: #814027; color: #fff2d1; box-shadow: inset 0 0 0 2px #58321d, inset 0 0 0 3px #dbb376 }
+.fleet .kestrel[aria-pressed=true] { background: #20546c; box-shadow: inset 0 0 0 2px #192e38, inset 0 0 0 3px #dbb376 }
+.fleet .follow-engine { margin-left: auto; font-size: .94em }
+.fleet button:hover, .stop-tools button:hover:not(:disabled), .ink-link:hover, .restore-stop:hover, .consignments summary:hover { background-color: #84632b23 }
+.fleet button[aria-pressed=true]:hover { background-color: #2a4e43 }
+.consist { padding: 4px 1px 9px; font-size: .92em }
+.order-title { border-block: 1px solid #a4814a; padding: 6px 9px; color: #61391d; background: #aa713419 }
+.order-title b { font: bold 1.06em Georgia, serif }
+.order-title span { font-size: .88em; font-weight: bold; text-align: right }
+.stops { padding: 0; margin: 0; list-style: none }
+.stops li { display: flex; align-items: center; gap: .65em; padding: 3px 0; min-height: 50px; border-bottom: 1px dotted #ad8e59 }
+.ordinal { display: grid; place-items: center; border-radius: 50%; width: 1.8em; height: 1.8em; flex-shrink: 0; font: bold 1em Georgia, serif; background: var(--enamel); color: #f8e2ab; border: 1px solid #a77835 }
+.stop-note { margin-right: auto; display: grid }
+.stop-note small, .inventory-note, .purchases small, .stocklist small { color: #6a492c; font-size: .86em }
+.inventory-note { text-align: right }
+.stop-tools { gap: 1px }
+.stop-tools button { position: relative; width: 44px; height: 44px; border-radius: 5px }
+.stop-tools button svg { transform: rotate(90deg) }
+.stop-tools button:last-child svg { color: #87391c; transform: none }
+.stop-tools button::before { position: absolute; content: ''; inset: 5px; border-radius: 5px; border: 1px solid #ba995f; background: #fff8e040 }
+.restore-stop { gap: 8px }
+.orders .order-help { margin: 8px 0; line-height: 1.32; color: #604427; font-size: .89em }
+.purchases { display: grid; grid-template-columns: 1fr 1.18fr; gap: 12px }
+.equipment { display: grid; align-content: start; gap: .42em }
+.purchase.choice { margin-top: 1px; padding: 6px 10px; gap: 6px; width: 100%; font-size: .97em; text-align: left }
+.purchase span { margin-right: auto }
+.purchase b { margin-left: 1px; white-space: nowrap }
+.purchase:disabled { opacity: .62 }
+.purchases small { line-height: 1.28 }
+.order-message { padding: 8px; margin: 10px 0 8px; font-weight: bold; font-size: .91em; line-height: 1.35; background: #27613f14; border-left: 3px solid #2d6241 }
+.order-message svg { flex-shrink: 0 }
+.order-message.blocked { color: #913616; border-color: #9a371d; background: #b04f1a11 }
+.stocklist { display: grid; grid-template-columns: repeat(3,1fr); border-bottom: 3px double #ac8446; padding-bottom: .55em; gap: 6px }
+.stocklist span { display: grid; justify-items: center; text-align: center; gap: 2px }
+.stocklist b { font-family: Georgia, serif }
+.stocklist svg { color: #815325 }
+.actions .choice, .receipt-actions .choice { margin-top: 0; padding-inline: 1.25em; gap: 7px }
+.actions .choice { margin-left: auto }
+
+/* Letterpress on rag paper. The punched edges remain inside the viewport. */
+dialog.receipt {
+  color: #392b1c; width: min(482px, 94vw); max-height: 93dvh; overflow-y: auto;
+  border: 0; border-radius: 2px; background: transparent; box-shadow: 0 12px 45px #210d00ab
+}
+.receipt::backdrop { backdrop-filter: blur(2px); background: #1e0d0680 }
+.receipt > section {
+  position: relative; padding: 8px;
+  background: radial-gradient(100% 80% at 30% 15%, #fffae9a1, transparent 75%),
+    radial-gradient(80% 70% at 85% 100%, #c4853522, transparent 65%),
+    repeating-linear-gradient(1deg,#8f56220b 0 1px,transparent 1px 3px), linear-gradient(113deg,#f1d9a6,#fff3ce 52%,#e9cb91);
+  mask: radial-gradient(circle at 0 50%, #0000 2.5px,#000 3px) left / 51% 10px repeat-y,
+    radial-gradient(circle at 100% 50%, #0000 2.5px,#000 3px) right / 51% 10px repeat-y
+}
+.close-slip {
+  position: absolute; right: 11px; top: 10px; width: 44px; height: 44px; z-index: 1;
+  color: #755333; border-radius: 50%
+}
+.close-slip:hover { color: #412615; background: #b0834333 }
+.slip {
+  padding: 18px 24px 14px; border: 3px double #8d652ec4;
+  font-family: Georgia, 'Times New Roman', serif; font-variant-numeric: tabular-nums
+}
+.masthead { display: flex; align-items: center; gap: 10px; justify-content: center; padding: 0 15px 12px 0; border-bottom: 4px double #5f4127 }
+.masthead .crest { width: 3.1em; color: #2f4a3a; filter: none }
+.masthead > div { display: grid; text-align: center; gap: .3em }
+.masthead strong { color: #273f33; font: bold 1.23em/1 Georgia,serif; letter-spacing: .035em; text-transform: uppercase }
+.masthead small, .accounts-heading > span, .observation strong, .grant { font-weight: bold; font-size: .72em; letter-spacing: .09em; text-transform: uppercase }
+.postmark {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; width: 46px; height: 46px; flex-shrink: 0; gap: 1px;
+  color: #944129; border: 3px double; border-radius: 50%; font: bold 10px/1 Georgia,serif; text-transform: uppercase;
+  transform: rotate(11deg); opacity: .9
+}
+.postmark b { font-size: 19px }
+.accounts-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding: .75em 0 .42em }
+.accounts-heading h2 { color: #412813; font-size: 1.34em }
+.accounts-heading > span { color: #614122; text-align: right; letter-spacing: .045em }
+.charges { margin: .32em 0 .85em; display: grid; gap: .3em }
+.charges > div, .charges dt { display: flex; align-items: center; gap: .5em }
+.charges dt { flex: 1 }
+.charges dt::after { content: ''; align-self: end; margin-bottom: .32em; flex: 1; border-bottom: 1.6px dotted #88663e }
+.charges dd { margin: 0; font-family: 'Courier New', monospace; font-weight: bold; text-align: right }
+.charges .sum { padding: .34em 0 .08em; margin-top: .15em; border-top: 1px solid #95703d; font-weight: bold }
+.charges svg { color: #794522 }
+.receipt-totals {
+  display: grid; grid-template-columns: .93fr 1.07fr; border-block: 4px double #63462a; padding: .65em 0; margin-top: .32em;
+  background: linear-gradient(90deg, transparent,#996e2824 45%,transparent)
+}
+.receipt-totals > div { display: grid; justify-items: center; text-align: center; align-content: start; gap: .18em }
+.receipt-totals > div + div { color: #234837; border-left: 1px dashed #936536 }
+.receipt-totals > div > span { display: flex; align-items: center; gap: .42em; font-size: .94em; font-weight: bold }
+.receipt-totals b { font: bold 1.87em/1.16 Georgia,serif; overflow-wrap: anywhere; max-width: 100% }
+.receipt-totals small { font-size: .86em }
+.observation { margin: 1em auto .45em; padding: .18em 0 .18em .83em; border-left: 3px solid #a14828 }
+.observation strong { color: #86321b; font-size: .78em }
+.observation p { font-size: 1.04em; font-style: italic; line-height: 1.34; margin: .2em 0 0 }
+.consignments { border-bottom: 1px dashed #8c6539; margin-top: .6em }
+.consignments summary {
+  display: flex; cursor: pointer; gap: .5em; align-items: center; min-height: 44px;
+  font-weight: bold; font-size: .94em; color: #324537
+}
+.consignments summary::-webkit-details-marker { display: none }
+.consignments summary > span { margin-left: auto; font-size: .89em }
+.consignments summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 4px 5px; transform: rotate(45deg); border: solid; border-width: 0 2px 2px 0 }
+.consignments[open] summary::after { transform: rotate(-135deg); margin: 3px 4px 0 5px }
+.consignments p { font-size: .9em; line-height: 1.45 }
+.engine-entry, .consignment { padding: 8px 0; display: grid; gap: 2px; font-size: .9em; border-top: 1px dotted #9c7846 }
+.engine-entry small, .consignment small { font-family: 'Trebuchet MS', sans-serif; font-size: .9em; color: #684825 }
+.receipt-actions { padding: .92em 0 .52em }
+.receipt-actions .choice { font: bold 1em 'Trebuchet MS',sans-serif }
+.receipt-actions .ink-link { color: #4f432e }
+.grant { display: block; margin: .4em auto 0; text-align: center; letter-spacing: .04em; color: #714c24 }
+
+/* Keep all pointer controls at least 44 CSS pixels even in compact mode. */
+dialog select, dialog input { min-width: 44px; min-height: 44px }
+dialog input[type=checkbox] {
+  width: 44px; height: 44px; appearance: none; margin: 0; padding: 11px;
+  background: none; border: none; display: grid; place-items: center
+}
+dialog input[type=checkbox]::before {
+  content: ''; width: 20px; height: 20px; background: #fff9e7;
+  border: 1px solid #967342; border-radius: 4px; box-shadow: inset 0 2px 2px #62350f20
+}
+dialog input[type=checkbox]:checked::before { background: #245347 }
+dialog input[type=checkbox]:checked::after {
+  content: ''; position: absolute; width: 6px; height: 11px;
+  border: solid #fff4d7; border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg)
+}
+dialog input[type=range] { touch-action: pan-x }
+@media (min-height: 690px) and (min-width: 1000px) {
+  dialog.orders { max-height: 96dvh }
+  .order-book { font-size: min(.97em, 15px) }
+  .orders .order-help { margin-block: 6px }
+}
+@media (max-width: 1200px) {
+  .accounts { top: calc(var(--top) + 53px); left: calc(var(--left) + 3px); min-width: 218px; font-size: 13px; padding-inline: 10px }
+  .accounts svg { width: 16px }
+}
+/* Bound all three heads independently at 130% so the ticket cannot
+   mask the extra receipt button on the second morning. */
+@media (min-width: 1000px) and (min-height: 551px) {
+  .menus { font-size: min(1em, 16px) }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 632px) }
+  .objective:has(.another) { font-size: min(.95em, 16px) }
+}
+@media (min-width: 1000px) and (max-width: 1200px) and (min-height: 551px) {
+  .menus:has([aria-label="Last receipt"]) .find span { display: none }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 548px) }
+}
+@media (min-width: 1000px) and (max-width: 1290px) {
+  .planning-dock, .playback, .edit-dock { font-size: min(1em, 15px) }
+  .planning-dock .tool:has(span) { padding-inline: 5px; min-width: 3.85em }
+}
+@media (max-width: 999px), (max-height: 550px) {
+  .brand { display: none }
+  .accounts {
+    left: var(--left); top: var(--top); border-radius: 9px; font-size: min(1em, 13px);
+    min-height: 52px; min-width: 184px; padding: 5px 9px; gap: 5px
+  }
+  .accounts svg { width: 15px; height: 15px }
+  .accounts small { font-size: .69em; letter-spacing: .045em }
+  .accounts b { font-size: 1.04em }
+  .accounts > span { column-gap: 3px }
+  .accounts > i { margin: 0 }
+  .accounts .day-no + i { display: none }
+  .accounts .day-no { padding-right: 3px; border-right: 1px solid #ad884f }
+  .timepiece { margin: 0; gap: 8px; font-size: min(1em, 13px) }
+  .timepiece > span + span { width: 5.25em }
+  .dial { width: 37px; height: 37px; border-width: 3px }
+  .timepiece small { font-size: .69em }
+  .timepiece strong { font-size: 1.07em }
+  .timepiece .dial::before { top: -5px; height: 3px; width: 8px; margin-left: -4px }
+  .playback { gap: 2px }
+  .playback > i:last-of-type { display: none }
+  .service-ticket { font-size: min(.87em, 14px) }
+  .service-ticket.pair .train-line { gap: 5px; grid-template-columns: 6.8em 1fr auto }
+  .train-line { gap: 6px }
+  .objective { max-width: calc(100% - 422px) }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 495px); margin-left: -23px }
+  .plot-choice { min-width: 8.55em; font-size: min(1em,15px) }
+  .mill-label span { font-size: .68em }
+  .edit-dock { font-size: min(1em, 16px) }
+  .station-plaque small { letter-spacing: .055em }
+  .station-plaque .station-close { margin: -5px -5px -5px 0 }
+  .order-book { font-size: min(1em, 17px) }
+  .slip { font-size: min(1em, 17px) }
+}
+@media (max-width: 789px), (max-height: 420px) {
+  .objective, .menus:has([aria-label="Last receipt"]) ~ .objective {
+    left: 197px; right: 204px; transform: none; margin: auto; max-width: calc(100% - 403px);
+    font-size: min(.84em, 13px); --pad: 11px; --stub: 6px; min-height: 46px
+  }
+  .objective > svg, .playback .tool span, .planning-dock .tool[aria-pressed=true] span { display: none }
+  .objective::after { background: none }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { right: 246px; max-width: calc(100% - 447px) }
+  .menus:has([aria-label="Last receipt"]) ~ .objective:has(.another) > span,
+  .service-ticket.pair .tonnage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .service-ticket.pair .train-line { display: flex; gap: 5px }
+  .train-line { flex-wrap: wrap; justify-content: center; row-gap: 1px }
+  .service-ticket .train-lines { gap: 4px }
+  .operator svg { width: 15px }
+  .tonnage { font-size: .92em }
+  .site-step { flex-shrink: 1 !important; text-align: center }
+  .planning-dock, .playback { margin-left: -33px }
+  .planning-dock > i { display: none }
+  .planning-dock { padding-inline: 3px }
+  .planning-dock .tool { padding-inline: 0 }
+  .playback { font-size: 15px }
+  .lever { min-width: 105px; font-size: 14px; padding-right: 7px }
+  .clock-time { font-size: .87em }
+}
+@media (max-width: 689px) {
+  .accounts { font-size: 12px; min-width: 173px; max-width: 186px; gap: 3px }
+  .accounts svg { width: 14px }
+  .accounts .worth small, .accounts .cash small { letter-spacing: .025em }
+  .objective, .menus:has([aria-label="Last receipt"]) ~ .objective { left: 184px }
+  .objective { max-width: calc(100% - 390px) }
+  .service-ticket { font-size: 12px }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 432px) }
+  .menus:has([aria-label="Last receipt"]) ~ .service-ticket .tonnage { display: none }
+  .planning-dock, .edit-dock, .playback { margin-left: -23px }
+  .planning-dock, .edit-dock { gap: 0; padding-inline: 3px }
+  .planning-dock .tool { width: 44px; min-width: 44px }
+  .lever { min-width: 98px; gap: 2px; padding-right: 6px; font-size: 13px }
+  .lever-caption { max-width: 64px }
+  .lever small { font-size: 8px }
+  .camera-toggle { width: 50px }
+}
+@media (max-width: 630px) {
+  .planning-dock, .edit-dock, .playback { margin-left: 0; max-width: calc(100% - 134px); overflow-x: auto }
+  .lever { width: 52px; min-width: 52px }
+  .lever-caption { display: none }
+  .accounts { left: 6px; top: 64px; min-height: 43px }
+  .objective, .menus:has([aria-label="Last receipt"]) ~ .objective { left: 6px; margin-left: 0; font-size: 12px }
+  .objective { max-width: calc(100% - 206px) }
+  .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 248px) }
+}
+@media (max-width: 500px) {
+  .orders .paper { padding-inline: 17px 9px }
+  .order-book { font-size: min(1em, 14px) }
+  .purchases { grid-template-columns: 1fr }
+  .fleet button { padding-inline: .45em }
+  .stop-tools button { flex-shrink: 0 }
+  .slip { padding-inline: 12px; font-size: min(1em,14px) }
+  .masthead { padding-right: 12px }
+  .masthead .crest { width: 2.45em }
+  .masthead strong { font-size: 1.04em }
+  .masthead small { font-size: .66em }
+  .postmark { display: none }
+}
+@media (max-height: 550px) {
+  dialog.orders, dialog.receipt { max-height: calc(100dvh - 12px) }
+  .orders header { padding-block: 0 5px }
+  .orders header h2 { font-size: 1.2em }
+}
+
+/* A landscape bill keeps the two totals in view beside the charges.
+   Opening the register gives each entry the full width of the paper. */
+@media (min-width: 595px) and (max-height: 550px) {
+  dialog.receipt { width: min(880px, calc(100vw - var(--left) - var(--right))); max-width: 98vw }
+  .receipt .slip {
+    display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    column-gap: 3%; row-gap: .45em; padding: .42em 1em;
+    font-size: min(1em, 2.65vw); line-height: 1.22
+  }
+  .masthead, .grant, .consignments[open], .consignments[open] + .receipt-actions { grid-column: 1 / -1 }
+  .masthead { padding: 0 35px .33em 0; gap: .85em }
+  .masthead .crest { width: 2.6em }
+  .masthead > div { gap: .13em }
+  .masthead strong { font-size: 1.05em }
+  .masthead small { font-size: .65em }
+  .postmark { width: 38px; height: 38px; font-size: 9px }
+  .postmark b { font-size: 16px }
+  .accounts-heading { padding: .25em 0 .35em; align-items: center }
+  .accounts-heading h2 { font-size: 1.13em; flex-shrink: 0 }
+  .charges { margin: .12em 0 0; gap: .38em }
+  .charges > div, .charges dt { gap: .33em }
+  .receipt-totals { margin: 0; padding: .3em 0; border-top: 0 }
+  .receipt-totals > div { gap: .12em }
+  .receipt-totals > div > span { font-size: .88em; gap: .3em }
+  .receipt-totals b { font-size: 1.55em }
+  .observation { margin: .48em 0 0; padding: 0 0 0 .65em }
+  .observation p { font-size: .96em; line-height: 1.24; margin-bottom: 0 }
+  .consignments { margin: 0; border-top: 1px dashed #8c6539 }
+  .consignments summary { font-size: .88em; gap: .38em }
+  .receipt-actions { padding: 0; justify-content: space-around; gap: 2px }
+  .receipt-actions .choice { padding-inline: .8em }
+  .grant { margin: .17em 0 0 }
+}
+
+@media (min-width: 595px) and (max-width: 809px) and (max-height: 550px) {
+  .slip .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .consignments summary > span { min-width: 1.65em; text-align: center; border: 1px solid #8d652e; border-radius: 50%; line-height: 1.54 }
+  .accounts-heading > span { font-size: .65em }
+}

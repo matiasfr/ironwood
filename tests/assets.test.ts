@@ -7,12 +7,24 @@ import { table } from '../src/content/table.ts'
 import { wheels } from '../src/sim/motion.ts'
 import { score } from '../src/render/cues.ts'
 import packed from '../assets/baked/engine.json'
+import freight from '../assets/baked/freight.json'
+import life from '../assets/baked/station-life.json'
 import stock from '../assets/baked/railway.json'
 import decor from '../assets/baked/decor.json'
 import terrain from '../assets/baked/terrain.json'
 import provenance from '../assets/baked/provenance.json'
 
 describe('The baked stacks can ship without authoring tools', () => {
+  it('preserves the 2× brass rims, transparent corners and shadow space around the enamel panels', () => {
+    for (const [file, width, height] of [
+      ['plaque', 192, 70], ['compact', 144, 54], ['camera', 62, 140], ['rotation', 114, 62],
+    ] as const) {
+      const png = readFileSync(new URL('../assets/enamel/' + file + '.png', import.meta.url))
+      expect(png[25], file + ' must have an alpha channel').toBe(6)
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([(width + 80) * 2, (height + 80) * 2])
+    }
+  })
+
   it('includes non-silent mono PCM for every cue on WebKit without an AudioContext', () => {
     for (const name of Object.keys(score)) {
       const bytes = readFileSync(new URL('../assets/sound/' + name + '.wav', import.meta.url))
@@ -28,12 +40,12 @@ describe('The baked stacks can ship without authoring tools', () => {
     }
   })
 
-  it('matches all five shipped PNGs and confines every rectangle to its page', () => {
-    expect(Object.keys(provenance.pages)).toHaveLength(5)
+  it('matches all seven shipped PNGs and confines every rectangle to its page', () => {
+    expect(Object.keys(provenance.pages)).toHaveLength(7)
     for (const [name, hash] of Object.entries(provenance.pages)) {
       const bytes = readFileSync(new URL('../assets/baked/' + name, import.meta.url))
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash)
-      const page = [packed, stock, decor, terrain].find(p => name === p.id + '.png')
+      const page = [packed, stock, decor, terrain, freight, life].find(p => name === p.id + '.png')
       if (!page) { expect(name).toBe('walnut.png'); continue }
       expect(page.version).toBe(1)
       expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(page.size)
@@ -58,6 +70,46 @@ describe('The baked stacks can ship without authoring tools', () => {
     expect(engine.axles).toEqual([-.38, .38])
     expect(stock.vehicles.van.axles).toEqual([-.53, .53])
     expect(stock.vehicles.open.axles).toEqual(stock.vehicles.van.axles)
+  })
+
+  it('pins the freight tools, sources, and the checked-in slicing and paint passes', () => {
+    expect(Object.keys(provenance.sources)).toHaveLength(16)
+    expect(Object.keys(provenance.glb)).toHaveLength(15)
+    for (const [path, digest] of Object.entries({
+      'tools/glb_to_slices.py': provenance.slicer, 'tools/finish.py': provenance.corrections,
+      'tools/bake_table.py': provenance.baker, 'art/rolling-stock.json': provenance.metadata,
+      'tools/landscape.py': provenance.landscape, 'tools/props.py': provenance.props,
+    })) {
+      const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+      expect(createHash('sha256').update(source).digest('hex'), path).toBe(digest)
+    }
+    for (const [file, key] of Object.entries({
+      'camp.sculta': 'camp', 'kestrel.sculta': 'kestrel', 'logs.sculta': 'logs', 'lumber.sculta': 'lumber',
+      'market.sculta': 'market', 'mill.sculta': 'mill', 'pine.rc': 'pine', 'outcrop.rc': 'outcrop',
+      'stone.hull': 'stone', 'studio.jolt': 'studio', 'kestrel.bd': 'saddle',
+    } as const)) {
+      const source = readFileSync(new URL('../art/freight/' + file, import.meta.url), 'utf8')
+        .replaceAll('\r\n', '\n').replace(/\n\s*\|/g, ' |').replace('"kestrel.glb"', '"${kestrel:file}"')
+      expect(createHash('sha256').update(source).digest('hex'), file).toBe(provenance.sources[key])
+    }
+  })
+
+  it('retains distinct driving poses, cargo bundles and timber works on one freight page', () => {
+    const models = freight.models
+    expect(freight.vehicle.id).toBe('kestrel')
+    expect(provenance.texelsPerMetre.kestrel).toBe(26)
+    for (const stack of [models[0], models.logs, models.lumber]) expect(stack.pitch).toBe(1 / 26)
+    expect(freight.vehicle.axles).toEqual(engine.axles)
+    expect(freight.poses).toHaveLength(12)
+    const frames = freight.poses.map(i => models[String(i) as '0'])
+    for (const [i, frame] of frames.entries()) {
+      expect(frame.layers).toHaveLength(46)
+      expect(frame.layers).not.toEqual(frames[(i + 1) % frames.length]!.layers)
+    }
+    expect(models.logs.layers).not.toEqual(models.lumber.layers)
+    for (const prop of [models.mill, models.camp, models.market, models.stone, models.pine]) {
+      expect(prop.pitch).toBe(1 / 20)
+    }
   })
 
   it('rotates the coupling, lamp and chimney offsets with both yaw and grade', () => {

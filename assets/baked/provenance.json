@@ -2,41 +2,75 @@
   "tools": {
     "planner": "66352363ba101004d0d538bbc868c8fd72385903",
     "SCULTA_MCP_BIN": "564eae69786940f7d22071e941d12e887224cb040006b2754c3dccf8d2c8dae0",
-    "BONEDRY_MCP_BIN": "78b1a8374aa6a68ed1916c2692244fa3c2605210a98c7aa05f90379ea17a0769"
+    "BONEDRY_MCP_BIN": "78b1a8374aa6a68ed1916c2692244fa3c2605210a98c7aa05f90379ea17a0769",
+    "ROOTCAUSE_MCP_BIN": "52903fdb8dfd4853cabcebc844757409b940459a74484b374102e3810fda8fd9",
+    "HULLYEAH_MCP_BIN": "83c0910ee19eba1db36420aa20ea718323333ad5d025c2879642adf760d0fc32",
+    "JOLTEON_MCP_BIN": "bfb6f2beb624f897cb3274f9f847fcf12236cdfa85e91b60caab45f99fb958a3"
   },
   "sources": {
     "engine": "f553119ea3f0ff696126ecac4617bbca03c4667a0f1c8b09a35cad009a3716df",
     "wheels": "e5b761cdce6256d9f4f11e5c5538273ee6d5a42f291dc2a09519fbc4db1c920e",
     "open": "a69467e69501253d72c6a1ff4787e82d6ba649e41d94d5f0eff3bc64a441e7a0",
     "van": "1bfbd4dafe05e5a8e420966e8a3288da44297ae72bf119fea3e4cafc203fefa3",
-    "station": "2003ff9725c6a75f0e119887266894002c188ed3a3ecf717b2ad4c611a0c7ad4"
+    "station": "2003ff9725c6a75f0e119887266894002c188ed3a3ecf717b2ad4c611a0c7ad4",
+    "kestrel": "ebfe39cacad1f43ded4b5678c564f824b4e52d1457ff4a4e9931593b50136216",
+    "logs": "519063b7164617b997eae0d0adf838add25968be1c5e84f57a3350d2d9d013d1",
+    "lumber": "dec78678bbe15a8545970469859a9dfdc1b86ab36b676849cce92cd1015dcb69",
+    "camp": "b70f1407cf00901611f0087a38e20a6fd1933a43bd148fa702485726f8e62f58",
+    "mill": "f5472ac5ba6e1aba64eb6914080589a171175c7f930b0d54badf038772992715",
+    "market": "b0e8bd37ba0ae5bc753c6b89d8827d2c0e3bffb773d377c4c81625329a7d89ff",
+    "saddle": "a0353bda6c12b4d48a11f49f2b8b639e49c24034cbfddcd047b8f564de6e17bd",
+    "pine": "f5708222fba49f361ab3afc0242b1b500a64d0ef8e38d83f43bb54e64f9a8311",
+    "outcrop": "9ec8bcea7263395ff4edaee95ed4d91960251965ebcf62d897a190c4e0d01735",
+    "stone": "1e663a217855abe29873a0b065008ead681e5264b1789600cf1ec11773b35e86",
+    "studio": "517f92d126a23ae096ea47b9f1e3ac075047240d163fe4f7459cbb4f6f7671f2"
   },
   "glb": {
     "engine": "f634c3b32c9af5ad52a0d9fe09ae172489909c35c946c6ae251776e795ad2b04",
     "wheels": "2b8fbd7f5f8ce12ea29bce0a34e1d0d3cd1c93986304118afeb8216e580d9194",
     "open": "89114cc2740066439644c32806d5cb3b8a5f121666944e91ec58ce868a5b78ad",
     "van": "0269fbe4e415a44cb0c1c0ec2f79110406b474617ac1419093ab264f0130bd24",
-    "station": "4c6ebd7820e960531ad4ab09835903efbe09c96ff413a5ff4f4b79ab94d024e1"
+    "station": "4c6ebd7820e960531ad4ab09835903efbe09c96ff413a5ff4f4b79ab94d024e1",
+    "kestrel": "6db4c7571e3a80fe790bde738a93310c9f8ee7dd64971cf054fa676e3e55008a",
+    "logs": "bacfe856b06f4c9da9c098cdc7c093d11dc7c28d6eeaff6a52b0ee17f8befe50",
+    "lumber": "bccf30f5111695d328a620ec2881e606144f2cfe5d01eac072528a78e08ced07",
+    "camp": "9623352c08ed4be0f138eafb13f590e682b2e9d8191dd1412f26c7af7af0dccd",
+    "mill": "93f9ebf80d3b4aa7c76b6b7ec6fd94d2a9572403de37b175aba27c83cc496610",
+    "market": "1f8e19b210a8c4e563f3436e2b62cbcbb55e647b96cfed4ced5866a58cb182c6",
+    "saddle": "f0362d0a3128c73e088316ae7af49866d04c993bb17ce17ab4ea2ebd62f85e50",
+    "pine": "6a7c12418fad4a963110378a692ed05b317823f40f6b7b37d066162f19a1d4f1",
+    "outcrop": "6c1023838433cb8625ac0493cd111b6ca8a5d22308eaf9dd35138873fe554e84",
+    "stone": "4daf8457c12eeb5df1dbc4224ed228d48f106425b981816d7c42136c9131a3aa"
   },
   "python": "3.14.3",
   "numpy": "2.5.5",
   "pillow": "13.0.0",
   "slicer": "b5bb8e40f7c5d0f1ea69c6107de92fa5be2968f5127e0346b67d77d01f491ef9",
-  "corrections": "853061df70fb0ef794d700205e435f278197cc068e1e92bed811d80836d849dd",
-  "metadata": "0fb120f8fadc4333419f651567b195a216ed0f2c6e06fe3248c523cf2205b3f6",
+  "corrections": "0c4c7d3ad1f482b38c575e8a2467e3edb8af1ebb358e188c92ecf85e88dc3f29",
+  "metadata": "76473cb81ea569ca07bdf834e01187521618eb0247e87ae4705d4bc07323a4f9",
   "landscape": "28aeafa0ad13ac86f1cebb7503c228c583bd37c40bd1692a7fef2707b437a7a0",
   "props": "e1abd3431fc9dceee541694bb805ca0dc3aef254c6bfe16d2afcaa3543f293bf",
-  "baker": "b691e2bb338f50f383b1dfc5f7192fd161e195232dcb329cde5a4b19a0d0bd1e",
+  "baker": "634d31a37689f04fb190732380c7771ddd78561eb799ccf79c88add722af6585",
   "texelsPerMetre": {
     "engine": 26,
+    "kestrel": 26,
     "wagons": 26,
     "station": 20,
-    "meadow": 16
+    "meadow": 16,
+    "logs": 26,
+    "lumber": 26,
+    "mill": 20,
+    "market": 20,
+    "camp": 20,
+    "pine": 20,
+    "stone": 20
   },
   "pages": {
     "decor.png": "a263e137cdfc0632cc6e5eac6326766cfa52685b63ac241b98c71c96232a048a",
     "engine.png": "c4f3889e6a8e64c5826f513a9250e9e4dc2894b34434b4c58d93e598844111a4",
+    "freight.png": "d1c1caf9f68e5b90e42ea141acbead3c08e58caf9735812ba7d338f41f407d3d",
     "railway.png": "9c0421afc12f5d8a786c1698c0075a56164ce9a59ac4b462083e6f1f9f4221d0",
+    "station-life.png": "a057f35e9aac3868e331f74e638ab66192544742483fbd63638584f360589c49",
     "terrain.png": "06b387b777a73cad7d566c4b8952fa4f8eaaa0566f03676128e69d04f4713184",
     "walnut.png": "5a63e74bf895b9a3d3dbc80f4c9d046cc9b1e90ed061c7cf031ac996c2295f15"
   }

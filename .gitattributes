@@ -1,0 +1,4 @@
+# Vite copies these entry assets verbatim before hashing their contents.
+# Keep the same bytes when checking out on Windows and on Linux.
+/index.html text eol=lf
+/assets/ironwood.svg text eol=lf

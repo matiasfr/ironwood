@@ -1,11 +1,12 @@
 import { type TableScene, type Shot } from './table.ts'
 import { type fleet } from './fleet.ts'
-import { buildId, contentHash } from '../../src/content/table.ts'
+import { buildId } from '../../src/content/table.ts'
+import { rulesHash as contentHash } from '../../src/content/freight.ts'
 import { replay } from '../../src/sim/replay.ts'
 
-type Mode = Shot | '50 trains' | '100 trains' | '100 markers'
+type Mode = Shot | 'freight 1x' | 'freight 4x' | '50 trains' | '100 trains' | '100 markers'
 const modes: Mode[] = ['orbit', 'follow', 'grade', 'overview', 'snap', 'no effects', 'no scenery',
-  '50 trains', '100 trains', '100 markers']
+  'freight 1x', 'freight 4x', '50 trains', '100 trains', '100 markers']
 type TimerExtension = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 const rounded = (n: number) => Math.round(n * 1000) / 1000
@@ -73,9 +74,18 @@ export function measure(table: TableScene, traffic: ReturnType<typeof fleet> | u
   async function run(mode: Mode, frames: number) {
     const isFleet = mode === '50 trains' || mode === '100 trains' || mode === '100 markers'
     const total = mode === '50 trains' ? 50 : 100
+    const isWorking = mode === 'freight 1x' || mode === 'freight 4x'
+    const service = isWorking ? table.startService() : undefined
+    if (service) {
+      // Enter the mill with a loaded wagon. Use identical input frames at
+      // both speeds and let the same session run every intervening tick.
+      for (let i = 0; i < 26; i++) service.advance(250)
+      service.setSpeed(mode === 'freight 4x' ? 4 : 1)
+    }
     const render = (t: number) => isFleet
       ? traffic!.render(total, mode === '100 markers', t)
-      : table.render(mode, t)
+      : isWorking ? table.working(service!, .36 + t * 2 * Math.PI, 1000 / 60, 'chestnut')
+        : table.render(mode, t)
     const gpu = gpuTimer(gl)
     traffic?.reset()
     if (!isFleet) traffic?.hide()
@@ -95,6 +105,11 @@ export function measure(table: TableScene, traffic: ReturnType<typeof fleet> | u
       if (isFleet && i % 3 === 0) {
         traffic!.advance(total, 1)
         tickCosts.push(performance.now() - start)
+      }
+      if (service) {
+        const tick = service.ticks
+        service.advance(1000 / 60)
+        if (service.ticks > tick) tickCosts.push((performance.now() - start) / (service.ticks - tick))
       }
       const scene = render((i + 1) / frames)
       cpu.push(performance.now() - start)
@@ -118,6 +133,7 @@ export function measure(table: TableScene, traffic: ReturnType<typeof fleet> | u
       mode, setup, transitionInterval, fps: rounded(1000 / frame.mean), frame, cpu: summary(cpu), gpu: await gpu.finish(),
       ticks: tickCosts.length ? summary(tickCosts) : null, missed, over50: intervals.filter(t => t > 50).length,
       peakLayers, maxDraws, maxBytes, maxVehicles, markerFrames,
+      endTick: service?.ticks,
       minTrainCentres: isFleet ? minCentres : undefined, maxSubmitted: isFleet ? maxSubmitted : undefined,
       resources: { ...renderer.info.memory }, samples: intervals.map(rounded),
     }
@@ -126,6 +142,9 @@ export function measure(table: TableScene, traffic: ReturnType<typeof fleet> | u
   function edits(n: number) {
     traffic?.hide()
     table.render('orbit', 0)
+    // The visibility fixture omits freight. Warm the real planning renderer
+    // (including the timber camp and market) before measuring edit lifetimes.
+    table.edit(0)
     const before = { ...renderer.info.memory }
     const data = Array.from({ length: n }, (_, i) => table.edit(i % 2 ? -300 : 500))
     return {

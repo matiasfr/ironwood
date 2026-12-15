@@ -1,0 +1,19 @@
+/* The live CSS in table.css also supplies the originals for bake:room.
+   Slice a 2x face around its 40px shadow margin. Keep corners, lettering,
+   hit regions and the lever's pressed and ready treatments independent. */
+@media not (forced-colors: active) {
+  .plaque:not(.camera,.rotation,.camera-toggle,.ready,.lever:active) {
+    background: none; box-shadow: none; border-color: transparent;
+    border-image: var(--face) 112 fill / 56px / 40px stretch
+  }
+  .plaque:not(.camera,.rotation,.camera-toggle,.ready,.lever:active)::before { content: none }
+  .plaque { --face: url('../../assets/enamel/plaque.png') }
+}
+@media (max-width: 999px), (max-height: 550px) {
+  .plaque { --face: url('../../assets/enamel/compact.png') }
+}
+@media (min-width: 1000px) and (min-height: 551px) and (forced-colors: none) {
+  .camera, .rotation { background: none; box-shadow: none }
+  .camera { border-image: url('../../assets/enamel/camera.png') 148 130 fill / 74px 65px / 40px stretch }
+  .rotation { border-image: url('../../assets/enamel/rotation.png') 130 148 fill / 65px 74px / 40px stretch }
+}
