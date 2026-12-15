@@ -13,7 +13,8 @@ import { receipt, type Receipt } from '../sim/receipt.ts'
 export type Speed = 1 | 2 | 4
 export type DecisionPhase = 'newspaper' | 'event' | 'draft' | 'rescue' | 'victory' | 'defeat'
 export type Phase = 'planning' | 'running' | 'paused' | 'receipt' | DecisionPhase
-export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset' | 'switch' | 'delivery' | 'load' | 'award'
+export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset' | 'switch' | 'delivery' | 'load' | 'award' |
+  'badge' | 'rewind' | 'newspaper' | 'victory' | 'restructure'
 type Decision =
   | { kind: 'event'; id: EventId }
   | { kind: 'draft'; id?: Badge; replace?: number }
@@ -109,7 +110,7 @@ export class Session {
     this.undoStack.push(this.active)
     this.redoStack = []
     this.actions.push(structuredClone(command))
-    this.switchTo(result.revision, command.kind === 'route' ? 'switch' : 'track')
+    this.switchTo(result.revision, command.kind === 'route' ? 'switch' : command.kind === 'swap' ? 'badge' : 'track')
   }
 
   undo() {
@@ -177,7 +178,7 @@ export class Session {
     this.paper = this.departure.paper
     this.lastHash = this.departure.hash
     this.clearRun('planning', this.departure.speed)
-    this.onChange('reset')
+    this.onChange('rewind')
     return true
   }
 
@@ -189,12 +190,12 @@ export class Session {
     this.speed = speed
   }
 
-  protected openDay(state: Railway, phase: Phase) {
+  protected openDay(state: Railway, phase: Phase, cue: Cue = 'reset') {
     this.initial = this.active = beginPlan(this.seed, this.active, state)
     this.undoStack = []
     this.redoStack = []
     this.clearRun(phase)
-    this.onChange('reset')
+    this.onChange(cue)
   }
 
   accept() {
@@ -214,7 +215,8 @@ export class Session {
     if (closing) {
       const state = structuredClone(run.state)
       state.cash += reward
-      this.openDay(state, passed ? 'victory' : this.rescueAvailable && !c.rescue ? 'rescue' : 'defeat')
+      this.openDay(state, passed ? 'victory' : this.rescueAvailable && !c.rescue ? 'rescue' : 'defeat',
+        passed ? 'victory' : 'restructure')
       return true
     }
 
@@ -233,7 +235,7 @@ export class Session {
     } else next.day++
     rotate(next)
     draw(state)
-    this.openDay(state, due ? 'newspaper' : 'draft')
+    this.openDay(state, due ? 'newspaper' : 'draft', due ? 'newspaper' : 'reset')
     return true
   }
 
@@ -267,7 +269,7 @@ export class Session {
     this.actions.push({ kind: 'draft', id, replace })
     c.draft = []
     this.phase = 'planning'
-    this.onChange('award')
+    this.onChange(id !== undefined ? 'badge' : 'award')
     return true
   }
 
@@ -303,7 +305,7 @@ export class Session {
     delete c.hire
     this.rescueAvailable = false
     this.actions.push({ kind: 'rescue', sacrifice })
-    this.openDay(state, 'planning')
+    this.openDay(state, 'planning', 'restructure')
     return true
   }
 

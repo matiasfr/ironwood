@@ -89,7 +89,7 @@ export class Controls {
     this.updateUI = update
     this.editor = new Editor(this.session, update)
     this.session.onChange = cue => {
-      if (cue) this.sound.cue(cue)
+      if (cue) this.sound.cue(cue, this.session.company.rebuilt)
       const connected = this.session.routes.length > 0
       if (connected && !this.connected && this.session.planning) this.celebrate('complete')
       else if (cue === 'switch' && this.session.planning && connected) this.celebrate('switch')
@@ -99,7 +99,8 @@ export class Controls {
         this.rebinding = undefined
         this.cameraOpen = false
       }
-      if (cue === 'lever' || cue === 'track' || cue === 'reset') this.offer = false
+      if (cue === 'lever' || cue === 'track' || cue === 'reset' || cue === 'rewind' ||
+        cue === 'newspaper' || cue === 'victory' || cue === 'restructure') this.offer = false
       update()
     }
     const options = { signal: this.events.signal }
@@ -552,7 +553,8 @@ export class Controls {
       return
     }
     this.selectTrain(id)
-    this.sound.chime('whistle', .8, id === 'chestnut' ? 1.55 : 1.25)
+    if (id === 'chestnut' && this.session.company.rebuilt) this.sound.chime('whistle-era2', .9, 1.05)
+    else this.sound.chime('whistle', .8, id === 'chestnut' ? 1.55 : 1.25)
     this.world.toot()
   }
 

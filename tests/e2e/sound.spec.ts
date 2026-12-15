@@ -140,7 +140,7 @@ declare global {
 test('Safari interruption and suspension resume on input, then the enamel bells strike in slot order', async ({ page }) => {
   test.skip(!await page.evaluate(() => typeof AudioContext === 'function'), 'No Web Audio in this browser build')
   await page.addInitScript(() => {
-    // Only the reported state is forced. Resume, synthesis, routing and
+    // Only the reported state is forced. Resume, decoded WAV buffers, routing and
     // scheduling still use the browser's real Web Audio graph.
     const probe = window.soundProbe = {
       forced: 'interrupted', resumes: [] as string[], strikes: [] as [number, number][],
@@ -153,6 +153,13 @@ test('Safari interruption and suspension resume on input, then the enamel bells 
       probe.resumes.push(probe.forced)
       probe.forced = 'running'
       return resume.call(this)
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (when?: number, offset?: number, duration?: number) {
+      // Distinguish the three Milestone C chime buffers by their exact baked durations (0.32s, 0.36s, 0.48s).
+      const ms = this.buffer ? Math.round(this.buffer.duration * 1000) : 0
+      if (ms === 320 || ms === 360 || ms === 480) probe.strikes.push([ms, when ?? this.context.currentTime])
+      return start.call(this, when, offset, duration)
     }
     const set = AudioParam.prototype.setValueAtTime
     AudioParam.prototype.setValueAtTime = function (value, time) {
@@ -187,7 +194,15 @@ test('Safari interruption and suspension resume on input, then the enamel bells 
   await choose('4×')
   await expect(page.locator('.strip .fired')).toHaveText(['×9', '×9'])
   const notes = await page.evaluate(() => window.soundProbe.strikes.slice(0, 3))
-  expect(notes.map(n => n[0])).toEqual([659, 831, 1319])
+  expect(notes.map(n => n[0])).toEqual([320, 360, 480])
   expect(notes[1]![1] - notes[0]![1]).toBeCloseTo(.09, 1)
   expect(notes[2]![1] - notes[0]![1]).toBeCloseTo(.27, 1)
+})
+
+test('PWA manifest and iPad home-screen icons are served cleanly', async ({ page }) => {
+  await page.goto('/')
+  for (const path of ['./manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png']) {
+    const res = await page.request.get(path)
+    expect(res.status(), path).toBe(200)
+  }
 })

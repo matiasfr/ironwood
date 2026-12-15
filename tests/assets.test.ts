@@ -39,6 +39,48 @@ describe('The baked stacks can ship without authoring tools', () => {
       expect(peak).toBeGreaterThan(1000)
       expect(peak).toBeLessThan(32767)
     }
+    for (const name of [
+      'badge-snap', 'badge-chime-1', 'badge-chime-2', 'badge-chime-3',
+      'rewind', 'era-newspaper', 'whistle-era2', 'victory', 'restructure',
+    ]) {
+      const bytes = readFileSync(new URL('../assets/sound/c/' + name + '.wav', import.meta.url))
+      expect(bytes.toString('ascii', 0, 4), name).toBe('RIFF')
+      expect(bytes.readUInt16LE(20), name).toBe(1)
+      expect(bytes.readUInt16LE(22), name).toBe(1)
+      expect(bytes.readUInt32LE(24), name).toBe(22050)
+      expect(bytes.readUInt32LE(40), name).toBe(bytes.length - 44)
+      let peak = 0
+      for (let i = 44; i < bytes.length; i += 2) peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)))
+      const dbfs = 20 * Math.log10(peak / 32768)
+      expect(dbfs, name + ' peak dBFS').toBeGreaterThan(-3.1)
+      expect(dbfs, name + ' peak dBFS').toBeLessThan(-0.9)
+    }
+  })
+
+  it('ships valid opaque PWA icons, relative web manifest, and LF index.html tags', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'))
+    expect(manifest).toMatchObject({
+      short_name: 'Ironwood',
+      start_url: './',
+      scope: './',
+      display: 'standalone',
+      orientation: 'landscape',
+      background_color: '#183a32',
+      theme_color: '#183a32',
+    })
+    for (const [file, size] of [
+      ['apple-touch-icon.png', 180], ['icon-192.png', 192],
+      ['icon-512.png', 512], ['icon-maskable-512.png', 512],
+    ] as const) {
+      const png = readFileSync(new URL('../public/' + file, import.meta.url))
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], file).toEqual([size, size])
+      expect(png[25], file + ' must be opaque RGB (no alpha for iOS Home Screen)').toBe(2)
+    }
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    expect(html.includes('\r\n')).toBe(false)
+    expect(html).toContain('href="./manifest.webmanifest"')
+    expect(html).toContain('href="./apple-touch-icon.png"')
+    expect(html).toContain('name="apple-mobile-web-app-capable" content="yes"')
   })
 
   it('matches all seven shipped PNGs and confines every rectangle to its page', () => {
