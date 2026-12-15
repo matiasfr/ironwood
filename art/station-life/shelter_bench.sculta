@@ -1,0 +1,33 @@
+# Pine Ridge waiting shelter, 1.5 m wide: a slatted bench under a pitched, shingled
+# rain canopy that opens toward -Y, with a traveller's trunk and carpet bag beside it.
+units("m")
+u = 1/26
+
+posts = box(1.7*u, 1.7*u, 30.4*u, at=[(-17.0*u,-5.6*u,15.2*u),(17.0*u,-5.6*u,15.2*u),(-17.0*u,5.6*u,15.2*u),(17.0*u,5.6*u,15.2*u)])
+  | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+wall = box(33.0*u, 0.9*u, 24.0*u, at=(0,5.7*u,13.6*u)) | mat("board", color=(0.70,0.46,0.25), roughness=0.8)
+sill = box(35.6*u, 1.4*u, 0.8*u, at=(0,5.7*u,1.5*u)) | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+beams = box(37.4*u, 1.5*u, 1.7*u, at=[(0,-5.6*u,30.6*u),(0,5.6*u,30.6*u)]) | mat("fascia", color=(0.98,0.90,0.70), roughness=0.7)
+braces = [tube([(s*16.6*u,-5.6*u,24.0*u),(s*12.0*u,-5.6*u,29.6*u)], r=0.7*u) for s in [-1,1]] | mat("timber_dark", color=(0.48,0.29,0.17), roughness=0.8)
+roof = loft([(31.4*u,[(-20.4*u,-9.0*u),(20.4*u,-9.0*u),(20.4*u,8.0*u),(-20.4*u,8.0*u)]),(38.4*u,[(-19.6*u,-1.0*u),(19.6*u,-1.0*u),(19.6*u,0.0*u),(-19.6*u,0.0*u)])], segs=8)
+  | mat("shingle", color=(0.19,0.38,0.37), roughness=0.8)
+ridge = box(40.4*u, 1.5*u, 0.8*u, at=(0,-0.5*u,38.6*u)) | mat("fascia", color=(0.98,0.90,0.70), roughness=0.7)
+finials = sphere(1.1*u, segs=8, at=[(-20.0*u,-0.5*u,39.8*u),(20.0*u,-0.5*u,39.8*u)]) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+lamp_arm = box(0.8*u, 0.8*u, 2.6*u, at=(0,-6.6*u,28.6*u)) | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)
+lamp_hood = cone(1.7*u, 0.6*u, 1.2*u, segs=8, z0=26.2*u) | move(0,-6.6*u,0) | mat("iron", color=(0.20,0.21,0.23), roughness=0.4)
+lamp = box(1.9*u, 1.9*u, 2.0*u, at=(0,-6.6*u,25.3*u)) | mat("lamp_glow", color=(1.0,0.84,0.44), emissive=(1.0,0.66,0.22))
+
+# Slatted bench.
+bench_ends = [box(1.4*u, 5.6*u, 10.0*u, at=(x, 2.2*u, 5.0*u)) | add(box(1.4*u, 1.3*u, 9.6*u, at=(x, 4.4*u, 14.6*u))) for x in [-15.0*u, 3.0*u]]
+  | mat("iron_green", color=(0.13,0.30,0.27), roughness=0.5)
+seat = box(20.4*u, 1.5*u, 0.8*u, at=[(-6.0*u,0.4*u,10.5*u),(-6.0*u,2.3*u,10.5*u),(-6.0*u,4.2*u,10.5*u)]) | mat("slat", color=(0.84,0.56,0.29), roughness=0.7)
+backrest = box(20.4*u, 0.9*u, 1.7*u, at=[(-6.0*u,4.5*u,13.6*u),(-6.0*u,4.5*u,16.6*u),(-6.0*u,4.5*u,19.5*u)]) | mat("slat", color=(0.84,0.56,0.29), roughness=0.7)
+
+# Luggage: a leather trunk with brass straps and a crimson carpet bag on top.
+trunk = box(9.4*u, 6.2*u, 5.6*u, at=(10.6*u,1.4*u,2.9*u)) | bevel(vertical, 0.7*u, segs=1) | mat("leather", color=(0.52,0.27,0.14), roughness=0.6)
+trunk_lid = box(9.8*u, 6.6*u, 0.8*u, at=(10.6*u,1.4*u,5.5*u)) | bevel(vertical, 0.7*u, segs=1) | mat("leather_dark", color=(0.36,0.18,0.10), roughness=0.6)
+straps = box(0.9*u, 6.9*u, 6.3*u, at=[(8.1*u,1.4*u,3.2*u),(13.1*u,1.4*u,3.2*u)]) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+lock = box(1.4*u, 0.8*u, 1.4*u, at=(10.6*u,-1.9*u,4.5*u)) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+bag = box(5.6*u, 3.8*u, 3.4*u, at=(10.2*u,1.6*u,8.0*u)) | bevel(vertical, 0.9*u, segs=1) | mat("carpet", color=(0.78,0.17,0.15), roughness=0.9)
+bag_band = box(5.9*u, 0.9*u, 0.8*u, at=(10.2*u,1.6*u,8.5*u)) | mat("stripe", color=(1.0,0.80,0.30), roughness=0.9)
+handle = torus(1.2*u, 0.5*u, segs=10, rings=6) | rot(90,0,0) | move(10.2*u,1.6*u,9.9*u) | mat("leather_dark", color=(0.36,0.18,0.10), roughness=0.6)

@@ -1,0 +1,337 @@
+{
+  "texelsPerMetre": 26,
+  "page": [
+    512,
+    614
+  ],
+  "pngBytes": 64920,
+  "cells": 409,
+  "models": {
+    "master_alder_idle": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 24,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        12,
+        22
+      ],
+      "footprintMetres": [
+        0.409,
+        0.796
+      ],
+      "heightMetres": 0.915,
+      "texels": 1772
+    },
+    "master_alder_approach": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 24,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        25,
+        21
+      ],
+      "footprintMetres": [
+        0.91,
+        0.751
+      ],
+      "heightMetres": 0.934,
+      "texels": 1790
+    },
+    "master_alder_greet": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 31,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        15,
+        30
+      ],
+      "footprintMetres": [
+        0.56,
+        1.132
+      ],
+      "heightMetres": 1.197,
+      "texels": 1790
+    },
+    "master_alder_depart": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 24,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        26,
+        21
+      ],
+      "footprintMetres": [
+        0.971,
+        0.782
+      ],
+      "heightMetres": 0.927,
+      "texels": 1771
+    },
+    "master_pine_idle": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 23,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        12,
+        22
+      ],
+      "footprintMetres": [
+        0.419,
+        0.796
+      ],
+      "heightMetres": 0.9,
+      "texels": 1684
+    },
+    "master_pine_approach": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 23,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        25,
+        21
+      ],
+      "footprintMetres": [
+        0.897,
+        0.75
+      ],
+      "heightMetres": 0.891,
+      "texels": 1690
+    },
+    "master_pine_greet": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 31,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        15,
+        30
+      ],
+      "footprintMetres": [
+        0.533,
+        1.132
+      ],
+      "heightMetres": 1.197,
+      "texels": 1738
+    },
+    "master_pine_depart": {
+      "cell": [
+        28,
+        32
+      ],
+      "layers": 23,
+      "pivot": [
+        6.5,
+        9.5,
+        0
+      ],
+      "footprintTexels": [
+        26,
+        21
+      ],
+      "footprintMetres": [
+        0.965,
+        0.782
+      ],
+      "heightMetres": 0.897,
+      "texels": 1716
+    },
+    "semaphore_stop": {
+      "cell": [
+        24,
+        12
+      ],
+      "layers": 55,
+      "pivot": [
+        7.5,
+        6.5,
+        0
+      ],
+      "footprintTexels": [
+        24,
+        12
+      ],
+      "footprintMetres": [
+        0.912,
+        0.404
+      ],
+      "heightMetres": 2.125,
+      "texels": 1684
+    },
+    "semaphore_clear": {
+      "cell": [
+        24,
+        12
+      ],
+      "layers": 55,
+      "pivot": [
+        7.5,
+        6.5,
+        0
+      ],
+      "footprintTexels": [
+        21,
+        12
+      ],
+      "footprintMetres": [
+        0.778,
+        0.404
+      ],
+      "heightMetres": 2.125,
+      "texels": 1702
+    },
+    "water_column": {
+      "cell": [
+        23,
+        11
+      ],
+      "layers": 49,
+      "pivot": [
+        10.5,
+        5.5,
+        0
+      ],
+      "footprintTexels": [
+        23,
+        11
+      ],
+      "footprintMetres": [
+        0.826,
+        0.398
+      ],
+      "heightMetres": 1.894,
+      "texels": 2111
+    },
+    "tool_rack": {
+      "cell": [
+        30,
+        11
+      ],
+      "layers": 26,
+      "pivot": [
+        13.5,
+        5.5,
+        0
+      ],
+      "footprintTexels": [
+        30,
+        11
+      ],
+      "footprintMetres": [
+        1.144,
+        0.392
+      ],
+      "heightMetres": 1.0,
+      "texels": 2463
+    },
+    "flower_baskets": {
+      "cell": [
+        26,
+        16
+      ],
+      "layers": 19,
+      "pivot": [
+        12.5,
+        6.5,
+        0
+      ],
+      "footprintTexels": [
+        26,
+        16
+      ],
+      "footprintMetres": [
+        0.979,
+        0.547
+      ],
+      "heightMetres": 0.721,
+      "texels": 2803
+    },
+    "shelter_bench": {
+      "cell": [
+        43,
+        18
+      ],
+      "layers": 41,
+      "pivot": [
+        21.5,
+        8.5,
+        0
+      ],
+      "footprintTexels": [
+        43,
+        18
+      ],
+      "footprintMetres": [
+        1.623,
+        0.654
+      ],
+      "heightMetres": 1.573,
+      "texels": 7046
+    }
+  },
+  "sources": {
+    "flower_baskets.sculta": "4902c5e88988b10e0b603774fdc19ea8206bb417fcb6663cf2bf3dfd7e9a1bbd",
+    "master.bd": "d382112e5da9e1fcb57d61c95f7bbf446c12a4f9f43c79d8109825501a0640e0",
+    "master_alder.sculta": "b6da13547a7b55add9a37fab082c5a4a039dff0ff4980a957d6f5effbd8b14ba",
+    "master_pine.sculta": "7b8784f5ff4329ca1e151badb84a7d8e2ae1489f9715a0884f75ab3f15e0f6a9",
+    "poses.json": "ed9c0ef777213b89ab3ee2c8d5ea1dcbe41402e6a090943439d2450be719fb2d",
+    "semaphore.bd": "75c624ac83d0c00b49ea9e9a90b7f9be06735d589f54954ba331f1ebe77fa9e9",
+    "semaphore.sculta": "613e68a6afd47ae486370eb1063cf9aa5323957098d325dcdffe41a1abab62fd",
+    "shelter_bench.sculta": "8e02996912442c6bd307d25ba5e96b497ee38b3b081c92c5467258636dbe3bf7",
+    "studio.jolt": "7c0996ca6a6757c230e77ed942e14d6c760d6557ba1e27686c608dc0e1f12f6c",
+    "tool_rack.sculta": "5eaa2d2f46859fe54b2bd7c63759ece6fa85a37cad2c4e6ae75088de2a1c1eb4",
+    "water_column.sculta": "e64b03ad9e5dd49a72f41f8ff3d018fec6569d885926e15463d7f6e986d14e7f"
+  },
+  "tools": {
+    "SCULTA_MCP_BIN": "564eae69786940f7d22071e941d12e887224cb040006b2754c3dccf8d2c8dae0",
+    "BONEDRY_MCP_BIN": "78b1a8374aa6a68ed1916c2692244fa3c2605210a98c7aa05f90379ea17a0769",
+    "JOLTEON_MCP_BIN": "bfb6f2beb624f897cb3274f9f847fcf12236cdfa85e91b60caab45f99fb958a3"
+  }
+}

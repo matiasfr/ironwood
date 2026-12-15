@@ -1,0 +1,26 @@
+# Alderbrook depot water crane, 1.9 m. Cast-iron column, gooseneck spout reaching +X,
+# brass valve wheel on the -Y face, canvas bag and a drip grate under the outlet.
+units("m")
+u = 1/26
+cx = -4.5*u
+
+plinth = cyl(5.6*u, 2.3*u, segs=8, z0=0) | rot(0,0,22.5) | move(cx,0,0) | mat("stone", color=(0.66,0.61,0.54), roughness=0.9)
+grate_frame = box(7.6*u, 7.6*u, 0.8*u, at=(cx+12.5*u,0,0.5*u)) | mat("stone_cap", color=(0.76,0.71,0.62), roughness=0.9)
+grate = box(5.6*u, 5.6*u, 0.8*u, at=(cx+12.5*u,0,0.62*u)) | mat("grate", color=(0.15,0.17,0.18), roughness=0.5)
+foot = cone(3.9*u, 2.9*u, 3.6*u, segs=16, z0=2.1*u) | move(cx,0,0) | mat("iron_dark", color=(0.10,0.22,0.22), roughness=0.5)
+column = cone(2.6*u, 2.25*u, 31.0*u, segs=16, z0=5.5*u) | move(cx,0,0) | mat("teal_iron", color=(0.15,0.36,0.34), roughness=0.5)
+rings = cyl(3.0*u, 0.8*u, segs=16, at=[(cx,0,9.5*u),(cx,0,22.5*u),(cx,0,35.5*u)]) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+head = sphere(3.1*u, segs=16) | scale(1,1,0.9) | move(cx,0,37.8*u) | mat("iron_dark", color=(0.10,0.22,0.22), roughness=0.5)
+neck = arc_tube(center=(cx+6.2*u,0,38.5*u), rx=6.2*u, rz=7.6*u, start=180, end=0, r=1.75*u) | mat("teal_iron", color=(0.15,0.36,0.34), roughness=0.5)
+nozzle = cone(2.2*u, 1.7*u, 3.4*u, segs=14, z0=35.4*u) | move(cx+12.4*u,0,0) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+bag = cone(1.25*u, 1.65*u, 7.2*u, segs=12, z0=28.6*u) | move(cx+12.4*u,0,0) | mat("canvas", color=(0.84,0.70,0.48), roughness=0.9)
+knob = sphere(1.25*u, segs=10) | move(cx+6.2*u,0,48.0*u) | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+
+# Valve wheel with four spokes, and its stem.
+stem = cyl(0.8*u, 3.0*u, segs=8, axis=y, at=(cx,-3.4*u,17.5*u)) | mat("iron_dark", color=(0.10,0.22,0.22), roughness=0.5)
+wheel = torus(2.7*u, 0.62*u, segs=16, rings=6) | rot(90,0,0) | move(cx,-4.6*u,17.5*u)
+  | add(box(5.0*u, 0.9*u, 0.9*u, at=(cx,-4.6*u,17.5*u)))
+  | add(box(0.9*u, 0.9*u, 5.0*u, at=(cx,-4.6*u,17.5*u)))
+  | mat("brass", color=(1.0,0.74,0.26), metallic=0.5, roughness=0.35)
+chain = box(0.8*u, 0.8*u, 9.0*u, at=(cx+9.6*u,-1.9*u,33.5*u)) | mat("iron_dark", color=(0.10,0.22,0.22), roughness=0.5)
+grip = sphere(1.0*u, segs=8) | move(cx+9.6*u,-1.9*u,28.4*u) | mat("signal_red", color=(0.84,0.17,0.13), roughness=0.5)

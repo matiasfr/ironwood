@@ -1,0 +1,5 @@
+stage = studio_cyclorama(size=16, color=(0.46,0.33,0.24), rough=0.9) | hero(false)
+#MODELS
+rig = env("studio_soft", ev=0.2, rot=25) + area_light("key", size=(2.4,1.6), ev=4.0, temp=4700) | aim(m1, az=40, el=46, dist=4.5)
+cam = camera(fov=#FOV) | frame(fill=0.86, az=14, el=18)
+render(engine="fast", res=(1600, 900), tone="agx", strict=true)

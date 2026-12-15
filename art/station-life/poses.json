@@ -1,0 +1,25 @@
+{
+  "note": "Degrees. lean > 0 tips forward, twist/yaw > 0 turn to the figure's left (+Y), nod > 0 looks down. Arms: out > 0 swings away from the body, raise > 0 lifts forward, bend > 0 folds the elbow forward. pole is the staff's forward tilt from upright in world space (0 up, 90 level ahead, 180 down); swivel turns the cloth about the staff. The lantern always hangs plumb.",
+  "poses": {
+    "idle": {
+      "lean": 0, "twist": 0, "yaw": 0, "nod": 0,
+      "flag": { "out": 4, "raise": 8, "bend": 74, "pole": 4, "swivel": 62 },
+      "lamp": { "out": 7, "raise": 0, "bend": 10 }
+    },
+    "approach": {
+      "lean": 9, "twist": 10, "yaw": 26, "nod": 3,
+      "flag": { "out": 12, "raise": 52, "bend": 40, "pole": 44, "swivel": 100 },
+      "lamp": { "out": 9, "raise": 14, "bend": 24 }
+    },
+    "greet": {
+      "lean": -5, "twist": 0, "yaw": 0, "nod": -7,
+      "flag": { "out": 34, "raise": 168, "bend": 6, "pole": 0, "swivel": 62 },
+      "lamp": { "out": 6, "raise": 62, "bend": 34 }
+    },
+    "depart": {
+      "lean": 6, "twist": -6, "yaw": -16, "nod": 0,
+      "flag": { "out": 8, "raise": 84, "bend": 4, "pole": 102, "swivel": 155 },
+      "lamp": { "out": 8, "raise": 4, "bend": 16 }
+    }
+  }
+}
