@@ -23,11 +23,10 @@ import { type StationId, stationIds, stationInfo } from '../content/table.ts'
 import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
 
-// Station life is drawn as block miniatures until its baked page is named here:
-//   import lifeUrl from '../../assets/baked/station-life.png'
-//   import lifeManifest from '../../assets/baked/station-life.json'
-//   const lifeBake = { url: lifeUrl, manifest: lifeManifest }
-const lifeBake = undefined as { url: string; manifest: StationLifeManifest } | undefined
+import lifeUrl from '../../assets/baked/station-life.png'
+import lifeManifest from '../../assets/baked/station-life.json'
+
+const lifeBake: { url: string; manifest: StationLifeManifest } = { url: lifeUrl, manifest: lifeManifest }
 
 const open = readStack(stock.models.open, stock.size), van = readStack(stock.models.van, stock.size)
 const station = readStack(stock.models.station, stock.size)

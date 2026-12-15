@@ -34,17 +34,17 @@ export const staging: Record<StationId, Staging> = {
     master: { x: -3.95, y: -4.2, z: deck, yaw: trackward },
     semaphore: { x: -2.74, y: -4.34, z: 0, yaw: 0 },
     props: [
-      ['water_column', { x: -8.52, y: -4.34, z: 0, yaw: Math.PI }],
-      ['tool_rack', { x: -8.4, y: -3.42, z: 0, yaw: trackward }],
+      ['water_column', { x: -8.52, y: -4.34, z: 0, yaw: trackward }],
+      ['tool_rack', { x: -8.4, y: -3.42, z: 0, yaw: 0 }],
     ],
   },
   pineridge: {
     key: 'pine', away: -1,
-    master: { x: 3.02, y: 6.12, z: deck, yaw: trackward },
+    master: { x: 2.86, y: 6.02, z: deck, yaw: trackward },
     semaphore: { x: 1.83, y: 5.96, z: 0, yaw: Math.PI },
     props: [
-      ['flower_baskets', { x: 6.16, y: 6.09, z: deck, yaw: trackward }],
-      ['shelter_bench', { x: 3.9, y: 6.2, z: deck, yaw: trackward }],
+      ['flower_baskets', { x: 6.22, y: 6.09, z: deck, yaw: 0 }],
+      ['shelter_bench', { x: 4.35, y: 6.32, z: deck, yaw: 0 }],
     ],
   },
 }
