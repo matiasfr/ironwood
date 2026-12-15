@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "test:e2e:webkit": "playwright test --project=webkit",
     "test:e2e:chromium": "playwright test --project=chromium",
+    "test:e2e:parity": "playwright test tests/e2e/parity.spec.ts --project=webkit --project=chromium --workers=1",
     "benchmark": "vite build --mode verification --outDir .local/verification && node tools/benchmark.ts",
     "benchmark:day": "vite build && node tools/measure-day.ts",
     "benchmark:campaign": "vite build && node tools/measure-company.ts",

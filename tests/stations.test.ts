@@ -3,18 +3,20 @@ import { Camera, DataTexture, type InstancedBufferGeometry, type Mesh, Scene, Ve
 import { Effects } from '../src/render/effects.ts'
 import { engine } from '../src/render/engine.ts'
 import { TunnelWindow } from '../src/render/tunnel.ts'
-import { contentHash, stationIds, stationInfo, stationOf, table } from '../src/content/table.ts'
-import { stationAt, watchFraming } from '../src/input/stations.ts'
+import { contentHash, stationIds, stationInfo, stationOf, table, visitIds, visitInfo } from '../src/content/table.ts'
+import { freight, millSites } from '../src/content/freight.ts'
+import { activePlaces } from '../src/content/places.ts'
+import { placeAt, watchFraming } from '../src/input/stations.ts'
 import { View } from '../src/render/camera.ts'
-import { stationPoint } from '../src/render/landmarks.ts'
+import { stations } from '../src/render/landmarks.ts'
 import { lifeModels, staging, StationLife, type StationLifeManifest } from '../src/render/stationLife.ts'
 import { journeyText, stationState, approachMm, brakingMm, clearMm } from '../src/session/journey.ts'
 import { TimberSession as Session } from './timber.ts'
 import { type Cue } from '../src/session/session.ts'
 import { tickMs } from '../src/sim/motion.ts'
-import { anchor, gap, startingPlan } from '../src/sim/network.ts'
+import { anchor, gap, startingPlan, unfold } from '../src/sim/network.ts'
 import { baseline, replay } from '../src/sim/replay.ts'
-import { marker } from '../src/input/editor.ts'
+import { marker, pick as pickTrack } from '../src/input/editor.ts'
 
 function ready() {
   const game = new Session(1830)
@@ -32,7 +34,7 @@ describe('Station presentation', () => {
       const info = stationInfo[id]
       expect(stationOf(info.stop)).toBe(id)
       expect(info.name).toBe(table.stops.find(s => s.id === info.stop)!.name)
-      expect({ x: info.building.x, y: info.building.y }).toEqual(stationPoint(info.stop))
+      expect(stations[info.stop]).toMatchObject({ x: info.building.x / 1000, y: info.building.y / 1000 })
       expect(info.subtitle).toMatch(/ · 1830$/)
       // The platform road runs past the front of the platform, in the approach direction.
       const rail = anchor(startingPlan(), info.stop)
@@ -46,29 +48,56 @@ describe('Station presentation', () => {
     expect(() => stationOf('west')).toThrow()
   })
 
-  it('finds a station under its platform, walls and roof at every angle, and nowhere else', () => {
-    const view = new View(), plan = startingPlan()
+  it.each(millSites)('picks every destination with the mill at %s from 16 angles and leaves clear rails alone', site => {
+    const view = new View(), plan = unfold(startingPlan())
+    const active = activePlaces({ era: 1, expanded: plan.expanded, mill: site })
+    const plot = freight.sites[site]
+    // The camera flag deliberately disagrees with the surveyed plan.
+    const pick = (p: { x: number; y: number }) => placeAt(view, p, active)
     for (const [w, h] of [[640, 360], [1366, 768]] as const) {
       view.resize(w, h, 48, 60)
       for (let i = 0; i < 16; i++) {
-        view.home()
         view.yaw = i * Math.PI / 8
         view.update()
-        for (const id of stationIds) {
-          const { building, platform, roof } = stationInfo[id]
+        for (const id of visitIds) {
+          const { building, platform, roof, stop } = visitInfo[id]
           const deck = view.project(platform.x / 1000, (platform.y - platform.h / 2 + 150) / 1000, .135)
-          expect(stationAt(view, deck), id + ' platform edge').toBe(id)
+          expect(pick(deck), id + ' platform edge').toBe(stop)
           for (const z of [.4, 1.6, roof / 1000 - .2]) {
-            expect(stationAt(view, view.project(building.x / 1000, building.y / 1000, z)), id + ' at ' + z).toBe(id)
+            expect(pick(view.project(building.x / 1000, building.y / 1000, z)), id + ' at ' + z).toBe(stop)
           }
         }
-        // Rails, both open ends and open meadow stay with the track tools.
-        // From the far side a building really does stand in front of its own rails.
-        if (Math.cos(view.yaw) > .7) {
-          for (const node of plan.anchors) expect(stationAt(view, marker(view, node)), node.id).toBeUndefined()
+        for (const z of [.15, 1.35, 2.2, 3.12]) {
+          expect(pick(view.project(plot.x / 1000, plot.y / 1000, z)), 'mill at ' + z).toBe('mill')
         }
-        expect(stationAt(view, view.project(0, 2.2, 0))).toBeUndefined()
+        // A building may genuinely stand in front of its own rails from
+        // the far side. Probe each road from its unobstructed side.
+        const facing = Math.cos(view.yaw)
+        // A mill can hide its neighbour's anchor at 45 degrees. Even
+        // there the editor claims an exact anchor hit before placeAt runs.
+        const withoutMill = activePlaces({ era: 1 })
+        for (const node of plan.anchors) {
+          const at = marker(view, node)
+          if (facing > .7) expect(placeAt(view, at, withoutMill), node.id).toBeUndefined()
+          if (pick(at)) expect(pickTrack(view, plan, at, 32), node.id).toBe(node.id)
+        }
+        if (facing * Math.sign(plot.y) > .7) {
+          const rail = anchor(plan, plot.anchor)
+          expect(pick(marker(view, rail)), plot.anchor).toBeUndefined()
+          expect(pick(marker(view, { x: plot.x, y: rail.y })), 'beside the mill').toBeUndefined()
+        }
+        expect(pick(view.project(0, 2.2, 0))).toBeUndefined()
       }
+    }
+  })
+
+  it('cannot pick a future wharf or an empty plot even with an expanded camera', () => {
+    const view = new View()
+    view.expanded = true
+    view.resize(1366, 768, 76, 96)
+    const pioneer = activePlaces({ era: 0 })
+    for (const p of [visitInfo.quay.building, ...Object.values(freight.sites)]) {
+      expect(placeAt(view, view.project(p.x / 1000, p.y / 1000, 1.35), pioneer)).toBeUndefined()
     }
   })
 
@@ -201,6 +230,27 @@ describe('Station life', () => {
     life.update(new Session(), .016, false)
     expect(life.flare).toEqual([0, 0])
     for (const id of stationIds) expect(life.pose(id)).toEqual({ pose: 'idle', signal: 'stop' })
+    life.dispose()
+  })
+
+  it('lights the wharf on demand even when paused, resets and retriggers in reduced motion', () => {
+    const life = stage(), game = ready()
+    game.dispatch()
+    game.pause()
+    const before = game.resultHash
+    life.ring('quay')
+    expect(life.quayFlare).toBe(1)
+    life.update(game, 1, true)
+    expect(life.quayFlare).toBeGreaterThan(0)
+    life.ring('quay')
+    life.update(game, 1.5, true)
+    expect(life.quayFlare).toBeGreaterThan(0)
+    life.update(game, .6, true)
+    expect(life.quayFlare).toBe(0)
+    life.ring('quay')
+    life.reset()
+    expect(life.quayFlare).toBe(0)
+    expect(game.resultHash).toBe(before)
     life.dispose()
   })
 

@@ -20,7 +20,7 @@ import { type Burst, daylight, Effects } from './effects.ts'
 import { eastViaduct, glows, landmarks, stations, wharf } from './landmarks.ts'
 import { TunnelWindow } from './tunnel.ts'
 import { StationLife, type StationLifeManifest } from './stationLife.ts'
-import { type StationId, stationIds, stationInfo } from '../content/table.ts'
+import { type StationId, type VisitId, stationIds, stationInfo } from '../content/table.ts'
 import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
 import { FreightYard, kestrel, monarch, type Consist } from './yard.ts'
@@ -148,7 +148,8 @@ export class World {
   }
 
   // Cosmetic moments asked for by a tap. They never reach the rules.
-  ring(id: StationId) { this.life.ring(id) }
+  get quayRinging() { return this.life.quayFlare > 0 }
+  ring(id: VisitId) { this.life.ring(id) }
   toot() { this.bursts.push('toot') }
 
   // A rewind or restart cuts back to an earlier railway. Never leave
@@ -319,7 +320,8 @@ export class World {
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
     const seconds = session.phase === 'paused' ? 0 : ms / 1000
     this.yard.draw(session.state, trains, this.detail, this.fx, this.previewSite,
-      session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight), this.overview, this.expanded)
+      session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight),
+      this.overview, this.expanded, this.life.quayFlare)
     if (!this.overview) for (const { id, train, cars, mileage } of trains) {
       const vehicle = id === 'kestrel' ? kestrel : session.state?.company.rebuilt ? monarch : engine
       const frame = wheels(mileage, vehicle.wheelRadius * 1000, vehicle.frames.length)

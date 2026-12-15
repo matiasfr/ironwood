@@ -1,21 +1,32 @@
-import { type Footprint, type VisitId, stationIds, visitIds, visitInfo } from '../content/table.ts'
+import { type Footprint, type VisitId, visitInfo } from '../content/table.ts'
+import type { Stop } from '../content/freight.ts'
+import { type ActivePlace, unknownPlace } from '../content/places.ts'
 import { type View } from '../render/camera.ts'
 import { clamp, type Point } from '../sim/geometry.ts'
 
 export type Framing = { x: number; y: number; zoom: number; yaw: number; follow: boolean }
 
 const deck = .135
-const within = (box: Footprint, p: Point, margin = 0) =>
-  Math.abs(p.x * 1000 - box.x) <= box.w / 2 + margin && Math.abs(p.y * 1000 - box.y) <= box.h / 2 + margin
+const within = (box: Footprint, p: Point) =>
+  Math.abs(p.x * 1000 - box.x) <= box.w / 2 && Math.abs(p.y * 1000 - box.y) <= box.h / 2
 
-// The station under a screen point: its platform deck, or anywhere up the
-// walls and roof of its building along the line of sight.
-export function stationAt(view: Pick<View, 'ground'> & Partial<Pick<View, 'expanded'>>, screen: Point): VisitId | undefined {
-  for (const id of view.expanded ? visitIds : stationIds) {
-    const { platform, building, roof } = visitInfo[id]
-    if (within(platform, view.ground(screen.x, screen.y, deck))) return id
-    for (let z = deck + .25; z <= roof / 1000; z += .25) {
-      if (within(building, view.ground(screen.x, screen.y, z))) return id
+// The editor has first refusal on rails, handles and started lines. Test
+// the remaining tap along its line of sight, from deck to roof. The mill
+// stack is centred on its plot, unscaled, with no station platform.
+export function placeAt(view: Pick<View, 'ground'>, screen: Point, places: readonly ActivePlace[]): Stop | undefined {
+  const hit = (box: Footprint, z: number) => within(box, view.ground(screen.x, screen.y, z))
+  for (const place of places) {
+    switch (place.kind) {
+      case 'station':
+      case 'wharf':
+        if (hit(place.info.platform, deck)) return place.id
+        break
+      case 'industry': break // Building only, no platform.
+      default: unknownPlace(place)
+    }
+    const { building, roof } = place.info
+    for (let z = roof / 1000; z > 0; z -= .25) {
+      if (hit(building, z)) return place.id
     }
   }
 }

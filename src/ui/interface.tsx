@@ -5,8 +5,9 @@ import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Drawer } from './panels.tsx'
 import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
 import { BadgeTray, Decision } from './company.tsx'
-import { engineName, freight } from '../content/freight.ts'
-import { stationInfo } from '../content/table.ts'
+import { engineName, freight, type Site, stopNames } from '../content/freight.ts'
+import type { StationInfo } from '../content/table.ts'
+import { unknownPlace } from '../content/places.ts'
 import { stationState } from '../session/journey.ts'
 import { quantity } from '../sim/ledger.ts'
 import { sightLines, scenic } from '../sim/badges.ts'
@@ -133,13 +134,20 @@ function Lever({ game, unlocked }: { game: Controls; unlocked: boolean }) {
   </button>
 }
 
-// A compact enamel plaque for the selected station. It reports the trip as
-// the platform sees it and never blocks the table.
-function StationPlaque({ game }: { game: Controls }) {
-  const id = game.station
-  if (!id) return null
-  if (id === 'quay') return <QuayPlaque game={game}/>
-  const info = stationInfo[id], s = game.session
+function PlacePlaque({ game }: { game: Controls }) {
+  if (!game.selectedPlace) return null
+  const place = game.places.find(p => p.id === game.selectedPlace)
+  if (!place) return null
+  switch (place.kind) {
+    case 'station': return <StationPlaque game={game} info={place.info}/>
+    case 'industry': return <MillPlaque game={game} site={place.site}/>
+    case 'wharf': return <QuayPlaque game={game}/>
+    default: unknownPlace(place)
+  }
+}
+
+function StationPlaque({ game, info }: { game: Controls; info: StationInfo }) {
+  const { id } = info, s = game.session
   const state = stationState(id, s)
   const watching = game.watch?.id === id
   return <section class={'station-plaque plaque ' + info.stop} aria-label={info.name + ' station'}>
@@ -169,11 +177,11 @@ function QuayPlaque({ game }: { game: Controls }) {
   const rate = s.state.mill && rates(s.state.mill)
   const canEdit = s.planning && !game.site && !game.editor.pending
   const line = !connected ? 'Rail not connected' : game.servingQuay ? state.text : 'Rail connected · Using Brook bridge'
-  return <section class="station-plaque plaque quay" aria-label="Copper Quay station">
+  return <section class="station-plaque plaque quay" aria-label={stopNames.quay + ' station'}>
     <header>
       <span class="station-crest"><Icon name="quay" size={21}/></span>
-      <div><h2>Copper Quay</h2><small>{stopDetails(s, 'quay')} · +{money(company.quay.premium)} export premium</small></div>
-      <button class="station-close" aria-label="Close Copper Quay plaque" title="Close"
+      <div><h2>{stopNames.quay}</h2><small>{stopDetails(s, 'quay')} · +{money(company.quay.premium)} export premium</small></div>
+      <button class="station-close" aria-label={'Close ' + stopNames.quay + ' plaque'} title="Close"
         onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
     </header>
     {rate && <p class="tariff">{money(rate.quay)} per bundle · {money(rate.lumber)} at Pine Ridge</p>}
@@ -186,14 +194,15 @@ function QuayPlaque({ game }: { game: Controls }) {
       {connected && <Tool icon={watching ? 'previous' : 'watch'} label={watching ? 'Previous view' : 'Watch wharf'}
         text={watching ? 'Previous' : 'Watch wharf'} run={() => game.watchPlatform('quay')}/>}
       <Tool icon="train" label="Orders at Copper Quay" text="Orders" run={() => game.togglePanel('orders')}/>
-      <Tool icon="bell" label="Ring bell" text="Bell" run={() => game.ring('quay')}/>
+      <Tool icon="bell" label="Ring bell" text={game.world.quayRinging ? 'Bell rung' : 'Bell'}
+        extra={game.world.quayRinging ? 'ringing' : ''} run={() => game.ring('quay')}/>
     </div>
+    <span class="sr" aria-live="polite">{game.world.quayRinging && 'Copper Quay bell rung'}</span>
   </section>
 }
 
-function MillPlaque({ game }: { game: Controls }) {
-  const s = game.session, site = s.state.mill
-  if (!game.millSelected || !site) return null
+function MillPlaque({ game, site }: { game: Controls; site: Site }) {
+  const s = game.session
   const info = freight.sites[site], rate = rates(site)
   const logs = quantity(s.state.logs), lumber = quantity(s.state.lumber)
   const pct = s.state.processing > 0 ? Math.min(100, Math.round(100 * s.state.processing / processTicks(s.state))) : 0
@@ -206,11 +215,11 @@ function MillPlaque({ game }: { game: Controls }) {
       : logs > 0
         ? `Ready to cut · ${stopDetails(s, 'mill')}`
         : `Awaiting logs · ${stopDetails(s, 'mill')}`
-  return <section class="station-plaque plaque mill" aria-label="Sawmill">
+  return <section class="station-plaque plaque mill" aria-label={stopNames.mill}>
     <header>
       <span class="station-crest"><Icon name="mill" size={20}/></span>
-      <div><h2>Sawmill</h2><small>{info.name} · {money(rate.logs)} / {money(rate.lumber)}</small></div>
-      <button class="station-close" aria-label="Close Sawmill plaque" title="Close"
+      <div><h2>{stopNames.mill}</h2><small>{info.name} · {money(rate.logs)} / {money(rate.lumber)}</small></div>
+      <button class="station-close" aria-label={'Close ' + stopNames.mill + ' plaque'} title="Close"
         onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
     </header>
     <p class="station-state" aria-live="polite"><i class={signal} aria-hidden="true"/>{line}
@@ -285,8 +294,7 @@ export function Interface({ game }: { game: Controls }) {
           onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>
       </>}
     </div>}
-    <StationPlaque game={game}/>
-    <MillPlaque game={game}/>
+    <PlacePlaque game={game}/>
     <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
       onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
     <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">

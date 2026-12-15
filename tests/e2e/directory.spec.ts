@@ -38,7 +38,7 @@ test('Find keeps both stations first and the search field still as results chang
   await expect(first).toBeInViewport()
   await second.tap()
   await expect(dialog).toBeHidden()
-  const located = page.locator('.station-name.located')
+  const located = page.locator('button.place-nameplate[data-kind=station].located')
   await expect(located).toHaveText('Pine Ridge')
   expect((await centre(located))[0]).toBeCloseTo(605, 0)
   await board.button('Fit table').tap()

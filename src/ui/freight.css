@@ -25,22 +25,10 @@
 .length small, .plot-choice small { color: #ffda8d; font-size: .81em }
 .plot-choice { display: grid; text-align: center; min-width: 10em; line-height: 1.3 }
 .plot-choice b { font-family: Georgia, serif }
-.plot-pin, .station-target, .mill-label { min-width: 44px; min-height: 44px; border-radius: 5px }
-.station-target .station-name { pointer-events: auto }
-.station-target .station-name, .mill-label span { display: flex; align-items: center; position: relative }
-.mill-label span {
-  gap: .4em; color: #ffefc3; text-transform: uppercase; letter-spacing: .07em;
-  font: bold .78em/1.2 Georgia, serif; padding: 6px 11px; border-radius: 4px;
-  background: var(--sheen), linear-gradient(#85462a,#582f1c); border: 1px solid #371c10;
-  box-shadow: inset 0 0 0 1px #ffedbe, inset 0 0 0 2.7px #804722, inset 0 0 0 3.6px #e1b167, 0 3px 0 #431d0f, 0 5px 5px #200a0166
-}
-.mill-label span.selected {
-  box-shadow: inset 0 0 0 1px #ffedbe, inset 0 0 0 2.7px #804722, inset 0 0 0 3.6px #e1b167,
-    0 0 0 2px #f9c146, 0 3px 0 2px #431d0f, 0 5px 6px #200a0180
-}
+.plot-pin { min-width: 44px; min-height: 44px; border-radius: 5px }
 .station-plaque.mill .station-crest { background: var(--sheen), linear-gradient(#85462a, #582f1c) }
 .objective .another .short { display: none }
-.mill-label span::after, .plot-pin span::after {
+.plot-pin span::after {
   content: ''; position: absolute; bottom: -10px; left: calc(50% - 4px); width: 8px; height: 10px;
   background: var(--brass); clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)
 }
@@ -334,7 +322,6 @@ dialog input[type=range] { touch-action: pan-x }
   .objective { max-width: calc(100% - 422px) }
   .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 495px); margin-left: -23px }
   .plot-choice { min-width: 8.55em; font-size: min(1em,15px) }
-  .mill-label span { font-size: .68em }
   .edit-dock { font-size: min(1em, 16px) }
   .station-plaque small { letter-spacing: .055em }
   .station-plaque .station-close { margin: -5px -5px -5px 0 }

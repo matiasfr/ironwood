@@ -1,4 +1,4 @@
-import { harbor, waterCrossing } from '../content/table.ts'
+import { harbor, stationInfo, type StationInfo, waterCrossing } from '../content/table.ts'
 import { sample } from '../sim/geometry.ts'
 import type { Plan } from '../sim/network.ts'
 import { type Blocks } from './blocks.ts'
@@ -6,15 +6,10 @@ import { type Effects } from './effects.ts'
 
 // The platform anchors lie on the rails. Labels and map searches point
 // to the buildings on the far side of those platforms.
+const building = ({ building: p }: StationInfo) => ({ x: p.x / 1000, y: p.y / 1000, z: .11, yaw: 0 })
 export const stations = {
-  alder: { x: -5.55, y: -3.08, z: .11, yaw: 0 },
-  pine: { x: 4.6, y: 7.26, z: .11, yaw: 0 },
-}
-
-export function stationPoint(id: string) {
-  if (id !== 'alder' && id !== 'pine') throw new Error('Unknown station ' + id)
-  const p = stations[id]
-  return { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) }
+  alder: building(stationInfo.alderbrook),
+  pine: building(stationInfo.pineridge),
 }
 
 const posts = [[-7.53, -4.16], [-3.28, -4.02], [2.29, 6.35], [6.6, 6.14],
@@ -125,8 +120,9 @@ function jetty(b: Blocks) {
 }
 
 export function landmarks(b: Blocks) {
-  platform(b, -5.55, -3.06, 0)
-  platform(b, 4.6, 7.28, 2)
+  const { alderbrook, pineridge } = stationInfo
+  platform(b, alderbrook.platform.x / 1000, alderbrook.platform.y / 1000, 0)
+  platform(b, pineridge.platform.x / 1000, pineridge.platform.y / 1000, 2)
   trestle(b)
   footbridge(b)
   jetty(b)

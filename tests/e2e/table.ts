@@ -56,9 +56,8 @@ export function controls(page: Page) {
   return { button, pins, point, press, choose, join, mill, build, hold, until, sunset, tomorrow, drag, status: page.getByRole('status'), canvas: page.locator('canvas') }
 }
 
-// From the Pioneer opening to Kestrel unloading on a player-drawn return
-// bridge. Shared by the touch flow and its iPad visual checkpoint.
-export async function pairedHarbor(page: Page) {
+// Follow the ordinary Scenic route to the day-four planning table.
+export async function openEasternLeaf(page: Page) {
   const board = controls(page)
   const tap = (name: string) => board.choose(name, true)
   const run = async (tick = 880) => {
@@ -86,7 +85,14 @@ export async function pairedHarbor(page: Page) {
   await tap('Choose Steamship launch')
   await tap('Take Heavy Hauler')
   await tap('Take Night Express')
-  await board.button('Visit Copper Quay').waitFor()
+  await board.button('Connect quay').waitFor()
+  return { board, tap, run }
+}
+
+// From the Pioneer opening to Kestrel unloading on a player-drawn return
+// bridge. Shared by the touch flow and its iPad visual checkpoint.
+export async function pairedHarbor(page: Page) {
+  const { board, tap, run } = await openEasternLeaf(page)
   await tap('Connect quay')
   await board.join(true)
   // Draw from the far end. Bending right here mirrors bending left from the quay.

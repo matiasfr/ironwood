@@ -172,7 +172,7 @@ test.describe('Pocket railway at 130%', () => {
     await tap('Routes')
     await tap('Preview scenic curve')
     const tray = await page.locator('.badge-tray').boundingBox()
-    const alder = await page.locator('.station-target').filter({ hasText: 'Alderbrook' }).boundingBox()
+    const alder = await page.locator('button.place-nameplate[data-kind=station]').filter({ hasText: 'Alderbrook' }).boundingBox()
     expect(alder!.x > tray!.x + tray!.width || alder!.y > tray!.y + tray!.height,
       'the full station control must clear the badge tray').toBe(true)
     await tap('Confirm track')

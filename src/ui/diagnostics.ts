@@ -5,6 +5,19 @@ import { eraValue } from '../sim/company.ts'
 import { quantity } from '../sim/ledger.ts'
 import { hashRun, replay } from '../sim/replay.ts'
 
+// Read-only verification probe. Keep live controls and mutable state out
+// of the test page's hands. The production build drops this export.
+export function inspectTable({ session, view }: Controls) {
+  const { x, y, zoom, yaw, follow } = view
+  return {
+    camera: { x, y, zoom, yaw, follow },
+    simulation: {
+      state: structuredClone(session.state), journal: session.snapshot(),
+      resultHash: session.resultHash, lastHash: session.lastHash, runHash: session.run && hashRun(session.run),
+    },
+  }
+}
+
 export type FrameSummary = {
   samples: number
   fps: number

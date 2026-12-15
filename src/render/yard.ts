@@ -1,6 +1,7 @@
 import type { Scene, Texture, Vector3 } from 'three'
 import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
 import { company } from '../content/company.ts'
+import { visitInfo } from '../content/table.ts'
 import { processTicks, transferTicks } from '../sim/company.ts'
 import { currentGoods, forestLevel, type Railway, type Train } from '../sim/day.ts'
 import { clamp } from '../sim/geometry.ts'
@@ -29,7 +30,7 @@ export type Consist = { id: EngineId; train?: Train; cars: Pose[]; mileage: numb
 const camp = { x: -9.57, y: -1.89, z: .015, yaw: .13 }
 const folly = { x: company.vistas[0].x / 1000, y: company.vistas[0].y / 1000, z: 0, yaw: .15 }
 const berth = company.quay.x / 1000
-const quay = { x: berth + .24, y: -2.95, z: 0, yaw: 0 }
+const quay = { x: visitInfo.quay.building.x / 1000, y: visitInfo.quay.building.y / 1000, z: 0, yaw: 0 }
 const market = { x: 9.58, y: 7.14, z: .015, yaw: -.14 }
 const ground = (x: number, y: number, yaw = 0) => ({ x, y, z: 0, yaw })
 export function works(site: Site) {
@@ -194,7 +195,7 @@ export class FreightYard {
   }
 
   draw(s: Railway | undefined, trains: Consist[], b: Blocks, fx: Effects, preview: Site | undefined,
-    progress: number, lowMotion: boolean, evening: number, overview: boolean, expanded: boolean) {
+    progress: number, lowMotion: boolean, evening: number, overview: boolean, expanded: boolean, quayFlare: number) {
     this.freight.count = 0
     this.scenery.mesh.visible = !!s
     if (!s) { this.freight.upload(); return }
@@ -205,6 +206,16 @@ export class FreightYard {
       fx.shadow(quay.x, quay.y, 0, 4.58, 3.41, 0, .62)
       fx.glow(quay.x - .11, quay.y - .94, 1.21, 2.36, evening * .85)
       fx.glow(berth - .96, -.29, .47, 1.7, evening * .7)
+      // Light both faces and the roof lanterns so the bell reads from
+      // either bank. Hold steady in reduced motion, even with audio muted.
+      if (quayFlare > 0) {
+        const light = lowMotion ? .9 : Math.min(1, quayFlare * 1.6)
+        for (const x of [quay.x - .65, quay.x + .65]) {
+          fx.glow(x, quay.y - .97, 1.21, 2.2, light)
+          fx.glow(x, quay.y + .97, 1.21, 2.2, light)
+          fx.glow(x, quay.y, 2.46, 2.1, light)
+        }
+      }
     }
     fx.shadow(camp.x, camp.y, 0, 3.9, 2.57, camp.yaw, .56)
     fx.shadow(market.x, market.y, 0, 4.62, 3.41, market.yaw, .61)

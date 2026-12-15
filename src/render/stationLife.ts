@@ -1,5 +1,5 @@
 import { type Scene, type Texture, type Vector3 } from 'three'
-import { type StationId, stationIds } from '../content/table.ts'
+import { type StationId, type VisitId, stationIds } from '../content/table.ts'
 import { type Journey, type Pose, type Signal, stationState } from '../session/journey.ts'
 import { Blocks } from './blocks.ts'
 import { type Burst } from './effects.ts'
@@ -191,6 +191,7 @@ const freshCast = () => stationIds.map<Cast>(() => ({ pose: 'idle', target: 'idl
 export class StationLife {
   // Extra warmth for the Alderbrook and Pine Ridge platform lamps, 0 to 1.
   readonly flare = [0, 0]
+  quayFlare = 0
   private blocks?: Blocks
   private baked?: { batch: LayerBatch; stacks: Map<LifeModel, Stack> }
   private cast = freshCast()
@@ -243,12 +244,14 @@ export class StationLife {
   reset() {
     this.cast = freshCast()
     this.flare.fill(0)
+    this.quayFlare = 0
     this.home = 0
     this.running = false
   }
 
-  ring(id: StationId) {
-    this.flare[stationIds.indexOf(id)] = 1
+  ring(id: VisitId) {
+    if (id === 'quay') this.quayFlare = 1
+    else this.flare[stationIds.indexOf(id)] = 1
   }
 
   pose(id: StationId) {
@@ -266,6 +269,7 @@ export class StationLife {
     }
     this.running = running
     this.home = Math.max(0, this.home - seconds)
+    this.quayFlare = Math.max(0, this.quayFlare - seconds / 2)
     stationIds.forEach((id, i) => {
       const now = stationState(id, journey), actor = this.cast[i]!
       const target = !running && id === 'alderbrook' && this.home > 0 ? 'greet' : now.pose

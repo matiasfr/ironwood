@@ -7,6 +7,8 @@
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
 import { pairedHarbor } from '../tests/e2e/table.ts'
+import { auditNameplates } from '../tests/visual/nameplates.ts'
+import { stopNames } from '../src/content/freight.ts'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -19,6 +21,7 @@ type ViewAudit = {
   file: string
   viewport: { width: number; height: number; dpr: number; touch: boolean }
   status: string
+  nameplates: string[]
   errors: string[]
   clipped: { label: string; rect: number[] }[]
   covered: string[]
@@ -76,7 +79,7 @@ async function joinGap(page: Page, touch: boolean, bend = false) {
   await page.waitForTimeout(120)
 }
 
-async function findStation(page: Page, name: string, touch: boolean) {
+async function findPlace(page: Page, name: string, touch: boolean) {
   await tapOrClick(page.getByRole('button', { name: 'Find on map', exact: true }), touch)
   const dialog = page.getByRole('dialog', { name: 'Find on map' })
   await dialog.waitFor({ state: 'visible' })
@@ -87,7 +90,7 @@ async function findStation(page: Page, name: string, touch: boolean) {
 
 // Use the same UI as a player. The verification build can hold a tick so
 // the grapple, load and visible stock count are comparable between captures.
-type FreightView = 'plots' | 'built' | 'orders' | 'loading' | 'unloading' | 'lumber' | 'supply' | 'traffic' | 'map' | 'kestrel' | 'receipt' | 'morning' | 'hollow'
+type FreightView = 'plots' | 'built' | 'mill-open' | 'orders' | 'loading' | 'unloading' | 'lumber' | 'supply' | 'traffic' | 'map' | 'kestrel' | 'receipt' | 'morning' | 'hollow'
 function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): ViewSpec {
   const touch = screen !== 'desktop'
   const [width, height] = screen === 'phone' ? [640, 360] as const :
@@ -109,6 +112,12 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
       if (shot !== 'plots') {
         if (shot === 'hollow') await choose('Preview Hollow Hill')
         await choose('Confirm sawmill')
+        if (shot === 'mill-open') {
+          await findPlace(page, 'Sawmill', touch)
+          // Let the circuit celebration finish crossing the new roof.
+          await page.locator('.trace').waitFor({ state: 'detached' })
+          return
+        }
         const closeUp = ['loading', 'unloading', 'lumber', 'supply'].includes(shot)
         if (!closeUp) {
           // Hollow Hill uses two open wagons and a different loading apron.
@@ -149,7 +158,7 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
 // Keep the whole walk on one page. The only verification controls are a
 // tick hold and extra ticks per frame. All planning goes through real buttons.
 const story = ['event', 'rewind', 'draft', 'scenic', 'rank-up', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
-  'unfolding', 'expanded', 'quay-open', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
+  'unfolding', 'expanded', 'quay-open', 'quay-bell', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
   'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike', 'victory', 'restart', 'rescue', 'defeat']
 function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
   const touch = screen !== 'desktop'
@@ -192,6 +201,13 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     if (width === 640) await choose('Routes')
     await choose('Preview scenic curve')
     if (await snap('scenic')) return
+    if (screen === 'phone') {
+      // At Fit table the phone deliberately suppresses small map text.
+      for (let i = 0; i < 3; ++i) await page.keyboard.press('Equal')
+      await page.locator('.scenic-caption').nth(1).waitFor()
+      if (await snap('scenic-close')) return
+      await page.keyboard.press('KeyH')
+    }
     await choose('Confirm track')
     await choose('Train orders')
     await choose('Buy wagon $175')
@@ -233,6 +249,11 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     if (await snap('expanded')) return
     await choose('Visit Copper Quay')
     if (await snap('quay-open')) return
+    await choose('Mute')
+    await choose('Ring bell')
+    await button('Ring bell').getByText('Bell rung').waitFor()
+    if (await snap('quay-bell')) return
+    await choose('Unmute')
     await choose('Show connection')
     if (await snap('quay-pins')) return
     await joinGap(page, touch)
@@ -304,7 +325,8 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await page.getByRole('dialog', { name: 'Defeat' }).waitFor()
     await snap('defeat')
   }
-  return story.map(shot => ({ name: screen + '-' + shot, width, height, dpr: touch ? 2 : 1, touch, run }))
+  const shots = screen === 'phone' ? story.flatMap(shot => shot === 'scenic' ? [shot, 'scenic-close'] : shot) : story
+  return shots.map(shot => ({ name: screen + '-' + shot, width, height, dpr: touch ? 2 : 1, touch, run }))
 }
 
 const ALL_VIEWS: ViewSpec[] = [
@@ -377,7 +399,7 @@ const ALL_VIEWS: ViewSpec[] = [
     async run(page, base) {
       await page.goto(base)
       await waitReady(page)
-      await findStation(page, 'Alderbrook Station', true)
+      await findPlace(page, 'Alderbrook Station', true)
     },
   },
   {
@@ -386,7 +408,7 @@ const ALL_VIEWS: ViewSpec[] = [
     async run(page, base) {
       await page.goto(base)
       await waitReady(page)
-      await findStation(page, 'Pine Ridge Station', true)
+      await findPlace(page, 'Pine Ridge Station', true)
     },
   },
   {
@@ -421,6 +443,7 @@ const ALL_VIEWS: ViewSpec[] = [
       await page.evaluate(tick => window.tableScene.freight(tick, tick === 55 ? -1.57 : -1.4, 'chestnut', false, false), tick)
     },
   })),
+  freightView('desktop', 'mill-open'), freightView('ipad', 'mill-open'), freightView('phone', 'mill-open'),
   freightView('desktop', 'plots'), freightView('desktop', 'built'),
   freightView('desktop', 'orders'), freightView('desktop', 'loading'),
   freightView('desktop', 'unloading'), freightView('desktop', 'lumber'),
@@ -505,6 +528,8 @@ try {
 
   async function photograph(page: Page, index: number, errors: string[]) {
     const spec = specs[index]!
+    const plates = await page.evaluate(auditNameplates, stopNames)
+    errors.push(...plates.errors)
 
     const dom = await page.evaluate(() => {
       const vw = window.innerWidth, vh = window.innerHeight
@@ -520,7 +545,7 @@ try {
         const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40)
         // Skip projected world pins/markers when checking viewport clip (they intentionally project near edges)
         const isWorldMarker = el.classList.contains('end-pin') || el.classList.contains('switch') ||
-          el.classList.contains('station-target') || el.classList.contains('train-marker')
+          el.classList.contains('train-marker')
         let inScrollY = false
         for (let p = el.parentElement; p; p = p.parentElement) {
           const ps = getComputedStyle(p)
@@ -552,6 +577,7 @@ try {
       file,
       viewport: { width: spec.width, height: spec.height, dpr: spec.dpr, touch: spec.touch },
       status: dom.status,
+      nameplates: plates.visible,
       errors,
       clipped: dom.clipped,
       covered: dom.covered,
@@ -696,6 +722,7 @@ try {
       a.pixelDiffPct !== undefined ? `Δ${a.pixelDiffPct}%` : '',
     ].filter(Boolean).join(' ') || 'ok'
     console.log(`  ${a.view.padEnd(20)} ${flags}`)
+    for (const error of a.errors) console.error('    ' + error)
   }
   console.log(`snap (${values.browser}): ${audits.length} views in ${report.durationSec}s -> ${sheetPath}`)
 } finally {

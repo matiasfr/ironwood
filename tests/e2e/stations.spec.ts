@@ -46,7 +46,7 @@ test('a station tap opens its plaque under Lay track and leaves pins, drags and 
   await expect(alder).toContainText('Forest · 8 logs')
   await expect(alder.locator('.station-state')).toHaveText('Circuit incomplete')
   await expect(alder.getByRole('button')).toHaveText(['', 'Watch', 'Peek', 'Bell', 'Show gap'])
-  await expect(page.locator('.station-name.selected')).toHaveText('Alderbrook')
+  await expect(page.locator('button.place-nameplate[data-kind=station].selected')).toHaveText('Alderbrook')
   // No line was started by the tap.
   await expect(status).toHaveText('Connect the two track ends')
   await expect(page.locator('.end-pin.selected')).toHaveCount(0)
@@ -119,7 +119,7 @@ test('Watch platform, Peek inside, Show gap and Find keep the camera close and t
   const alder = plaque(page, 'Alderbrook station')
   await expect(alder).toBeVisible()
   expect(await span()).toBeCloseTo(close, 0)
-  await expect(page.locator('.station-name.selected.located')).toHaveText('Alderbrook')
+  await expect(page.locator('button.place-nameplate[data-kind=station].selected.located')).toHaveText('Alderbrook')
   // The platform view is composed, stationary and reversible.
   await alder.getByRole('button', { name: 'Watch platform' }).click()
   const back = alder.getByRole('button', { name: 'Previous view' })
@@ -144,7 +144,7 @@ test('Watch platform, Peek inside, Show gap and Find keep the camera close and t
   await expect.poll(span).toBeCloseTo(close, 0)
   // Peeking belongs to one station.
   await button('Fit table').click()
-  await page.locator('.station-name', { hasText: 'Pine Ridge' }).click()
+  await page.locator('button.place-nameplate[data-kind=station]', { hasText: 'Pine Ridge' }).click()
   await expect(pine.getByRole('button', { name: 'Peek inside' })).toHaveAttribute('aria-pressed', 'false')
   await button('Pan').click()
   await pine.getByRole('button', { name: 'Show gap' }).click()
@@ -160,7 +160,7 @@ test('the bell, a route switch and a tap on Chestnut are all heard, and a second
   const { button } = board
   await expect(board.pins).toHaveCount(2)
   const whistle = await spot(board, ...chestnut)
-  await page.locator('.station-name', { hasText: 'Alderbrook' }).click()
+  await page.locator('button.place-nameplate[data-kind=station]', { hasText: 'Alderbrook' }).click()
   await heard()
   await button('Ring bell').click()
   expect(await heard()).toEqual(['bell'])
@@ -204,10 +204,10 @@ test('a completed line traces, shows calls on its paused ticket and offers work 
   const drawn = await page.locator('.trace-spark').getAttribute('d')
   expect(drawn!.split('L').length).toBeGreaterThan(200)
   await expect(page.locator('.trace-spark')).toHaveCSS('animation-name', 'trace-spark')
-  await expect(page.locator('.station-name.hail')).toHaveCount(2)
+  await expect(page.locator('button.place-nameplate[data-kind=station].hail')).toHaveCount(2)
   await expect(button('Dispatch')).toBeDisabled()
   await expect(page.locator('.trace')).toHaveCount(0, { timeout: 6000 })
-  await expect(page.locator('.station-name.hail')).toHaveCount(0)
+  await expect(page.locator('button.place-nameplate[data-kind=station].hail')).toHaveCount(0)
   // Undo and redo replay the moment. Nothing is traced while the gap is open.
   await button('Undo').click()
   await expect(page.locator('.trace')).toHaveCount(0)
@@ -215,7 +215,7 @@ test('a completed line traces, shows calls on its paused ticket and offers work 
   await expect(page.locator('.trace path')).toHaveCount(3)
   await board.mill()
   await expect(button('Dispatch')).toHaveClass(/unlocked/)
-  await page.locator('.station-name', { hasText: 'Pine Ridge' }).click()
+  await page.locator('button.place-nameplate[data-kind=station]', { hasText: 'Pine Ridge' }).click()
   const pine = plaque(page, 'Pine Ridge station')
   const state = pine.locator('.station-state')
   await expect(state).toHaveText('Chestnut calls here')
@@ -237,8 +237,8 @@ test('a completed line traces, shows calls on its paused ticket and offers work 
   // The selected station keeps its plate with the train standing right in front of it.
   await button('Pause').click()
   await expect(status).toHaveText(/Paused.*Chestnut.*Unloading lumber/)
-  await expect(page.locator('.station-name.selected')).toBeVisible()
-  await expect(page.locator('.station-name.selected')).toHaveText('Pine Ridge')
+  await expect(page.locator('button.place-nameplate[data-kind=station].selected')).toBeVisible()
+  await expect(page.locator('button.place-nameplate[data-kind=station].selected')).toHaveText('Pine Ridge')
   await button('Resume').click()
   await board.until(417)
   await expect(state).toHaveText('Departed for Alderbrook')
@@ -275,11 +275,11 @@ test('the offer can be dismissed, and with a loop already built it hands over th
 
 test('station pins stay on the whole table, and dusk lamps can be lit from the camera pod or Settings', async ({ page, board }) => {
   const { button } = board
-  await expect(page.locator('.station-name.pin')).toHaveCount(0)
-  const plate = (await page.locator('.station-name').first().boundingBox())!.width
+  await expect(page.locator('button.place-nameplate[data-kind=station].pin')).toHaveCount(0)
+  const plate = (await page.locator('button.place-nameplate[data-kind=station]').first().boundingBox())!.width
   await button('Zoom out').click()
   await button('Zoom out').click()
-  const pinned = page.locator('.station-name.pin')
+  const pinned = page.locator('button.place-nameplate[data-kind=station].pin')
   await expect(pinned).toHaveText(['Alderbrook', 'Pine Ridge'])
   for (const i of [0, 1]) await expect(pinned.nth(i)).toBeInViewport({ ratio: 1 })
   const marker = button('Follow Chestnut on the map')
@@ -302,8 +302,8 @@ test('station pins stay on the whole table, and dusk lamps can be lit from the c
   // A pin opens its station and brings the full nameplate back.
   await pinned.nth(1).click()
   await expect(plaque(page, 'Pine Ridge station')).toBeVisible()
-  await expect(page.locator('.station-name.pin')).toHaveCount(0)
-  await expect(page.locator('.station-name.selected.located')).toHaveText('Pine Ridge')
+  await expect(page.locator('button.place-nameplate[data-kind=station].pin')).toHaveCount(0)
+  await expect(page.locator('button.place-nameplate[data-kind=station].selected.located')).toHaveText('Pine Ridge')
 })
 
 test.describe('landscape phone', () => {

@@ -152,29 +152,43 @@ button svg { flex-shrink: 0 }
 .map-layer > :not(svg) { position: absolute; left: 0; top: 0 }
 .map-layer button { pointer-events: auto }
 
-/* Station nameplates: enamel signboards on a brass pin. */
-.station-name { border-radius: 4px; padding: 6px 10px 5px; gap: 5px; border: 1px solid #3b2416;
-  font: bold .78em/1.1 Georgia, serif; letter-spacing: .05em; text-transform: uppercase; color: #fff3ce; white-space: nowrap;
-  background: linear-gradient(#ffffff26, #ffffff0d 44%, #0000 45%), linear-gradient(#2d594c, #1c4036 60%, #17352d);
-  box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px #1f443a, inset 0 0 0 3.5px #c29752, 0 2px 0 #3b2116, 0 3px 4px #1d170e66;
-  text-shadow: 0 1px 1px #0b1a17 }
-.station-name svg { color: #f7c677 }
-.station-name.located { color: #3b281a; background: linear-gradient(#fff3bd, #efbe6d); text-shadow: none;
-  box-shadow: inset 0 0 0 1px #fff2c1, inset 0 0 0 2.5px #946337, 0 2px 0 #3b2116, 0 3px 5px #1d170e70 }
-.station-name.located svg { color: var(--walnut) }
-.station-name:before, .station-name:after { content: ''; position: absolute; top: 100%; clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%) }
-.station-name:before { left: calc(50% - 5px); width: 10px; height: 12px; background: #3b2416 }
-.station-name:after { left: calc(50% - 3px); width: 6px; height: 9px; background: linear-gradient(90deg, #a8743a, #ffe5a6 45%, #c9954c) }
-.station-name:hover { filter: brightness(1.16) }
-/* The chosen station wears a polished brass rim. On the whole table the plates shrink to roof pins. */
-.station-name.selected { box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px #1f443a, inset 0 0 0 3.5px #c29752, 0 0 0 2px #f9c146, 0 2px 0 2px #3b2116, 0 4px 6px #1d170e80 }
-.station-name.located.selected { box-shadow: inset 0 0 0 1px #fff2c1, inset 0 0 0 2.5px #946337, 0 0 0 2px #f9c146, 0 2px 0 2px #3b2116, 0 4px 6px #1d170e80 }
-.station-name.pin { font-size: .62em; padding: 4px 6px 3px; gap: 3px; letter-spacing: .03em }
-.station-name.pin svg { width: 11px; height: 11px }
-.station-name.pin:before { left: calc(50% - 4px); width: 8px; height: 9px }
-.station-name.pin:after { left: calc(50% - 2px); width: 4px; height: 6px }
-.station-name.hail { animation: hail .95s var(--hail, 0s) ease-out both }
-.reduced .station-name.hail { filter: brightness(1.22) }
+/* Only an actionable destination button can wear an enamel signboard.
+   The painted face can shrink to a roof pin. The touch target never does. */
+button.place-nameplate[data-place] { min-width: 44px; min-height: 44px; border-radius: 5px }
+button.place-nameplate[data-place] > span {
+  display: flex; align-items: center; position: relative; gap: 5px; padding: 6px 10px 5px;
+  border-radius: 4px; border: 1px solid #3b2416; font: bold .78em/1.1 Georgia, serif;
+  letter-spacing: .05em; text-transform: uppercase; color: #fff3ce; white-space: nowrap;
+  background: var(--sheen), linear-gradient(#2d594c, #1c4036 60%, #17352d);
+  box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px var(--band, #1f443a), inset 0 0 0 3.5px #c29752,
+    0 2px 0 #3b2116, 0 3px 4px #1d170e66;
+  text-shadow: 0 1px 1px #0b1a17
+}
+button.place-nameplate[data-kind=industry] > span {
+  --band: #804722; background: var(--sheen), linear-gradient(#85462a,#582f1c); letter-spacing: .07em
+}
+button.place-nameplate[data-kind=wharf] > span {
+  --band: #315767; background: var(--sheen), linear-gradient(#305568,#1c3948); letter-spacing: .06em
+}
+button.place-nameplate[data-place] svg { color: #f7c677 }
+button.place-nameplate.located > span {
+  --band: #946337; color: #3b281a; background: linear-gradient(#fff3bd, #efbe6d); text-shadow: none
+}
+button.place-nameplate.located svg { color: var(--walnut) }
+button.place-nameplate[data-place] > span::before, button.place-nameplate[data-place] > span::after {
+  content: ''; position: absolute; top: 100%; clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%)
+}
+button.place-nameplate[data-place] > span::before { left: calc(50% - 5px); width: 10px; height: 12px; background: #3b2416 }
+button.place-nameplate[data-place] > span::after { left: calc(50% - 3px); width: 6px; height: 9px; background: var(--brass) }
+button.place-nameplate:hover > span { filter: brightness(1.16) }
+button.place-nameplate.selected > span { outline: 2px solid #f9c146; box-shadow: inset 0 0 0 1px #fff2c1,
+  inset 0 0 0 2.5px var(--band, #1f443a), inset 0 0 0 3.5px #c29752, 0 2px 0 2px #3b2116, 0 4px 6px #1d170e80 }
+button.place-nameplate.pin > span { font-size: .62em; padding: 4px 6px 3px; gap: 3px; letter-spacing: .03em }
+button.place-nameplate.pin svg { width: 11px; height: 11px }
+button.place-nameplate.pin > span::before { left: calc(50% - 4px); width: 8px; height: 9px }
+button.place-nameplate.pin > span::after { left: calc(50% - 2px); width: 4px; height: 6px }
+button.place-nameplate.hail > span { animation: hail .95s var(--hail, 0s) ease-out both }
+.reduced button.place-nameplate.hail > span { filter: brightness(1.22) }
 @keyframes hail { 35% { filter: brightness(1.45) drop-shadow(0 0 7px #ffd77a) } }
 .survey path { fill: none; stroke-linecap: round; stroke-linejoin: round }
 .hint-shadow, .hint-line { stroke: #67451c; stroke-width: 6; stroke-dasharray: 3 11 }
@@ -358,7 +372,8 @@ dialog.directory[data-short] { --limit: calc(var(--available) - 8px) }
   .lever:active { --lift: 0 0 0 #4d2919, 0 2px 6px #20120660 }
   .objective { max-width: calc(100% - 415px); min-height: 42px; top: calc(var(--top) + 2px); font-size: .86em; padding: 6px var(--pad);
     --notch: 4.5px; --stub: 7px; --pad: 13px; --gap: 6px; --rule-w: 1px }
-  .station-name { font-size: .66em; padding: 5px 7px 4px; gap: 4px; letter-spacing: .04em }
+  button.place-nameplate[data-place] > span { font-size: .66em; padding: 5px 7px 4px; gap: 4px; letter-spacing: .04em }
+  button.place-nameplate[data-kind=wharf] > span { font-size: 11px }
   .camera-toggle { display: flex; bottom: var(--bottom); left: var(--left); width: 56px; height: 54px }
   .camera, .rotation { display: none; top: auto; bottom: calc(var(--bottom) + 60px); left: var(--left); right: auto; transform: none; flex-direction: row }
   .rotation { bottom: calc(var(--bottom) + 118px) }
@@ -416,5 +431,5 @@ dialog.directory[data-short] { --limit: calc(var(--available) - 8px) }
   .station-state { padding: 4px 8px; font-size: .8em }
   .station-actions .tool { min-width: 44px; min-height: 44px; padding: 0 }
   .station-actions .tool span { display: none }
-  .station-name.pin { font-size: .56em }
+  button.place-nameplate.pin > span { font-size: .56em }
 }

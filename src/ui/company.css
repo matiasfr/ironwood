@@ -55,10 +55,10 @@
   background: #101c18; box-shadow: 0 1px #c8ac693d }
 .meter span { display: block; height: 100%; background: var(--brass); transition: width .25s ease-out }
 .passed .meter span { background: linear-gradient(#a6f1ac,#539560) }
-.landmark { position: absolute; display: inline-flex; gap: 5px; align-items: center; color: #4d2d14;
-  background: #ffefbd; border-radius: 4px; border: 1px solid #935226; box-shadow: 0 2px 3px #130d0b6b;
-  padding: 3px 6px; text-transform: uppercase; font: bold 10px Georgia,serif; letter-spacing: .06em; pointer-events: none }
-.landmark.quay { background: #264b56; color: #fff1c7; border-color: #eab761 }
+/* Scenic Route annotations read like lettering on a survey map. */
+.scenic-caption { white-space: nowrap; pointer-events: none; color: #23372b;
+  font: italic bold 15px Georgia, serif; paint-order: stroke fill; -webkit-text-stroke: 3px #fff3cc;
+  text-shadow: 0 2px 3px #30180a9c }
 .payment b { color: #ffe18e; white-space: nowrap }
 
 /* Letterpress company papers. No controls depend on hover or on motion. */
@@ -359,7 +359,7 @@ dialog.catalogue { width: min(967px,96vw) }
   .accounts .worth { min-width: 59px; padding-bottom: 3px }
   .accounts .worth b { letter-spacing: -.025em }
   .accounts .meter { left: 1px; right: 1px }
-  .landmark { font-size: 9px }
+  .scenic-caption { font-size: 13px }
   .map-layer .switch { width: 35px }
   .map-layer .switch svg { width: 23px; height: 23px }
 }
@@ -433,12 +433,8 @@ dialog.catalogue { width: min(967px,96vw) }
   .draft-grid.replacement:has(> :nth-child(4)) { grid-template-columns: 1fr }
 }
 
-/* An interactive enamel nameplate, with the same generous hit area as the mill. */
-.quay-target { min-height: 44px; min-width: 44px; border-radius: 5px }
-.quay-target .landmark { position: relative; white-space: nowrap; gap: 6px; padding: 6px 10px;
-  font-size: .76em; background: var(--sheen), linear-gradient(#305568,#1c3948); border-color: #352315;
-  box-shadow: inset 0 0 0 1px #ffefbd, inset 0 0 0 3px #315767, inset 0 0 0 4px #d79d54, 0 3px 0 #38241a, 0 4px 6px #1e0a0166 }
-.quay-target:hover .landmark { filter: brightness(1.17) }
+/* The warehouse lamps have a text equivalent even when the wharf is off screen. */
+.quay .station-actions .ringing { color: #352414; background: var(--brass); text-shadow: none }
 .station-plaque.quay .station-crest { background: var(--sheen), linear-gradient(#305568,#1c3948) }
 .station-plaque.quay small { letter-spacing: .035em }
 .tariff { font: bold .81em/1.15 Georgia, serif; text-align: center; color: #ffefc3; margin: 0 0 2px }
@@ -446,7 +442,6 @@ dialog.catalogue { width: min(967px,96vw) }
 .quay .station-actions .quay-key { background: var(--sheen), var(--enamel); color: #ffedbd }
 .end-pin[data-pin] { width: 45px; height: 45px }
 @media (max-width: 999px), (max-height: 550px) {
-  .quay-target .landmark { font-size: 11px }
   .station-plaque.quay small { font-size: 10px }
   .station-plaque.quay h2 { font-size: 16px }
   .station-plaque.quay .tariff { font-size: 13px }

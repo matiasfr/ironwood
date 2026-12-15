@@ -1,16 +1,19 @@
 import { company } from '../content/company.ts'
 import { useRef, useState } from 'preact/hooks'
-import { type VisitId, stationOf, table, visitInfo } from '../content/table.ts'
-import { type EngineId, engineName, freight } from '../content/freight.ts'
+import type { ActivePlace } from '../content/places.ts'
+import { type EngineId, type Stop, engineName, stopNames } from '../content/freight.ts'
 import { routePreview, stopDetails } from './working.tsx'
 import { trainStatus } from '../session/journey.ts'
 import type { Controls } from '../input/controls.ts'
 import type { Point } from '../sim/geometry.ts'
 import { incident } from '../sim/network.ts'
-import { stationPoint } from '../render/landmarks.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
-type Place = { name: string; detail: string; at: Point; id: string; station?: VisitId; train?: EngineId; mill?: boolean }
+type Place = { name: string; detail: string } & (
+  | { action: 'visit'; id: Stop }
+  | { action: 'focus'; id: string; at: Point }
+  | { action: 'train'; id: EngineId; at: Point }
+)
 type Group = { heading: string; icon: SymbolName; places: Place[] }
 
 export function Directory({ game }: { game: Controls }) {
@@ -19,36 +22,36 @@ export function Directory({ game }: { game: Controls }) {
   const results = useRef<HTMLDivElement>(null)
   const s = game.session, ed = game.editor, state = s.state
   const route = s.routes[s.choice]
+  const destinations = game.places
+  const visit = (place: ActivePlace): Place => ({
+    action: 'visit', id: place.id,
+    name: stopNames[place.id] + (place.kind === 'industry' ? ' · ' + place.info.name : ''),
+    detail: stopDetails(s, place.id, place.kind === 'wharf'),
+  })
   const groups: Group[] = [
-    { heading: 'Stations', icon: 'station', places: table.stops.map(stop => ({
-      id: stop.id, name: stop.name, detail: stopDetails(s, stop.id === 'alder' ? 'alder' : 'pine'),
-      at: stationPoint(stop.id), station: stationOf(stop.id),
-    })) },
+    { heading: 'Stations', icon: 'station', places: destinations.filter(p => p.kind === 'station').map(visit) },
     { heading: 'Trains', icon: 'train', places: state.trains.map(t => {
       const p = game.world.engines[t.id] ?? game.world.locomotive
-      return { id: t.id, train: t.id, name: engineName(state, t.id),
+      return { action: 'train', id: t.id, name: engineName(state, t.id),
         detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true, s.service),
         at: { x: p.x * 1000, y: p.y * 1000 } }
     }) },
     { heading: 'Timber line', icon: 'mill', places: [
-      { id: 'camp', name: 'Alderbrook forest', detail: stopDetails(s, 'alder'), at: { x: -9510, y: -2950 } },
-      ...(state.mill ? [{ id: 'mill', name: 'Sawmill · ' + freight.sites[state.mill].name,
-        detail: stopDetails(s, 'mill'), mill: true, at: freight.sites[state.mill] }] : []),
-      ...(s.company.era ? [{ id: 'quay', name: 'Copper Quay', detail: stopDetails(s, 'quay', true),
-        at: visitInfo.quay.building, station: 'quay' as const }] : []),
-      { id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
+      { action: 'focus', id: 'camp', name: 'Alderbrook forest', detail: stopDetails(s, 'alder'), at: { x: -9510, y: -2950 } },
+      ...destinations.filter(p => p.kind !== 'station').map(visit),
+      { action: 'focus', id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
     ] },
     { heading: 'Scenery', icon: 'scenic', places: company.vistas.map((place, i) => ({
-      id: 'view' + i, name: place.name, at: place, detail: 'Scenic Route · sight ' + (i + 1) + ' of 2',
+      action: 'focus', id: 'view' + i, name: place.name, at: place, detail: 'Scenic Route · sight ' + (i + 1) + ' of 2',
     })) },
     { heading: 'Junctions', icon: 'junction', places: s.plan.anchors.filter(a => incident(s.plan, a.id).length > 2)
-      .map((a, i) => ({ id: a.id, name: 'Junction ' + (i + 1),
+      .map((a, i) => ({ action: 'focus', id: a.id, name: 'Junction ' + (i + 1),
         detail: a.id === 'west' ? 'Alderbrook side' : a.id === 'east' ? 'Meadow side' : ed.describe(a.id), at: a })) },
     { heading: 'Open ends', icon: 'plus', places: ed.open.map(n => ({
-      id: n.id, name: ed.describe(n.id), detail: 'Open track end', at: n,
+      action: 'focus', id: n.id, name: ed.describe(n.id), detail: 'Open track end', at: n,
     })) },
     { heading: 'Track sections', icon: 'build', places: [...s.plan.edges, ...(state.trains.length > 1 ? s.service?.sidings ?? [] : [])].map(edge => ({
-      id: edge.id, name: edge.name, at: edge.samples[Math.floor(edge.samples.length / 2)]!,
+      action: 'focus', id: edge.id, name: edge.name, at: edge.samples[Math.floor(edge.samples.length / 2)]!,
       detail: (edge.fixed ? 'Fixed' : 'Editable') + ' · ' + (edge.length / 1000).toFixed(1) + ' m' +
         (route?.edges.includes(edge.id) ? ' · On route' : ''),
     })) },
@@ -67,16 +70,15 @@ export function Directory({ game }: { game: Controls }) {
     setQuery(value)
     if (results.current) results.current.scrollTop = 0
   }
-  // A station opens its plaque as well as centring the map.
   const show = (place: Place) => {
-    if (place.station) game.visit(place.station)
-    else if (place.mill) game.showMill()
-    else {
-      game.station = undefined
-      game.millSelected = false
-      if (place.train) game.selectTrain(place.train)
-      game.focus(place.at)
+    switch (place.action) {
+      case 'visit': return game.openPlace(place.id, 'find')
+      case 'train': game.selectTrain(place.id); break
+      case 'focus': break
+      default: throw new Error('Unknown Find action ' + (place satisfies never))
     }
+    game.dismiss()
+    game.focus(place.at)
   }
   const clear = () => {
     search('')
@@ -107,7 +109,7 @@ export function Directory({ game }: { game: Controls }) {
       {filtered.map(group => <section class="places" key={group.icon}>
         <h3>{group.heading}</h3>
         <ul>{group.places.map(place => <li key={place.id}>
-          <button class="row place" onClick={() => show(place)}>
+          <button class="row place" data-visit={place.action === 'visit' ? place.id : undefined} onClick={() => show(place)}>
             <span class={'place-icon ' + (group.icon === 'station' ? place.id : '')}>
               <Icon name={group.icon} size={23}/>
             </span>
