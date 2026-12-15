@@ -49,8 +49,9 @@ export class Controls {
   scale = 1
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   lost = false
-  // The station whose plaque is open, and the view to return to after watching it.
+  // The station (or sawmill) whose plaque is open, and the view to return to after watching it.
   station?: StationId
+  millSelected = false
   watch?: { id: StationId; back: Framing }
   // A brief flourish on the map: the completed circuit, or a thrown switch.
   flourish?: { id: number; kind: 'complete' | 'switch' }
@@ -302,6 +303,7 @@ export class Controls {
     if (!this.session.planning) return
     const first = !this.site
     this.station = undefined
+    this.millSelected = false
     this.cameraOpen = false
     this.offer = false
     if (first) {
@@ -339,6 +341,8 @@ export class Controls {
     const site = this.session.state.mill
     if (!site) return
     this.station = undefined
+    this.millSelected = true
+    this.cameraOpen = false
     const p = freight.sites[site]
     this.focus({ x: p.x, y: p.y - Math.sign(p.y) * 1090 }, 2.15, true)
   }
@@ -367,8 +371,9 @@ export class Controls {
   }
 
   select(id?: StationId) {
-    if (this.station === id) return
+    if (this.station === id && !this.millSelected) return
     this.station = id
+    this.millSelected = false
     this.cameraOpen = false
     this.updateUI()
   }
@@ -381,6 +386,7 @@ export class Controls {
   // From a nameplate or Find on map: centre the building and open its plaque.
   visit(id: StationId) {
     this.station = id
+    this.millSelected = false
     this.cameraOpen = false
     this.focus(stationInfo[id].building, 1.8, true)
   }
@@ -513,8 +519,10 @@ export class Controls {
     if (mill) {
       const p = freight.sites[mill]
       if (dist2(screen, this.view.project(p.x / 1000, p.y / 1000, 1.35)) <= Math.max(22, this.view.scale * 1.37) ** 2) {
-        if (this.session.planning) this.siteMill(mill)
-        else this.showMill()
+        this.station = undefined
+        this.millSelected = true
+        this.cameraOpen = false
+        this.updateUI()
         return true
       }
     }
@@ -638,16 +646,19 @@ export class Controls {
       // on clear ground can land on a station or on Chestnut instead.
       const ground = typeof g.target === 'object' && !('edge' in g.target) && this.editor.start === undefined
       if (!ground || !this.tap(g.down)) {
-        if (ground) this.station = undefined
+        if (ground) { this.station = undefined; this.millSelected = false }
         this.editor.begin(g.target)
       }
     } else if (g.kind === 'pick') {
       const onTrack = nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85).length
       if (onTrack || !this.tap(g.down)) {
-        if (!onTrack) this.station = undefined
+        if (!onTrack) { this.station = undefined; this.millSelected = false }
         this.hit(g.down, g.radius)
       }
-    } else if (g.kind === 'pan' && !this.editor.edit && e.button === 0 && !this.tap(g.down)) this.station = undefined
+    } else if (g.kind === 'pan' && !this.editor.edit && e.button === 0 && !this.tap(g.down)) {
+      this.station = undefined
+      this.millSelected = false
+    }
     if (g.kind === 'draw' || g.kind === 'pick' || g.kind === 'handle') this.frameEdit()
     this.updateUI()
   }
@@ -694,7 +705,7 @@ export class Controls {
       ed.cursor = undefined
       // Close the station plaque first. The chosen tool stays as it was.
       if (this.site) this.cancelSite()
-      else if (this.station && !ed.pending) this.dismiss()
+      else if ((this.station || this.millSelected) && !ed.pending) this.dismiss()
       else ed.cancel()
     } else if (e.code === 'Enter') {
       if (this.site) this.confirmSite()

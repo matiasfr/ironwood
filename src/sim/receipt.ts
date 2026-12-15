@@ -1,7 +1,7 @@
 import { capacity, type Run } from './day.ts'
 import { freight, type Goods, type Site } from '../content/freight.ts'
 import { blockNames } from './traffic.ts'
-import { type Delivery, type Settlement, totals } from './ledger.ts'
+import { type Delivery, type Settlement, quantity, totals } from './ledger.ts'
 import { hz } from './motion.ts'
 
 export const seconds = (ticks: number) => (ticks / hz).toFixed(1) + ' s'
@@ -76,6 +76,11 @@ export function receipt(run: Run, previous?: Comparison) {
       net: summary.earned[t.id],
     })).sort((a, b) => b.net - a.net),
     deliveries, entries: ledger.entries, trace,
+    aboard: state.trains.filter(t => t.cargo.length > 0).map(t => ({
+      id: t.id, name: freight.engines[t.id].name,
+      stage: t.cargo[0]!.stage, count: quantity(t.cargo),
+      next: t.cargo[0]!.stage === 'lumber' ? 'pine' as const : 'mill' as const,
+    })),
     unallocated: summary.running - trace.reduce((sum, line) => sum + line.running, 0),
   }
 }

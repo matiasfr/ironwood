@@ -3,6 +3,7 @@ import { type Controls } from '../input/controls.ts'
 import { type Session } from '../session/session.ts'
 import { type Train, capacity, currentGoods } from '../sim/day.ts'
 import { millPoint, quantity, stationPoint, tariff } from '../sim/ledger.ts'
+import { survey, wrap } from '../sim/traffic.ts'
 import { trainStatus } from '../session/journey.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
@@ -17,6 +18,17 @@ export function rates(site: Site) {
   return {
     logs: tariff('logs', stationPoint('alder'), p).amount,
     lumber: tariff('lumber', p, stationPoint('pine')).amount,
+  }
+}
+
+export function siteLegs(s: Session, site: Site) {
+  const route = s.routes[s.choice]
+  const inspected = route && survey(s.plan, route, site, s.state.trains.length > 1)
+  if (!inspected?.ok) return undefined
+  const road = inspected.service.roads.chestnut
+  return {
+    forestToMill: road.stops.mill / 1000,
+    millToTown: wrap(road.stops.pine - road.stops.mill, road.length) / 1000,
   }
 }
 
@@ -79,10 +91,11 @@ export function routePreview(s: Session, train: Train) {
 
 export function stopDetails(s: Session, stop: Stop, stock = false) {
   const state = s.state
-  if (stop === 'alder') return 'Forest · ' + quantity(state.forest) + ' logs'
+  const logsWord = (n: number) => n + (n === 1 ? ' log' : ' logs')
+  if (stop === 'alder') return 'Forest · ' + logsWord(quantity(state.forest))
   if (stop === 'pine') return 'Town · ' + state.demand + ' lumber wanted' +
     (stock ? ' · ' + state.town + ' in stock' : '')
-  return quantity(state.logs) + ' logs · ' + quantity(state.lumber) + ' lumber'
+  return logsWord(quantity(state.logs)) + ' · ' + quantity(state.lumber) + ' lumber'
 }
 
 export function ServiceToggle({ game }: { game: Controls }) {

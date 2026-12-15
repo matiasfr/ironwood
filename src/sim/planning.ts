@@ -230,6 +230,10 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
       case 'order': {
         const t = state.trains.find(t => t.id === cmd.engine)!
         t.order = [...cmd.stops]
+        // Keep an unfinished station transfer or queue when that stop stays in the order.
+        const working = t.at === t.next &&
+          (t.activity === 'loading' || t.activity === 'unloading' || t.activity === 'supply' || t.activity === 'queued')
+        if (working && t.order.includes(t.at)) break
         // A loaded consignment keeps its destination. Otherwise honour the
         // chosen first call, including on the first morning at the depot.
         t.next = t.cargo[0]?.stage === 'lumber' ? 'pine' : t.cargo.length ? 'mill' : t.order[0]!

@@ -84,7 +84,7 @@ export function MapLayer({ game }: { game: Controls }) {
     const draw = () => {
       // In follow view the train is already centred. Keep the overlay
       // dormant unless editing or showing the distant direction marker.
-      const hide = v.follow && !game.world.overview && !pins.length && !ed.pending && !ed.cursor && !game.station && !game.site && !payments.length && !waiting.length
+      const hide = v.follow && !game.world.overview && !pins.length && !ed.pending && !ed.cursor && !game.station && !game.millSelected && !game.site && !payments.length && !waiting.length
       if (r.hidden !== hide) r.hidden = hide
       if (hide) { last = ''; return }
       const moving = game.world.locomotive, engines = game.world.engines
@@ -131,10 +131,16 @@ export function MapLayer({ game }: { game: Controls }) {
         // The northern plot sits behind the hill. Keep its name on the roof
         // when there is room next to the ticket, even at the home angle.
         if (p.y > 0 && p.x > (compact ? 244 : 375)) p.y = Math.max(compact ? 79 : 107, p.y)
+        const collides = Object.values(engines).some(eng => {
+          if (!eng) return false
+          const tp = v.project(eng.x, eng.y, .92)
+          return Math.abs(tp.x - p.x) < 96 && Math.abs(tp.y - p.y) < 56
+        })
         const blocks = handles.some(h => dist2(marker(v, h.at), p) < 86 ** 2) ||
           junctions.some(j => dist2(marker(v, j), p) < 74 ** 2)
-        place(millEl, roomFor(p, 80) && !blocks && !v.follow && v.zoom < 2.4 && !ed.pending &&
-          !s.trains.some(t => t.at === 'mill' && t.activity !== 'moving') ? p : undefined)
+        const chosen = game.millSelected
+        place(millEl, roomFor(p, 80) && !blocks && !v.follow && (chosen || (!collides && v.zoom < 2.4)) && !ed.pending &&
+          (chosen || !s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')) ? p : undefined)
       }
       const notices: Point[] = []
       paymentEls.forEach((el, i) => {
@@ -210,7 +216,7 @@ export function MapLayer({ game }: { game: Controls }) {
       aria-label={'Preview ' + freight.sites[site].name} aria-pressed={game.site === site} onClick={() => game.siteMill(site)}>
       <span>{'ABC'[i]}</span></button>)}
     {mill && !game.site && <button class="mill-label" aria-label="Visit sawmill" title={mill.name + ' · ' + stopDetails(s, 'mill')}
-      onClick={() => game.showMill()}><span><Icon name="mill" size={15}/>Sawmill</span></button>}
+      onClick={() => game.showMill()}><span class={game.millSelected ? 'selected' : ''}><Icon name="mill" size={15}/>Sawmill</span></button>}
     {s.trains.map(t => <button key={t.id} class={'train-marker ' + t.id}
       aria-label={'Follow ' + freight.engines[t.id].name + ' on the map'} onClick={() => game.follow(t.id)}>
       <span><Icon name="pointer"/></span>

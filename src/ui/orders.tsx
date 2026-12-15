@@ -39,7 +39,9 @@ export function Orders({ game }: { game: Controls }) {
     const label = (buy ? (wagon ? 'Buy ' : 'Commission ') : sale === value ? 'Refund ' : 'Sell ') + (wagon ? 'wagon' : 'Kestrel')
     const cmd = { kind, buy } as const
     const error = planningError(s.revision, cmd)
-    const detail = wagon ? 'Chestnut · ' + freight.wagonCapacity + ' more bundles' : 'Second engine · Includes passing tracks'
+    const detail = wagon
+      ? 'Chestnut · +' + freight.wagonCapacity + ' bundles per load · same ' + money(freight.engines.chestnut.costPerM) + '/m'
+      : 'Opposing engine · ' + money(freight.engines.kestrel.costPerM) + '/m · shares bridge & tunnel · includes passing tracks'
     return <div class="equipment">
       <button class="purchase choice" disabled={!!error} aria-describedby={kind + '-info'}
         onClick={() => {

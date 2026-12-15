@@ -67,6 +67,7 @@ export function Directory({ game }: { game: Controls }) {
     else if (place.mill) game.showMill()
     else {
       game.station = undefined
+      game.millSelected = false
       if (place.train) game.selectTrain(place.train)
       game.focus(place.at)
     }

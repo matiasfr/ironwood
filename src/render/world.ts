@@ -59,6 +59,7 @@ export class World {
   private plinth: Plinth
   private greenery: Scenery
   private tunnel = new TunnelWindow()
+  private millWindow = new TunnelWindow()
   private fx = new Effects(this.scene, this.tunnel)
   private life: StationLife
   private lastRun = false
@@ -118,7 +119,7 @@ export class World {
     this.stations.stack(station, stations.alder)
     this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
     this.stations.upload()
-    this.yard = new FreightYard(this.scene, this.daylight, this.tunnel, pages[7]!)
+    this.yard = new FreightYard(this.scene, this.daylight, this.millWindow, pages[7]!)
     this.detail = new Blocks(this.scene, this.daylight, 1300, true)
     this.table = new Blocks(this.scene, this.daylight, 3600)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
@@ -230,6 +231,19 @@ export class World {
     const moments = this.life.update(session, ms / 1000, reduced)
     const inHill = (v: Placement) => Math.abs(v.y - 5.1) < .95 && Math.abs(v.x + 4.55) < 3.4
     this.tunnel.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, view.follow)
+    if (view.follow) {
+      this.millWindow.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, true)
+    } else if (site && !this.overview) {
+      const m = freight.sites[site]
+      const mx = m.x / 1000, my = m.y / 1000
+      const near = trains.find(({ cars }) => cars.some(c => Math.hypot(c.x - mx, c.y - my) < 3.6))
+      if (near) {
+        const cars = near.cars
+        this.millWindow.update(cars[0]!, cars[Math.min(1, cars.length - 1)]!, cars.at(-1)!, view.camera.matrixWorldInverse, true)
+      } else this.millWindow.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, false)
+    } else {
+      this.millWindow.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, false)
+    }
     if (view.follow) this.focus.set(p.x, p.y, p.z + .75).applyMatrix4(view.camera.matrixWorldInverse)
     else this.focus.set(0, 0, 0)
     this.fx.enabled = this.effects

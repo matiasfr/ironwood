@@ -3,10 +3,11 @@ import { type Mode, modeNames } from '../input/editor.ts'
 import { MapLayer } from './map.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Drawer } from './panels.tsx'
-import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, stopDetails } from './working.tsx'
+import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
 import { freight } from '../content/freight.ts'
 import { stationInfo } from '../content/table.ts'
 import { stationState } from '../session/journey.ts'
+import { quantity } from '../sim/ledger.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
@@ -84,6 +85,10 @@ function status(game: Controls) {
   if (game.site) {
     if (game.siteError) return game.siteError
     const rate = rates(game.site)
+    const legs = siteLegs(s, game.site)
+    if (legs) {
+      return `Forest ${legs.forestToMill.toFixed(0)} m · Town ${legs.millToTown.toFixed(0)} m · ${money(rate.logs)} / ${money(rate.lumber)}`
+    }
     return 'Mill site · ' + money(rate.logs) + ' per log · ' + money(rate.lumber) + ' per bundle'
   }
   if (e.note) return e.note
@@ -143,6 +148,40 @@ function StationPlaque({ game }: { game: Controls }) {
   </section>
 }
 
+function MillPlaque({ game }: { game: Controls }) {
+  const s = game.session, site = s.state.mill
+  if (!game.millSelected || !site) return null
+  const info = freight.sites[site], rate = rates(site)
+  const logs = quantity(s.state.logs), lumber = quantity(s.state.lumber)
+  const pct = s.state.processing > 0 ? Math.round(100 * s.state.processing / freight.processTicks) : 0
+  const present = s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')
+  const signal = s.state.processing > 0 ? 'approach' : present ? 'stop' : 'clear'
+  const line = s.state.processing > 0
+    ? `Sawing log (${pct}%) · ${stopDetails(s, 'mill')}`
+    : lumber >= freight.stores.mill
+      ? `Lumber yard full · ${stopDetails(s, 'mill')}`
+      : logs > 0
+        ? `Ready to cut · ${stopDetails(s, 'mill')}`
+        : `Awaiting logs · ${stopDetails(s, 'mill')}`
+  return <section class="station-plaque plaque mill" aria-label="Sawmill">
+    <header>
+      <span class="station-crest"><Icon name="mill" size={20}/></span>
+      <div><h2>Sawmill</h2><small>{info.name} · {money(rate.logs)} / {money(rate.lumber)}</small></div>
+      <button class="station-close" aria-label="Close Sawmill plaque" title="Close"
+        onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
+    </header>
+    <p class="station-state" aria-live="polite"><i class={signal} aria-hidden="true"/>{line}
+      {present && <Icon name="train" size={17}/>}</p>
+    <div class="station-actions">
+      {s.planning && <Tool icon="mill" label="Move sawmill" text="Move" run={() => game.siteMill(site)}/>}
+      <Tool icon="train" label={s.planning ? 'Train orders' : 'Manifest'} text={s.planning ? 'Orders' : 'Manifest'}
+        run={() => game.togglePanel('orders')}/>
+      <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} text="Follow"
+        active={game.view.follow} run={() => game.follow()}/>
+    </div>
+  </section>
+}
+
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
   const warning = (e.preview && !e.preview.ok) || game.siteError
@@ -180,14 +219,18 @@ export function Interface({ game }: { game: Controls }) {
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}
       {game.offer && !game.site && !s.issue && !e.pending && e.mode === 'view' && <>
+        <button class="route-choice another review-orders" onClick={() => { game.offer = false; game.togglePanel('orders') }}>
+          <span class="long">Review orders</span><span class="short">Orders</span><Icon name="chevron" size={15}/>
+        </button>
         <button class="route-choice another" onClick={() => game.another()}>
-          Try another line<Icon name="chevron" size={15}/>
+          <span class="long">Try another line</span><span class="short">New line</span><Icon name="chevron" size={15}/>
         </button>
         <button class="dismiss-offer" aria-label="Dismiss suggestion" title="Dismiss"
           onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>
       </>}
     </div>}
     <StationPlaque game={game}/>
+    <MillPlaque game={game}/>
     <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
       onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
     <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">

@@ -414,4 +414,22 @@ describe('D12, D13, D15 • investment and routing', () => {
     expect(game.paper!.deliveries[0]!.lot.processedAt).toEqual(cargo[0]!.processedAt)
     expect(game.paper!.deliveries[0]!.lot.paid).toHaveLength(2)
   })
+
+  it('preserves unfinished station loading when stop order is edited and restored', () => {
+    const control = ready(opposing), edited = ready(opposing)
+    control.dispatch(); finish(control); control.accept()
+    edited.dispatch(); finish(edited); edited.accept()
+    // At Day 2 sunrise, Chestnut sits at the sawmill waiting for its second lumber bundle.
+    expect(edited.trains[0]!.at).toBe('mill')
+    expect(edited.trains[0]!.activity).toBe('supply')
+    expect(quantity(edited.trains[0]!.cargo)).toBe(1)
+    expect(edited.commit({ kind: 'order', engine: 'chestnut', stops: ['alder', 'pine', 'mill'] })).toBeUndefined()
+    expect(edited.commit({ kind: 'order', engine: 'chestnut', stops: ['alder', 'mill', 'pine'] })).toBeUndefined()
+    expect(edited.trains[0]!.activity).toBe('supply')
+    expect(edited.trains[0]!.next).toBe('mill')
+    control.dispatch(); finish(control)
+    edited.dispatch(); finish(edited)
+    expect(edited.paper!.units.lumber).toBe(control.paper!.units.lumber)
+    expect(edited.paper!.valuation).toBe(control.paper!.valuation)
+  })
 })

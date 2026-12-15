@@ -163,7 +163,7 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
         <ReceiptSlip game={game}/>
       </> : <>
       <header><h2 id="drawer-title">{panel === 'orders' && <Icon name="train" size={24}/>} {panel === 'network' && <Icon name="network" size={24}/>}
-        {{ network: 'Find on map', settings: 'Settings', help: 'How to play', orders: 'Train orders' }[panel]}</h2>
+        {{ network: 'Find on map', settings: 'Settings', help: 'How to play', orders: game.session.planning ? 'Train orders' : 'Manifest' }[panel]}</h2>
         <button aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close"/></button></header>
       <div class="paper">
         {panel === 'network' ? <Directory game={game}/> : panel === 'orders' ? <Orders game={game}/> :

@@ -5,6 +5,7 @@ import { Crest, Icon } from './icons.tsx'
 import { cashDelta, clockTime, money, number, signed } from './working.tsx'
 
 function Consignments({ paper }: { paper: Receipt }) {
+  const todayLogs = new Set(paper.deliveries.filter(d => d.lot.stage === 'logs').map(d => d.id))
   return <details class="consignments">
     <summary><Icon name="receipt" size={18}/> Consignment book <span>{paper.trace.length}<span class="unit"> {paper.trace.length === 1 ? 'delivery' : 'deliveries'}</span></span></summary>
     <p>Each delivery pays once. Subtract that engine’s costs since its previous payment, then multiply a positive margin
@@ -12,15 +13,21 @@ function Consignments({ paper }: { paper: Receipt }) {
     {paper.engines.map(t => <div key={t.id} class="engine-entry">
       <b>{t.name} · {(t.distance / 1000).toFixed(1)} m</b>
       <span>{money(t.running)} running · {cashDelta(t.net)} before upkeep</span>
-      <small>Waits · {seconds(t.bridge + t.tunnel)} traffic · {seconds(t.queued)} platform · {seconds(t.supply)} supply</small>
+      <small>Waits (real time) · {seconds(t.bridge + t.tunnel)} traffic · {seconds(t.queued)} platform · {seconds(t.supply)} supply</small>
     </div>)}
-    {paper.trace.map(({ delivery: d, running, valuation }) => <div class="consignment" key={d.id}>
-      <strong>{clockTime(d.tick)} · {freight.engines[d.engine].name} → {stopNames[d.to]}</strong>
-      <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
-      <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
-        {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
-      <small>Alderbrook · {d.lot.paid.join(' → ')}</small>
-    </div>)}
+    {paper.trace.map(({ delivery: d, running, valuation }) => {
+      const last = d.lot.first + d.lot.count - 1
+      const ref = d.lot.count > 1 ? `Lots #${d.lot.first}–${last}` : `Lot #${d.lot.first}`
+      const carried = d.lot.stage === 'lumber' && !!d.lot.paid[0] && !todayLogs.has(d.lot.paid[0])
+      const lineage = d.lot.stage === 'lumber' ? 'Logs → Lumber' : 'Logs from Alderbrook'
+      return <div class="consignment" key={d.id}>
+        <strong>{clockTime(d.tick)} · {freight.engines[d.engine].name} → {stopNames[d.to]}</strong>
+        <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
+        <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
+          {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
+        <small>{ref} · {lineage}{carried && ' · From earlier day'}</small>
+      </div>
+    })}
     <p>Remaining running costs {money(paper.unallocated)} and shared upkeep {money(paper.upkeep)} count once.</p>
   </details>
 }
@@ -52,9 +59,17 @@ export function ReceiptSlip({ game }: { game: Controls }) {
         <div><span><Icon name="valuation" size={19}/><span>Valuation<span class="unit"> change</span></span></span><b>{signed(paper.valuation)}</b>
           <small>{number(paper.closingValue)} cumulative</small></div>
       </div>
-      <div class="observation">
-        <strong>From the stationmaster</strong><p>{paper.observation}</p>
-      </div>
+      {paper.aboard.length > 0 && <p class="aboard">
+        <b>Still aboard · </b>
+        {paper.aboard.map((a, i) => <span key={a.id}>
+          {i > 0 && '; '}
+          {a.name} carrying {a.count} {a.stage === 'logs' ? (a.count === 1 ? 'log' : 'logs') : 'lumber'} to {stopNames[a.next]}
+        </span>)}
+      </p>}
+      <details class="observation">
+        <summary><strong>Stationmaster’s note</strong></summary>
+        <p>{paper.observation}</p>
+      </details>
     </div>
     <Consignments paper={paper}/>
     <div class="receipt-actions">

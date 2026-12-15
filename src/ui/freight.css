@@ -34,6 +34,12 @@
   background: var(--sheen), linear-gradient(#85462a,#582f1c); border: 1px solid #371c10;
   box-shadow: inset 0 0 0 1px #ffedbe, inset 0 0 0 2.7px #804722, inset 0 0 0 3.6px #e1b167, 0 3px 0 #431d0f, 0 5px 5px #200a0166
 }
+.mill-label span.selected {
+  box-shadow: inset 0 0 0 1px #ffedbe, inset 0 0 0 2.7px #804722, inset 0 0 0 3.6px #e1b167,
+    0 0 0 2px #f9c146, 0 3px 0 2px #431d0f, 0 5px 6px #200a0180
+}
+.station-plaque.mill .station-crest { background: var(--sheen), linear-gradient(#85462a, #582f1c) }
+.objective .another .short { display: none }
 .mill-label span::after, .plot-pin span::after {
   content: ''; position: absolute; bottom: -10px; left: calc(50% - 4px); width: 8px; height: 10px;
   background: var(--brass); clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)
@@ -220,9 +226,26 @@ dialog.receipt {
 .receipt-totals > div > span { display: flex; align-items: center; gap: .42em; font-size: .94em; font-weight: bold }
 .receipt-totals b { font: bold 1.87em/1.16 Georgia,serif; overflow-wrap: anywhere; max-width: 100% }
 .receipt-totals small { font-size: .86em }
-.observation { margin: 1em auto .45em; padding: .18em 0 .18em .83em; border-left: 3px solid #a14828 }
+.aboard {
+  margin: .62em 0 .1em; padding: .36em .65em; border-radius: 3px;
+  background: #8f632718; border-left: 3px solid #8a5c2c;
+  font-family: 'Trebuchet MS', sans-serif; font-size: .86em; line-height: 1.32; color: #3e2d1a
+}
+.aboard b { color: #6b3d17; text-transform: uppercase; font-size: .88em; letter-spacing: .04em }
+.observation { margin: .55em auto .3em; padding: 0 0 0 .83em; border-left: 3px solid #a14828 }
+.observation summary {
+  display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+  min-height: 44px; padding-right: 4px; list-style: none
+}
+.observation summary::-webkit-details-marker { display: none }
+.observation summary::after {
+  content: ''; width: 7px; height: 7px; margin: 0 4px 3px 6px;
+  transform: rotate(45deg); border: solid #86321b; border-width: 0 2px 2px 0
+}
+.observation[open] summary::after { transform: rotate(-135deg); margin: 3px 4px 0 6px }
+.observation summary:hover { background-color: #84632b18 }
 .observation strong { color: #86321b; font-size: .78em }
-.observation p { font-size: 1.04em; font-style: italic; line-height: 1.34; margin: .2em 0 0 }
+.observation p { font-size: 1.02em; font-style: italic; line-height: 1.34; margin: 0 0 .35em }
 .consignments { border-bottom: 1px dashed #8c6539; margin-top: .6em }
 .consignments summary {
   display: flex; cursor: pointer; gap: .5em; align-items: center; min-height: 44px;
@@ -324,6 +347,10 @@ dialog input[type=range] { touch-action: pan-x }
   .menus:has([aria-label="Last receipt"]) ~ .objective { right: 246px; max-width: calc(100% - 447px) }
   .menus:has([aria-label="Last receipt"]) ~ .objective:has(.another) > span,
   .service-ticket.pair .tonnage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  .objective .another .long { display: none }
+  .objective .another .short { display: inline }
+  .objective .route-choice { padding-left: 6px }
+  .menus:has([aria-label="Last receipt"]) ~ .objective:has(.another) .review-orders { border-left: 0; padding-left: 2px }
   .service-ticket.pair .train-line { display: flex; gap: 5px }
   .train-line { flex-wrap: wrap; justify-content: center; row-gap: 1px }
   .service-ticket .train-lines { gap: 4px }
@@ -408,8 +435,10 @@ dialog input[type=range] { touch-action: pan-x }
   .receipt-totals > div { gap: .12em }
   .receipt-totals > div > span { font-size: .88em; gap: .3em }
   .receipt-totals b { font-size: 1.55em }
-  .observation { margin: .48em 0 0; padding: 0 0 0 .65em }
-  .observation p { font-size: .96em; line-height: 1.24; margin-bottom: 0 }
+  .aboard { margin: .3em 0 0; padding: .24em .5em; font-size: .82em; line-height: 1.22 }
+  .observation { margin: .25em 0 0; padding: 0 0 0 .65em }
+  .observation summary { min-height: 44px }
+  .observation p { font-size: .95em; line-height: 1.24; margin-bottom: .2em }
   .consignments { margin: 0; border-top: 1px dashed #8c6539 }
   .consignments summary { font-size: .88em; gap: .38em }
   .receipt-actions { padding: 0; justify-content: space-around; gap: 2px }
