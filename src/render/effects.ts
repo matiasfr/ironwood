@@ -3,7 +3,7 @@ import {
   ShaderMaterial, type Scene, type Vector3, type Camera,
 } from 'three'
 import { clamp } from '../sim/geometry.ts'
-import type { Placement } from './stack.ts'
+import { localPoint, type Placement } from './stack.ts'
 import { attachment, engine } from './engine.ts'
 import { railHeight } from './track.ts'
 import { dither, tunnelMask, type TunnelWindow } from './tunnel.ts'
@@ -56,7 +56,11 @@ void main() {
 
 const limit = 1600
 const field = () => new InstancedBufferAttribute(new Float32Array(limit * 4), 4).setUsage(DynamicDrawUsage)
-type Puff = { x: number; y: number; z: number; age: number; bias: number; size: number; depth: number }
+type Puff = {
+  x: number; y: number; z: number; age: number; size: number; depth: number
+  vx: number; vy: number; lift: number
+}
+export type Burst = 'toot' | 'blowoff' | 'departure'
 
 export class Effects {
   enabled = true
@@ -106,25 +110,52 @@ export class Effects {
     }
   }
 
-  steam(p: Placement, seconds: number, speed: number, reduced: boolean, camera: Camera, inTunnel: boolean) {
+  // One puff carried on the table's light westerly breeze.
+  private exhaust(at: { x: number; y: number; z: number }, size: number, spread: number, lift = 1, vx = 0, vy = 0) {
+    const phase = ++this.phase * 2.4, bias = Math.sin(phase)
+    this.puffs.push({ ...at, age: 0, size: size + spread * Math.cos(phase), depth: 0, lift,
+      vx: vx - (.35 + .24 * bias) * lift, vy: vy + (.13 + .18 * bias) * lift })
+  }
+
+  // Short cosmetic releases: a whistle toot, the cylinder drain cocks on
+  // arrival, and a strong first exhaust beat on departure.
+  burst(kind: Burst, p: Placement, reduced: boolean) {
+    if (!this.enabled || this.puffs.length > 44) return
+    const chimney = attachment(p, engine.chimney)
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw)
+    if (kind !== 'blowoff') {
+      const n = reduced ? 1 : kind === 'toot' ? 4 : 3
+      for (let i = 0; i < n; i++) {
+        this.exhaust({ x: chimney.x, y: chimney.y, z: chimney.z + i * .16 }, kind === 'toot' ? .3 : .38, .08, 1.15)
+      }
+    }
+    if (kind === 'toot' || reduced) return
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < (kind === 'blowoff' ? 3 : 1); i++) {
+        const at = localPoint(p, .86 - i * .13, side * .52, .27)
+        this.exhaust(at, .2 + i * .05, .03, .16, -s * side * (.95 - i * .2), c * side * (.95 - i * .2))
+      }
+    }
+  }
+
+  steam(p: Placement, seconds: number, speed: number, reduced: boolean, camera: Camera, inTunnel: boolean, settle = 0) {
     if (!this.enabled) return
     const lamp = attachment(p, engine.lamp, .06)
     this.glow(lamp.x, lamp.y, lamp.z, 1.35, .84)
     this.timer -= seconds
     if (!inTunnel && this.timer <= 0 && this.puffs.length < 32 && seconds) {
       this.timer = reduced ? .68 : speed ? .105 : .38
-      const phase = ++this.phase * 2.4
-      const { x, y, z } = attachment(p, engine.chimney)
-      this.puffs.push({ x, y, z, age: 0, bias: Math.sin(phase), size: .27 + .07 * Math.cos(phase), depth: 0 })
+      this.timer -= settle * .2
+      this.exhaust(attachment(p, engine.chimney), .27, .07)
     }
     const m = camera.matrixWorldInverse.elements
     for (let i = this.puffs.length - 1; i >= 0; --i) {
       const a = this.puffs[i]!
       a.age += seconds * (reduced ? 1.7 : 1)
       if (a.age > 1.66) { this.puffs.splice(i, 1); continue }
-      a.z += seconds * (1.42 - .37 * a.age)
-      a.x -= seconds * (.35 + .24 * a.bias)
-      a.y += seconds * (.13 + .18 * a.bias)
+      a.z += seconds * (1.42 - .37 * a.age) * a.lift
+      a.x += seconds * a.vx
+      a.y += seconds * a.vy
       a.depth = a.x * m[2]! + a.y * m[6]! + a.z * m[10]!
     }
     this.puffs.sort((a, b) => a.depth - b.depth)
@@ -152,8 +183,10 @@ export class Effects {
   }
 }
 
-export function daylight(tint: Vector3, progress: number) {
+export function daylight(tint: Vector3, progress: number, evening = 0) {
   // A single scenic circuit fades through warm gold, noon, then amber light.
-  const dawn = clamp(1 - progress * 4, 0, 1), dusk = clamp((progress - .65) / .35, 0, 1)
+  // Evening holds the amber for the lamps and for a lingering homecoming.
+  const dawn = clamp(1 - progress * 4, 0, 1) * (1 - evening)
+  const dusk = Math.max(clamp((progress - .65) / .35, 0, 1), evening)
   tint.set(1.01 + dawn * .065 + dusk * .02, 1 - dawn * .035 - dusk * .19, .99 - dawn * .1 - dusk * .26)
 }

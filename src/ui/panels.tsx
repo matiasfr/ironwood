@@ -58,6 +58,7 @@ function Settings({ game }: { game: Controls }) {
       game.view.snap = !game.view.snap
       game.updateUI()
     }}/></label>
+    <label>Dusk lamps<input type="checkbox" checked={game.world.dusk} onChange={() => game.dusk()}/></label>
     <h3>Sound</h3>
     {!game.sound.available ? <p>This browser has no audio output. You can still play using the visual cues.</p> : <>
     <label>Mute all<input type="checkbox" checked={game.sound.muted} onChange={() => game.mute()}/></label>
@@ -100,6 +101,10 @@ function Help({ game }: { game: Controls }) {
       Pause to look around. End run returns the train to the depot.</p>
     <p>{key('follow')} follows Chestnut. Rotate with {key('left')} and {key('right')}, Shift-drag or twist two fingers.
       Pinch or scroll to zoom. Pan with the hand tool, middle mouse or arrows in Pan mode. Use {key('home')} to fit the table.</p>
+    <h3>Visit a station</h3>
+    <p>Tap a station, its platform or its nameplate to open its plaque. <b>Watch platform</b> frames the arrival,
+      <b> Peek inside</b> lifts the roof and <b>Ring bell</b> does what it says. Tap Chestnut for a whistle, and again to follow.
+      The lantern lights the lamps at any hour. Escape closes the plaque.</p>
     <h3>Try a different line</h3>
     <p><b>Junction</b> suggests a passing loop. You can also start or finish a new line on an editable rail.
       Use <b>Find</b> or {key('network')} to search the map and choose a dispatch route. Platforms, depot, tunnel and bridges are fixed.</p>

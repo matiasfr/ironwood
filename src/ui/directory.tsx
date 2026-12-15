@@ -1,12 +1,12 @@
 import { useRef, useState } from 'preact/hooks'
-import { table } from '../content/table.ts'
+import { type StationId, stationOf, table } from '../content/table.ts'
 import type { Controls } from '../input/controls.ts'
 import type { Point } from '../sim/geometry.ts'
 import { incident } from '../sim/network.ts'
 import { stationPoint } from '../render/landmarks.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
-type Place = { name: string; detail: string; at: Point; id: string }
+type Place = { name: string; detail: string; at: Point; id: string; station?: StationId }
 type Group = { heading: string; icon: SymbolName; places: Place[] }
 
 export function Directory({ game }: { game: Controls }) {
@@ -18,7 +18,7 @@ export function Directory({ game }: { game: Controls }) {
   const groups: Group[] = [
     { heading: 'Stations', icon: 'station', places: table.stops.map(stop => ({
       id: stop.id, name: stop.name, detail: stop.id === 'alder' ? 'Start and finish' : 'Outbound stop',
-      at: stationPoint(stop.id),
+      at: stationPoint(stop.id), station: stationOf(stop.id),
     })) },
     { heading: 'Trains', icon: 'train', places: [
       { id: table.engine.id, name: table.engine.name, detail: 'Steam engine · Two wagons',
@@ -50,6 +50,8 @@ export function Directory({ game }: { game: Controls }) {
     setQuery(value)
     if (results.current) results.current.scrollTop = 0
   }
+  // A station opens its plaque as well as centring the map.
+  const show = (place: Place) => place.station ? game.visit(place.station) : game.focus(place.at)
   const clear = () => {
     search('')
     input.current?.focus({ preventScroll: true })
@@ -65,7 +67,7 @@ export function Directory({ game }: { game: Controls }) {
         onKeyDown={e => {
           if (e.isComposing) return
           if (e.key === 'Escape' && query) { e.preventDefault(); clear() }
-          if (e.key === 'Enter' && terms.length && first) { e.preventDefault(); game.focus(first.at) }
+          if (e.key === 'Enter' && terms.length && first) { e.preventDefault(); show(first) }
         }}/>
       {query && <button type="button" aria-label="Clear search" onClick={clear}><Icon name="close" size={19}/></button>}
     </div>
@@ -79,7 +81,7 @@ export function Directory({ game }: { game: Controls }) {
       {filtered.map(group => <section class="places" key={group.icon}>
         <h3>{group.heading}</h3>
         <ul>{group.places.map(place => <li key={place.id}>
-          <button class="row place" onClick={() => game.focus(place.at)}>
+          <button class="row place" onClick={() => show(place)}>
             <span class={'place-icon ' + (group.icon === 'station' ? place.id : '')}>
               <Icon name={group.icon} size={23}/>
             </span>

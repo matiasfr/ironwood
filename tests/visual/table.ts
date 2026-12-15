@@ -96,12 +96,20 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
     return { dirty, undoDirty: world.metrics.dirty, ms: performance.now() - start }
   }
 
+  // The table as planning draws it once a run has ended, completed or abandoned.
+  function rest(completed: boolean, ms: number) {
+    if (crossing) crossing.group.visible = false
+    world.render({ plan: main, path: session.path, phase: 'planning', distance: session.distance,
+      travelled: 0, completed }, ms, false)
+    return world.daylight.toArray()
+  }
+
   function dispose() {
     crossing?.dispose()
     marker.remove()
     world.dispose()
   }
-  return { world, render, edit, resize, dispose }
+  return { world, render, edit, rest, resize, dispose }
 }
 
 export type TableScene = Awaited<ReturnType<typeof tableScene>>

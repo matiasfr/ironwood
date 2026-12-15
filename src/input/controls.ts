@@ -6,6 +6,8 @@ import { railHeight } from '../render/track.ts'
 import { Session, type Speed } from '../session/session.ts'
 import { Editor, type Handle, marker, nearestEdges, pick } from './editor.ts'
 import { FrameProbe } from '../ui/diagnostics.ts'
+import { type StationId, stationInfo } from '../content/table.ts'
+import { type Framing, stationAt, watchFraming } from './stations.ts'
 
 export const defaults = {
   left: 'KeyQ', right: 'KeyE', follow: 'KeyF', home: 'KeyH', in: 'Equal', out: 'Minus',
@@ -44,6 +46,13 @@ export class Controls {
   scale = 1
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   lost = false
+  // The station whose plaque is open, and the view to return to after watching it.
+  station?: StationId
+  watch?: { id: StationId; back: Framing }
+  // A brief flourish on the map: the completed circuit, or a thrown switch.
+  flourish?: { id: number; kind: 'complete' | 'switch' }
+  // Offer another line on the ticket after a completed circuit.
+  offer = false
   readonly updateUI: () => void
   private events = new AbortController()
   private gesture?: Gesture
@@ -55,6 +64,10 @@ export class Controls {
   private observer: ResizeObserver
   private pinch = false
   private pageZoomed = false
+  private connected = false
+  private glide?: { from: Framing; to: Framing; t: number }
+  private flourishTimer = 0
+  private hailed = -Infinity
   drawOverlay = () => {}
   get view() { return this.world.view }
 
@@ -65,6 +78,12 @@ export class Controls {
     this.editor = new Editor(this.session, update)
     this.session.onChange = cue => {
       if (cue) this.sound.cue(cue)
+      const connected = this.session.routes.length > 0
+      if (connected && !this.connected && this.session.planning) this.celebrate('complete')
+      else if (cue === 'switch') this.celebrate('switch')
+      this.connected = connected
+      if (cue === 'finish') this.offer = true
+      else if (cue === 'lever' || cue === 'track' || cue === 'reset') this.offer = false
       update()
     }
     const options = { signal: this.events.signal }
@@ -89,6 +108,7 @@ export class Controls {
     canvas.addEventListener('wheel', e => {
       if (this.pageZoomed) return
       e.preventDefault()
+      this.glide = undefined
       this.view.magnify(Math.exp(-clamp(e.deltaY, -240, 240) * 0.00165), e.clientX, e.clientY)
       update()
     }, { ...options, passive: false })
@@ -181,6 +201,7 @@ export class Controls {
       this.held.time += ms
       this.view.yaw += this.held.dir * ms * 0.00155
     }
+    if (this.glide) this.ease(ms)
     const delta = this.reduced ? this.rotation : this.rotation * Math.min(1, ms * 0.014)
     this.view.yaw += delta
     this.rotation -= delta
@@ -200,6 +221,7 @@ export class Controls {
 
   destroy() {
     cancelAnimationFrame(this.frame)
+    clearTimeout(this.flourishTimer)
     this.events.abort()
     document.documentElement.removeAttribute('data-page-zoomed')
     this.observer.disconnect()
@@ -223,6 +245,7 @@ export class Controls {
   }
 
   rotate(direction: number) {
+    this.glide = undefined
     const step = Math.PI / 4
     const yaw = this.view.yaw + this.rotation
     if (!this.view.snap) this.rotation += direction * Math.PI / 6
@@ -234,22 +257,173 @@ export class Controls {
 
   home() {
     this.rotation = 0
+    this.glide = this.watch = undefined
     this.view.home()
     this.updateUI()
   }
 
+  zoom(factor: number) {
+    this.glide = undefined
+    this.view.magnify(factor)
+    this.updateUI()
+  }
+
   follow() {
+    this.glide = this.watch = undefined
     this.view.follow = !this.view.follow
     const scale = Math.min(118, this.view.width / 8.65, (this.view.height - 108) / 5)
     if (this.view.follow) this.view.zoom = Math.max(this.view.zoom, scale / this.view.scale * this.view.zoom)
     this.updateUI()
   }
 
-  focus(p: Point, zoom = 1.8) {
-    this.view.zoom = zoom
+  // Finding a place never pulls the camera back from a closer look.
+  focus(p: Point, zoom = 1.8, closer = false) {
+    this.glide = this.watch = undefined
+    this.view.zoom = closer ? Math.max(this.view.zoom, zoom) : zoom
     this.view.focus(p.x / 1000, p.y / 1000)
     this.togglePanel()
     this.canvas.focus()
+  }
+
+  select(id?: StationId) {
+    if (this.station === id) return
+    this.station = id
+    this.cameraOpen = false
+    this.updateUI()
+  }
+
+  dismiss() {
+    this.select()
+    this.canvas.focus({ preventScroll: true })
+  }
+
+  // From a nameplate or Find on map: centre the building and open its plaque.
+  visit(id: StationId) {
+    this.station = id
+    this.cameraOpen = false
+    this.focus(stationInfo[id].building, 1.8, true)
+  }
+
+  private framing(): Framing {
+    const v = this.view
+    return { x: v.x, y: v.y, zoom: v.zoom, yaw: v.yaw + this.rotation, follow: v.follow }
+  }
+
+  private glideTo(to: Framing) {
+    this.rotation = 0
+    this.held = undefined
+    this.glide = { from: { ...this.framing(), follow: false }, to, t: 0 }
+    this.view.follow = false
+    if (this.reduced) this.ease(Infinity)
+  }
+
+  private ease(ms: number) {
+    const g = this.glide!, v = this.view
+    g.t = Math.min(1, g.t + ms / 900)
+    const k = g.t * g.t * (3 - 2 * g.t)
+    const turn = Math.atan2(Math.sin(g.to.yaw - g.from.yaw), Math.cos(g.to.yaw - g.from.yaw))
+    v.zoom = g.from.zoom * (g.to.zoom / g.from.zoom) ** k
+    v.yaw = g.from.yaw + turn * k
+    v.focus(g.from.x + (g.to.x - g.from.x) * k, g.from.y + (g.to.y - g.from.y) * k)
+    if (g.t < 1) return
+    v.follow = g.to.follow
+    this.glide = undefined
+    this.updateUI()
+  }
+
+  // Toggle between a composed view of the platform and wherever the player was.
+  watchPlatform(id: StationId) {
+    if (this.watch?.id === id) {
+      this.glideTo(this.watch.back)
+      this.watch = undefined
+    } else {
+      this.watch = { id, back: this.watch?.back ?? this.framing() }
+      this.glideTo(watchFraming(id, this.view))
+    }
+    this.updateUI()
+  }
+
+  peek(id: StationId) {
+    this.world.peek[id] = !this.world.peek[id]
+    this.updateUI()
+  }
+
+  ring(id: StationId) {
+    this.sound.unlock()
+    this.sound.chime('bell')
+    this.world.ring(id)
+  }
+
+  dusk() {
+    this.world.dusk = !this.world.dusk
+    this.updateUI()
+  }
+
+  showGap() {
+    const ends = this.editor.open
+    if (!this.session.planning || ends.length < 2) return
+    this.glide = this.watch = undefined
+    this.editor.select('build')
+    this.view.focus(ends.reduce((n, p) => n + p.x, 0) / ends.length / 1000, ends.reduce((n, p) => n + p.y, 0) / ends.length / 1000)
+    this.frameEdit(ends)
+    this.updateUI()
+  }
+
+  // After a completed circuit: suggest a passing loop, or with one already
+  // built, hand over the bend of the longest editable section on the route.
+  another() {
+    this.offer = false
+    const ed = this.editor, s = this.session
+    if (!s.planning) return
+    if (s.routes.length < 2) this.junction()
+    if (!ed.edit) {
+      const edge = s.plan.edges.filter(e => !e.fixed && s.routes[s.choice]?.edges.includes(e.id))
+        .sort((a, b) => b.length - a.length)[0]
+      if (edge) {
+        ed.select('adjust')
+        ed.inspect(edge)
+        this.frameEdit()
+      }
+    }
+    this.updateUI()
+  }
+
+  private celebrate(kind: 'complete' | 'switch') {
+    clearTimeout(this.flourishTimer)
+    this.flourish = { id: (this.flourish?.id ?? 0) + 1, kind }
+    const id = this.flourish.id
+    this.flourishTimer = window.setTimeout(() => {
+      if (this.flourish?.id !== id) return
+      this.flourish = undefined
+      this.updateUI()
+    }, kind === 'complete' ? 3000 : 1100)
+  }
+
+  // A first tap on Chestnut earns a toot. A second one follows the train.
+  private hail() {
+    const now = performance.now()
+    const again = now - this.hailed < 2600
+    this.hailed = now
+    if (again && !this.view.follow) {
+      this.hailed = -Infinity
+      this.follow()
+      return
+    }
+    this.sound.chime('whistle', .8, 1.55)
+    this.world.toot()
+  }
+
+  // A deliberate tap on Chestnut or on a station. Returns false for open ground.
+  private tap(screen: Point) {
+    const p = this.world.locomotive
+    if (!this.world.overview &&
+        dist2(screen, this.view.project(p.x, p.y, 0.85)) <= Math.max(24, this.view.scale) ** 2) this.hail()
+    else {
+      const id = stationAt(this.view, screen)
+      if (!id) return false
+      this.select(id)
+    }
+    return true
   }
 
   dispatch() {
@@ -281,6 +455,7 @@ export class Controls {
   private down = (e: PointerEvent) => {
     if (e.button === 2 || (this.pageZoomed && e.pointerType === 'touch')) return
     this.cameraOpen = false
+    this.glide = undefined
     e.preventDefault()
     this.canvas.focus({ preventScroll: true })
     this.canvas.setPointerCapture(e.pointerId)
@@ -361,12 +536,21 @@ export class Controls {
         const b = location(this.editor.plan, this.editor.edit.to)
         if (a && b && dist2(a, b) < 100 ** 2) this.editor.clear()
       }
-    } else if (g.kind === 'draw') this.editor.begin(g.target)
-    else if (g.kind === 'pick') this.hit(g.down, g.radius)
-    else if (g.kind === 'pan' && !this.editor.edit && e.button === 0) {
-      const p = this.world.locomotive
-      if (dist2(g.down, this.view.project(p.x, p.y, 0.85)) <= Math.max(24, this.view.scale) ** 2) this.follow()
-    }
+    } else if (g.kind === 'draw') {
+      // Rails, open ends and a started line keep the tap. Only a first tap
+      // on clear ground can land on a station or on Chestnut instead.
+      const ground = typeof g.target === 'object' && !('edge' in g.target) && this.editor.start === undefined
+      if (!ground || !this.tap(g.down)) {
+        if (ground) this.station = undefined
+        this.editor.begin(g.target)
+      }
+    } else if (g.kind === 'pick') {
+      const onTrack = nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85).length
+      if (onTrack || !this.tap(g.down)) {
+        if (!onTrack) this.station = undefined
+        this.hit(g.down, g.radius)
+      }
+    } else if (g.kind === 'pan' && !this.editor.edit && e.button === 0 && !this.tap(g.down)) this.station = undefined
     if (g.kind === 'draw' || g.kind === 'pick' || g.kind === 'handle') this.frameEdit()
     this.updateUI()
   }
@@ -411,7 +595,9 @@ export class Controls {
       this.history(e.code === 'KeyY' || e.shiftKey ? 'redo' : 'undo')
     } else if (e.code === 'Escape') {
       ed.cursor = undefined
-      ed.cancel()
+      // Close the station plaque first. The chosen tool stays as it was.
+      if (this.station && !ed.pending) this.dismiss()
+      else ed.cancel()
     } else if (e.code === 'Enter') {
       if (ed.edit) ed.confirm()
       else if (this.session.planning) {
@@ -432,7 +618,10 @@ export class Controls {
           clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
         ed.hover = ed.cursor
         this.keepVisible(ed.cursor)
-      } else this.view.pan(-dx * 35, -dy * 35)
+      } else {
+        this.glide = undefined
+        this.view.pan(-dx * 35, -dy * 35)
+      }
     } else {
       const key = (Object.keys(this.bindings) as Binding[]).find(k => this.bindings[k] === e.code)
       if (!key) return
@@ -443,6 +632,7 @@ export class Controls {
         this.canvas.focus({ preventScroll: true })
       }
       if (key === 'left' || key === 'right') {
+        this.glide = undefined
         const dir = key === 'right' ? 1 : -1
         if (this.reduced) this.rotate(dir)
         else this.held = { code: e.code, dir, time: 0 }
@@ -450,7 +640,7 @@ export class Controls {
         ed.snapNext(e.shiftKey ? -1 : 1)
         if (ed.cursor) this.keepVisible(ed.cursor)
       } else if (key === 'handle') ed.nextHandle(e.shiftKey ? -1 : 1)
-      else if (key === 'in' || key === 'out') this.view.magnify(key === 'in' ? 1.25 : 0.8)
+      else if (key === 'in' || key === 'out') this.zoom(key === 'in' ? 1.25 : 0.8)
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()
       else if (key === 'settings' || key === 'network') this.togglePanel(key, true)

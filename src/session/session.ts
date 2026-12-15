@@ -3,7 +3,7 @@ import { type Run, depart, hashRun, tick, tickMs } from '../sim/motion.ts'
 
 export type Speed = 1 | 2 | 4
 export type Phase = 'planning' | 'running' | 'paused'
-export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset'
+export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset' | 'switch'
 type Command = { edit: Edit; previous?: Command }
 type Revision = { plan: Plan; choice: number; latest?: Command }
 export type Snapshot = { seed: number; edits: Edit[]; choice: number; tick: number }
@@ -84,8 +84,10 @@ export class Session {
 
   choose(choice: number) {
     if (!this.planning || !this.routes[choice]) return
+    // Throwing the points is a cue for the interface, never for the rules.
+    const thrown = choice !== this.choice
     this.active = { ...this.active, choice }
-    this.onChange()
+    this.onChange(thrown ? 'switch' : undefined)
   }
 
   dispatch() {
