@@ -127,8 +127,12 @@ export function landmarks(b: Blocks) {
   for (const [x, y] of posts) lantern(b, x, y, x < -11 ? 2.22 : .18)
 }
 
-export function glows(fx: Effects, dusk: number) {
-  for (const [x, y] of posts) fx.glow(x, y, x < -11 ? 3.46 : 1.42, 1.42 + dusk, .46 + dusk * .5)
+// The first two pairs of posts stand on the Alderbrook and Pine Ridge platforms.
+export function glows(fx: Effects, dusk: number, flare: readonly number[] = []) {
+  posts.forEach(([x, y], i) => {
+    const warm = dusk + (flare[i >> 1] ?? 0)
+    fx.glow(x, y, x < -11 ? 3.46 : 1.42, 1.42 + warm, Math.min(1, .46 + warm * .5))
+  })
   fx.shadow(12.56, .13, -.25, 2.52, 3.6, 0, .72)
   fx.shadow(3.66, -.81, -.25, 1.9, .98, .57, .47)
   fx.shadow(-12.4, -.17, railPlane, 3.98, 1.72, 0, .58)

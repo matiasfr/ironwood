@@ -137,6 +137,11 @@ export class RailwaySound {
     }
   }
 
+  // A cue asked for directly by a tap: a platform bell or a whistle toot.
+  chime(name: SoundName, gain = 1, rate = 1) {
+    if (this.unlocked && !this.muted) this.play(name, gain, rate)
+  }
+
   update(session: Session, scale: number) {
     if (this.muted || !this.unlocked || session.phase !== 'running' || !session.run?.speed) return
     const now = this.context?.currentTime ?? performance.now() / 1000

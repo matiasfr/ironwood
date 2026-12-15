@@ -3,6 +3,8 @@ import { type Mode, modeNames } from '../input/editor.ts'
 import { MapLayer } from './map.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Drawer } from './panels.tsx'
+import { stationInfo } from '../content/table.ts'
+import { journeyText, stationState } from '../session/journey.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
@@ -56,13 +58,10 @@ function Planning({ game }: { game: Controls }) {
   </nav>
 }
 
+const complete = 'Circuit complete · Back at Alderbrook'
 function status(game: Controls) {
   const e = game.editor, s = game.session
-  if (!s.planning) {
-    if (s.phase === 'paused') return 'Paused · Inspect the line'
-    if (s.run?.dwell) return 'Chestnut at Pine Ridge'
-    return 'Chestnut to ' + (s.run?.stops.length === 1 ? 'Pine Ridge' : 'Alderbrook')
-  }
+  if (!s.planning) return journeyText(s)
   if (e.note) return e.note
   if (e.preview && !e.preview.ok) return e.preview.reason
   if (e.edit?.kind === 'remove') return 'Remove this section?'
@@ -72,16 +71,16 @@ function status(game: Controls) {
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
-  if (s.completed) return 'Circuit complete · Back at Alderbrook'
+  if (s.completed) return complete
   if (s.routes.length) return 'Circuit ready · Pull the lever'
   return 'Connect the two track ends'
 }
 
-function Lever({ game }: { game: Controls }) {
+function Lever({ game, unlocked }: { game: Controls; unlocked: boolean }) {
   const s = game.session
   const ready = s.routes.length && !game.editor.pending
   const label = s.planning ? 'Dispatch' : s.phase === 'paused' ? 'Resume' : 'Pause'
-  return <button class={'lever plaque ' + (!s.planning ? 'pulled' : ready ? 'ready' : 'locked')}
+  return <button class={'lever plaque ' + (!s.planning ? 'pulled' : ready ? 'ready' : 'locked') + (unlocked && ready ? ' unlocked' : '')}
     onClick={() => game.dispatch()} aria-label={label} aria-disabled={s.planning && !ready}
     title={s.planning && !ready ? 'Complete the circuit to dispatch' : label + ' (' + keyName(game.bindings.dispatch) + ')'}>
     <span class="escutcheon" aria-hidden="true"><span class="channel"/><span class="arm"><i/></span><span class="pivot"/></span>
@@ -89,9 +88,40 @@ function Lever({ game }: { game: Controls }) {
   </button>
 }
 
+// A compact enamel plaque for the selected station. It reports the trip as
+// the platform sees it and never blocks the table.
+function StationPlaque({ game }: { game: Controls }) {
+  const id = game.station
+  if (!id) return null
+  const info = stationInfo[id], s = game.session
+  const state = stationState(id, s)
+  const watching = game.watch?.id === id
+  return <section class={'station-plaque plaque ' + info.stop} aria-label={info.name + ' station'}>
+    <header>
+      <span class="station-crest"><Icon name="station" size={20}/></span>
+      <div><h2>{info.name}</h2><small>{info.subtitle}</small></div>
+      <button class="station-close" aria-label={'Close ' + info.name + ' plaque'} title="Close"
+        onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
+    </header>
+    <p class="station-state" aria-live="polite"><i class={state.signal} aria-hidden="true"/>{state.text}
+      {state.present && <Icon name="train" size={17}/>}</p>
+    <div class="station-actions">
+      <Tool icon={watching ? 'previous' : 'watch'} label={watching ? 'Previous view' : 'Watch platform'}
+        text={watching ? 'Previous' : 'Watch'} run={() => game.watchPlatform(id)}/>
+      <Tool icon="peek" label="Peek inside" text="Peek" active={game.world.peek[id]} run={() => game.peek(id)}/>
+      <Tool icon="bell" label="Ring bell" text="Bell" run={() => game.ring(id)}/>
+      {s.routes.length
+        ? <Tool icon="follow" label="Follow Chestnut" text="Follow" active={game.view.follow} run={() => game.follow()}/>
+        : <Tool icon="build" label="Show gap" text="Show gap" run={() => game.showGap()}/>}
+    </div>
+  </section>
+}
+
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
   const warning = e.preview && !e.preview.ok
+  const text = status(game)
+  const unlocked = game.flourish?.kind === 'complete'
   return <>
     <span id="instructions" class="sr">{keyName(game.bindings.snap)} cycles snap points. Enter selects each end, then confirms.{' '}
       {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape cancels.{' '}
@@ -107,21 +137,30 @@ export function Interface({ game }: { game: Controls }) {
     </nav>
     <div class={'objective' + (warning ? ' warning' : '')}>
       <Icon name={warning ? 'close' : s.planning ? e.pending || !s.routes.length ? 'build' : 'check' : 'train'} size={20}/>
-      <span role="status" aria-live="polite">{status(game)}</span>
+      <span role="status" aria-live="polite">{text}</span>
       {e.start !== undefined && !e.edit && <button onClick={() => e.cancel()} aria-label="Cancel start"><Icon name="close" size={17}/></button>}
       {s.planning && !e.pending && s.routes.length > 1 &&
         <button class="route-choice" onClick={() => s.choose((s.choice + 1) % s.routes.length)}>
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}
+      {game.offer && text === complete && <>
+        <button class="route-choice another" onClick={() => game.another()}>
+          Try another line<Icon name="chevron" size={15}/>
+        </button>
+        <button class="dismiss-offer" aria-label="Dismiss suggestion" title="Dismiss"
+          onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>
+      </>}
     </div>
+    <StationPlaque game={game}/>
     <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
       onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
     <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">
       <Tool icon="follow" label="Follow Chestnut" active={v.follow} run={() => game.follow()}/>
       <Tool icon="fit" label="Fit table" run={() => game.home()}/>
+      <Tool icon="lantern" label="Dusk lamps" active={game.world.dusk} run={() => game.dusk()}/>
       <i/>
-      <Tool icon="plus" label="Zoom in" run={() => v.magnify(1.3)}/>
-      <Tool icon="minus" label="Zoom out" run={() => v.magnify(1 / 1.3)}/>
+      <Tool icon="plus" label="Zoom in" run={() => game.zoom(1.3)}/>
+      <Tool icon="minus" label="Zoom out" run={() => game.zoom(1 / 1.3)}/>
     </nav>
     <nav class={'rotation plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Rotate table">
       <Tool icon="left" label="Rotate left" run={() => game.rotate(-1)}/>
@@ -136,7 +175,7 @@ export function Interface({ game }: { game: Controls }) {
       <Tool icon="end" label="End run" text="End run" run={() => s.end()}/>
       <progress value={s.run?.distance} max={s.run?.route.length} aria-label="Circuit progress"/>
     </nav>}
-    <Lever game={game}/>
+    <Lever game={game} unlocked={unlocked}/>
     {game.panel && <Drawer game={game} panel={game.panel}/>}
     {game.lost && <div class="loading plaque" role="alert">Graphics paused. Restoring the table…</div>}
   </>

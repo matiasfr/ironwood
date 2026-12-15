@@ -15,17 +15,30 @@ import roomUrl from '../../assets/workshop.png'
 import { Plinth } from './plinth.ts'
 import decorUrl from '../../assets/baked/decor.png'
 import { Scenery } from './scenery.ts'
-import { daylight, Effects } from './effects.ts'
+import { type Burst, daylight, Effects } from './effects.ts'
 import { glows, landmarks, stations } from './landmarks.ts'
 import { TunnelWindow } from './tunnel.ts'
+import { StationLife, type StationLifeManifest } from './stationLife.ts'
+import { type StationId, stationIds, stationInfo } from '../content/table.ts'
+import { type Journey } from '../session/journey.ts'
+import { clamp } from '../sim/geometry.ts'
+
+// Station life is drawn as block miniatures until its baked page is named here:
+//   import lifeUrl from '../../assets/baked/station-life.png'
+//   import lifeManifest from '../../assets/baked/station-life.json'
+//   const lifeBake = { url: lifeUrl, manifest: lifeManifest }
+const lifeBake = undefined as { url: string; manifest: StationLifeManifest } | undefined
 
 const open = readStack(stock.models.open, stock.size), van = readStack(stock.models.van, stock.size)
 const station = readStack(stock.models.station, stock.size)
 
 type Sheet = { url: string; frames: Stack[] }
-export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled' | 'phase'> & {
+export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled' | 'phase'> & Journey & {
   run?: { speed: number }
 }
+const ease = (t: number) => t * t * (3 - 2 * t)
+// The evening light and the last of the steam settle for this long after a homecoming.
+const afterglowMs = 2500
 
 export class World {
   readonly scene = new Scene()
@@ -45,7 +58,16 @@ export class World {
   private greenery: Scenery
   private tunnel = new TunnelWindow()
   private fx = new Effects(this.scene, this.tunnel)
+  private life: StationLife
   private lastRun = false
+  private bursts: Burst[] = []
+  private roofs = stationIds.map(id => new Vector3(stationInfo[id].building.x / 1000, stationInfo[id].building.y / 1000, 0))
+  private afterglow = 0
+  private evening = 0
+  private lamplight = 0
+  // A look under each station roof, and golden lamp light at any time of day.
+  readonly peek: Record<StationId, boolean> = { alderbrook: false, pineridge: false }
+  dusk = false
   private pages: Texture[]
   private frames: Stack[]
   private plan?: Plan
@@ -63,7 +85,8 @@ export class World {
     if (!context) throw new Error('Ironwood needs WebGL 2. Enable hardware acceleration or try a supported browser.')
     const limit = context.getParameter(context.MAX_TEXTURE_SIZE) as number
     if (limit < 4096) throw new Error('This graphics device needs support for 4096-pixel textures.')
-    const pages = await Promise.all([sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl].map(url => loadPage(url, limit)))
+    const urls = [sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl, ...(lifeBake ? [lifeBake.url] : [])]
+    const pages = await Promise.all(urls.map(url => loadPage(url, limit)))
     return new World(new WebGLRenderer({ canvas, context, alpha: false, antialias: false }), pages, sheet.frames)
   }
 
@@ -82,7 +105,7 @@ export class World {
     this.engineBatch = new LayerBatch(pages[0]!, 41, this.daylight, true)
     this.wagons = new LayerBatch(pages[1]!, 80, this.daylight, true)
     this.stations = new LayerBatch(pages[1]!, 144, this.daylight)
-    this.stations.reveal(this.focus, true)
+    this.stations.reveal(this.focus, true, this.roofs)
     this.scene.add(this.engineBatch.mesh, this.wagons.mesh, this.stations.mesh)
     this.stations.stack(station, stations.alder)
     this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
@@ -93,11 +116,22 @@ export class World {
     this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
     landmarks(this.table)
     this.table.batch.upload()
+    this.life = new StationLife(this.scene, this.daylight, this.focus, pages[6], lifeBake?.manifest)
     this.metrics.bytes = pages.reduce((sum, p) => {
       const image = p.image as HTMLImageElement
       return sum + image.width * image.height * 4
-    }, this.track.bytes + this.table.page.rgba.byteLength + this.detail.page.rgba.byteLength)
+    }, this.track.bytes + this.table.page.rgba.byteLength + this.detail.page.rgba.byteLength + this.life.bytes)
   }
+
+  // Replace the block miniatures with a baked station-life page loaded later.
+  attachStationLife(page: Texture, manifest: StationLifeManifest) {
+    this.life.attach(page, manifest)
+    this.pages.push(page)
+  }
+
+  // Cosmetic moments asked for by a tap. They never reach the rules.
+  ring(id: StationId) { this.life.ring(id) }
+  toot() { this.bursts.push('toot') }
 
   resize(width: number, height: number, top: number, bottom: number) {
     this.view.resize(width, height, top, bottom)
@@ -135,16 +169,37 @@ export class World {
     this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
     const vehicles = [p, pose(path, d, 1), tail]
     for (const v of vehicles) v.z += railHeight
-    if (this.lastRun && !session.run) this.fx.reset()
+    const progress = session.run ? d / path.length : .18
+    const sunset = clamp((progress - .65) / .35, 0, 1)
+    if (session.run) {
+      this.evening = sunset
+      this.afterglow = 0
+    } else if (this.lastRun) {
+      // An abandoned run jumps to the depot, so its steam is cleared. After a
+      // completed circuit the amber light and the last puffs settle instead.
+      if (session.completed) this.afterglow = 1
+      else this.fx.reset()
+    }
     this.lastRun = !!session.run
-    daylight(this.daylight, session.run ? d / path.length : .18)
+    this.afterglow = Math.max(0, this.afterglow - ms / afterglowMs)
+    const linger = session.run ? 0 : this.evening * ease(this.afterglow)
+    if (!session.run && !this.afterglow) this.evening = 0
+    const lamps = this.dusk ? 1 : 0
+    this.lamplight = reduced ? lamps : clamp(this.lamplight + Math.sign(lamps - this.lamplight) * ms / 900, 0, 1)
+    const warmth = Math.max(linger, ease(this.lamplight) * .82)
+    daylight(this.daylight, progress, warmth)
+    this.roofs.forEach((roof, i) => {
+      const open = this.peek[stationIds[i]!] ? 1 : 0
+      roof.z = reduced ? open : clamp(roof.z + Math.sign(open - roof.z) * ms / 420, 0, 1)
+    })
+    const moments = this.life.update(session, ms / 1000, reduced)
     const inHill = (v: Placement) => Math.abs(v.y - 5.1) < .95 && Math.abs(v.x + 4.55) < 3.4
     this.tunnel.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, view.follow)
     if (view.follow) this.focus.set(p.x, p.y, p.z + .75).applyMatrix4(view.camera.matrixWorldInverse)
     else this.focus.set(0, 0, 0)
     this.fx.enabled = this.effects
     const decorLayers = this.greenery.cull(this.visible, this.fx, this.scenery)
-    glows(this.fx, session.run ? Math.max(0, (d / path.length - .65) / .35) : 0)
+    glows(this.fx, Math.max(session.run ? sunset : linger, ease(this.lamplight)), this.life.flare)
     this.fx.shadow(-5.33, -2.8, 0, 7.4, 4.86, 0, .63)
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
     if (!this.overview) {
@@ -153,9 +208,11 @@ export class World {
       this.wagons.stack(van, vehicles[2]!)
       this.runningGear(vehicles, frame)
       this.fx.rolling(vehicles)
+      if (!inHill(p)) for (const kind of [...moments, ...this.bursts]) this.fx.burst(kind, p, reduced)
       this.fx.steam(p, session.phase === 'paused' ? 0 : ms / 1000, session.run?.speed ?? 0,
-        reduced, view.camera, inHill(p))
+        reduced, view.camera, inHill(p), ease(this.afterglow))
     }
+    this.bursts.length = 0
     this.fx.finish()
     this.engineBatch.upload()
     this.wagons.upload()
@@ -166,7 +223,7 @@ export class World {
       return p.x >= 0 && p.y >= 0 && p.x < view.width && p.y < view.height
     }).length
     this.metrics.draws = this.renderer.info.render.calls
-    this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count +
+    this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
       this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5
   }
 
@@ -196,6 +253,7 @@ export class World {
   dispose() {
     this.plinth.dispose()
     this.fx.dispose()
+    this.life.dispose()
     this.greenery.dispose()
     for (const layer of [this.engineBatch, this.wagons, this.stations, this.track, this.detail, this.table]) layer.dispose()
     for (const page of this.pages) page.dispose()

@@ -112,13 +112,16 @@ button svg { flex-shrink: 0 }
   background: repeating-linear-gradient(var(--print) 0 3px, #0000 3px 6px)
     calc(var(--pad) + 20px + var(--gap) / 2 - var(--stub) - var(--rule-w) - .5px) 50% / 1px calc(100% - 6px) no-repeat }
 .objective svg { flex-shrink: 0; color: #8d5027 }
-.objective button { min-height: 30px; min-width: 30px; border-radius: 4px }
+.objective button { flex-shrink: 0; min-height: 30px; min-width: 30px; border-radius: 4px }
 .objective button:hover { background-color: #6b442424 }
 .objective button:active { transform: translateY(1px) }
 /* Red-ink telegraph notice. */
 .objective.warning { color: #9a2a1b; --print: #b0412cc7; --card: linear-gradient(#fff4dc, #f8e1c2 62%, #f0d0a8); text-shadow: 0 0 .6px #9a2a1b8c }
 .objective.warning > svg { color: #a5301f; border-radius: 50%; outline: 1.5px solid #a5301fd9; outline-offset: 1.5px; transform: rotate(-9deg) }
 .objective .route-choice { gap: 3px; padding-left: 10px; border-left: 1.5px dashed var(--print); border-radius: 0 4px 4px 0; white-space: nowrap }
+.objective .another { color: #1f5446 }
+.objective .dismiss-offer { margin-left: calc(var(--gap) * -.6); color: #8d5027; opacity: .75 }
+.objective .dismiss-offer:hover { opacity: 1 }
 
 .lever { bottom: var(--bottom); right: var(--right); gap: 12px; padding: 6px 22px 6px 9px; min-width: 173px }
 .lever, .camera-toggle { transition: transform .07s, box-shadow .07s }
@@ -142,6 +145,8 @@ button svg { flex-shrink: 0 }
 .lever.locked { cursor: help }
 .lever.locked .arm i { filter: saturate(.7) }
 .lever.ready .arm { transform: translateX(-50%) rotate(-8deg) }
+.lever.unlocked { animation: unlocked 1.5s ease-out }
+@keyframes unlocked { 30% { filter: brightness(1.32) drop-shadow(0 0 9px #ffd77a) } }
 .reduced * { transition: none !important; animation: none !important }
 .map-layer, .map-layer * { pointer-events: none }
 .map-layer > :not(svg) { position: absolute; left: 0; top: 0 }
@@ -161,6 +166,16 @@ button svg { flex-shrink: 0 }
 .station-name:before { left: calc(50% - 5px); width: 10px; height: 12px; background: #3b2416 }
 .station-name:after { left: calc(50% - 3px); width: 6px; height: 9px; background: linear-gradient(90deg, #a8743a, #ffe5a6 45%, #c9954c) }
 .station-name:hover { filter: brightness(1.16) }
+/* The chosen station wears a polished brass rim. On the whole table the plates shrink to roof pins. */
+.station-name.selected { box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px #1f443a, inset 0 0 0 3.5px #c29752, 0 0 0 2px #f9c146, 0 2px 0 2px #3b2116, 0 4px 6px #1d170e80 }
+.station-name.located.selected { box-shadow: inset 0 0 0 1px #fff2c1, inset 0 0 0 2.5px #946337, 0 0 0 2px #f9c146, 0 2px 0 2px #3b2116, 0 4px 6px #1d170e80 }
+.station-name.pin { font-size: .62em; padding: 4px 6px 3px; gap: 3px; letter-spacing: .03em }
+.station-name.pin svg { width: 11px; height: 11px }
+.station-name.pin:before { left: calc(50% - 4px); width: 8px; height: 9px }
+.station-name.pin:after { left: calc(50% - 2px); width: 4px; height: 6px }
+.station-name.hail { animation: hail .95s var(--hail, 0s) ease-out both }
+.reduced .station-name.hail { filter: brightness(1.22) }
+@keyframes hail { 35% { filter: brightness(1.45) drop-shadow(0 0 7px #ffd77a) } }
 .survey path { fill: none; stroke-linecap: round; stroke-linejoin: round }
 .hint-shadow, .hint-line { stroke: #67451c; stroke-width: 6; stroke-dasharray: 3 11 }
 .hint-line { stroke: #ffea95; stroke-width: 3 }
@@ -168,6 +183,16 @@ button svg { flex-shrink: 0 }
 .preview-path { stroke: #ffdf79; stroke-width: 7; stroke-dasharray: 9 5 }
 .warning .preview-path { stroke: #ff9372; stroke-dasharray: 3 6 }
 .route { stroke: #ffde85; stroke-width: 3.5; stroke-dasharray: 10 10 }
+/* A thrown switch: the dashes run out along the chosen branch in the direction of travel. */
+.route.thrown { animation: thrown .95s ease-out }
+@keyframes thrown { from { stroke-dashoffset: 80; stroke-width: 7.5; stroke: #fff4c2 } to { stroke-dashoffset: 0 } }
+/* A completed circuit: one gold spark runs Alderbrook, Pine Ridge and home again. */
+.trace-line { stroke: #ffd77a; stroke-width: 4; opacity: 0; animation: trace-line 2.7s ease-out forwards }
+.trace-glow, .trace-spark { stroke-dasharray: .1 1.3; stroke-dashoffset: .1; animation: trace-spark 2.1s cubic-bezier(.45, .05, .35, 1) forwards }
+.trace-glow { stroke: #ffc95e; stroke-width: 13; opacity: .34 }
+.trace-spark { stroke: #fff6cf; stroke-width: 5 }
+@keyframes trace-spark { to { stroke-dashoffset: -1 } }
+@keyframes trace-line { 20%, 70% { opacity: .5 } to { opacity: 0 } }
 .end-pin, .end-pin > span, .knob, .switch, .train-marker, .map-cursor { display: grid; place-items: center; border-radius: 50% }
 .end-pin { width: 45px; height: 45px; background: #ffe79c4f; border: 2px solid #fff4b3d6; box-shadow: 0 2px 7px #4e27185c }
 .end-pin > span, .knob, .switch, .train-marker { background: linear-gradient(#fff3ab,#ffb641); color: #4b2a16; border: 2px solid #5a341c; width: 31px; height: 31px; box-shadow: inset 0 0 0 2px #ffe899, 0 2px 0 #805532, 0 3px 5px #4c2c1c80 }
@@ -251,6 +276,28 @@ html[data-page-zoomed] .directory-results { touch-action: auto }
 .no-results h3 { font-size: 1.2em; border: none }
 .no-results p { margin: 4px 0 }
 .no-results button { min-width: 110px }
+
+/* Station plaque: a small enamel board with a brass-ruled status strip and four keys. */
+.station-plaque { left: var(--left); top: calc(var(--top) + 78px); flex-direction: column; align-items: stretch; gap: 7px; padding: 10px 10px 9px; z-index: 1 }
+.station-plaque header { display: flex; align-items: center; gap: 9px }
+.station-plaque header div { flex: 1; min-width: 0 }
+.station-plaque h2 { font: bold 1.06em/1.05 Georgia, serif; text-transform: uppercase; letter-spacing: .06em; color: #fff0c5; white-space: nowrap }
+.station-plaque small { display: block; margin-top: 3px; color: var(--gold); font-weight: bold; font-size: .64em; line-height: 1; text-transform: uppercase; letter-spacing: .13em; white-space: nowrap }
+.station-crest { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #2a1a0f; border-radius: 7px; color: #fff0c2;
+  background: var(--sheen), linear-gradient(#2f5f52, #1b4037); box-shadow: inset 0 0 0 1.5px #e2b873, 0 1px 0 #0a1c19 }
+.station-plaque.alder .station-crest { background: var(--sheen), linear-gradient(#ab5133, #87321f) }
+.station-close { flex-shrink: 0; width: 36px; height: 36px; margin: -4px -4px -4px 0; border-radius: 50%; background-image: var(--bezel); transition: transform .07s, background-color .12s }
+.station-close:hover { background-color: #fff7cf1c; color: white }
+.station-close:active { transform: translateY(1px); background-color: #07161380 }
+.station-state { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 9px; border-radius: 4px; font: bold .86em/1.15 Georgia, serif; letter-spacing: .01em; color: #3a2a1a; text-shadow: none;
+  background: linear-gradient(#fff6da, #f1dfb2); box-shadow: inset 0 0 0 1px var(--sepia), inset 0 0 0 2px #fff9e3b3, 0 1px 0 #0a1c19 }
+/* The spectacle of the platform signal: red at danger, green when the road is clear. */
+.station-state i { flex-shrink: 0; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #3a2a1a; background: radial-gradient(circle at 35% 30%, #ffb199, #d43a22 55%, #8a1f12) }
+.station-state svg { margin-left: auto; color: #8d5027 }
+.station-state i.clear { background: radial-gradient(circle at 35% 30%, #c8ffd2, #35b45a 55%, #17703a) }
+.station-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px }
+.station-actions .tool { flex-direction: column; min-width: 52px; min-height: 3.75em; gap: 2px; padding: 4px 3px }
+.station-actions .tool span { font-size: .72em; font-weight: 600; white-space: nowrap }
 
 /* Corner rivets pin the inner rim on roomy plaques only; pods are cased, not riveted. */
 @media (min-width: 1000px) and (min-height: 551px) {
@@ -356,4 +403,18 @@ dialog.directory[data-short] { --limit: calc(var(--available) - 8px) }
   .lever-caption { display: none }
   .dock { margin-left: 0; max-width: calc(100% - 134px); overflow: auto }
   .length { display: none }
+}
+/* A narrow ticket has room for one suggestion. Routes stay in Find on map. */
+@media (max-width: 1100px) {
+  .objective:has(.another) .route-choice:not(.another) { display: none }
+}
+/* Small screens: the station plaque hangs below the menu with icon keys, clear of the dock, lever and camera tools. */
+@media (max-width: 999px), (max-height: 550px) {
+  .station-plaque { left: auto; right: var(--right); top: calc(var(--top) + max(44px, 3em) + 14px); gap: 5px; padding: 7px 7px 6px }
+  .station-plaque h2 { font-size: .98em }
+  .station-crest { width: 30px; height: 30px }
+  .station-state { padding: 4px 8px; font-size: .8em }
+  .station-actions .tool { min-width: 44px; min-height: 44px; padding: 0 }
+  .station-actions .tool span { display: none }
+  .station-name.pin { font-size: .56em }
 }

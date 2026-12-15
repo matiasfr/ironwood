@@ -66,6 +66,7 @@ uniform vec3 focus;
 varying vec2 texel;
 varying vec3 eye;
 #ifdef OPEN_ROOF
+uniform vec3 peek[2];
 varying float aboveRoof;
 #endif
 
@@ -83,6 +84,11 @@ void main() {
     vec3 base = (modelViewMatrix * vec4(originYaw.xy, 0., 1.)).xyz - focus;
     float amount = smoothstep(.08, .88, base.z) * (1. - smoothstep(2.25, 4.32, abs(base.x))) *
       smoothstep(-3.42, -2.0, base.y);
+    // A deliberate look inside: xy is a building centre, z how far its roof is lifted.
+    for (int i = 0; i < 2; i++) {
+      vec2 away = originYaw.xy - peek[i].xy;
+      if (dot(away, away) < 9.) amount = max(amount, peek[i].z);
+    }
     aboveRoof = world.z - mix(3.5, .735, amount);
   #endif
   gl_Position = projectionMatrix * cameraPoint;
@@ -173,9 +179,11 @@ export class LayerBatch {
     this.material.uniforms.tunnelAxis = { value: mask.axis }
   }
 
-  reveal(focus: Vector3, roof = false) {
+  reveal(focus: Vector3, roof = false, peek = [new Vector3(), new Vector3()]) {
     this.material.uniforms.focus!.value = focus
-    if (roof) this.material.defines = { OPEN_ROOF: 1 }
+    if (!roof) return
+    this.material.defines = { OPEN_ROOF: 1 }
+    this.material.uniforms.peek = { value: peek }
   }
 
   layer(p: Placement, width: number, height: number, pitch: number, cell: Cell) {

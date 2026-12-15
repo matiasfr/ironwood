@@ -71,3 +71,42 @@ export function obstruction(x: number, y: number): string | undefined {
   if (x > -7320 && x < -1800 && y > 3000) return 'Connect at a tunnel entrance.'
   if (x < -9190 && y > -900 && y < 350) return 'Connect at the footbridge.'
 }
+
+// Presentation only: selection, hit-testing and camera framing for the two
+// stations. None of this is part of the fingerprinted rules above.
+export const stationIds = ['alderbrook', 'pineridge'] as const
+export type StationId = typeof stationIds[number]
+// Centre and size in millimetres.
+export type Footprint = Readonly<{ x: number; y: number; w: number; h: number }>
+export type StationInfo = Readonly<{
+  id: StationId; stop: 'alder' | 'pine'; name: string; subtitle: string
+  building: Footprint; roof: number; platform: Footprint
+  // Direction of an arriving train along the platform road.
+  approach: Readonly<{ x: number; y: number }>
+  // A stationary three-quarter view down the approach. The span is the
+  // width of table, in metres, that has to fit across the screen.
+  watch: Readonly<{ x: number; y: number; yaw: number; span: number }>
+}>
+
+export const stationInfo: Readonly<Record<StationId, StationInfo>> = {
+  alderbrook: {
+    id: 'alderbrook', stop: 'alder', name: 'Alderbrook', subtitle: 'Home depot · 1830',
+    building: { x: -5550, y: -3080, w: 4200, h: 2700 }, roof: 3150,
+    platform: { x: -5550, y: -3060, w: 4880, h: 2920 },
+    approach: { x: 1, y: 0 },
+    watch: { x: -6200, y: -4300, yaw: .62, span: 16 },
+  },
+  pineridge: {
+    id: 'pineridge', stop: 'pine', name: 'Pine Ridge', subtitle: 'Countryside halt · 1830',
+    building: { x: 4600, y: 7260, w: 3906, h: 2511 }, roof: 2930,
+    platform: { x: 4600, y: 7280, w: 4880, h: 2920 },
+    approach: { x: -1, y: 0 },
+    watch: { x: 5700, y: 6000, yaw: -.62, span: 16 },
+  },
+}
+
+export function stationOf(stop: string): StationId {
+  const id = stationIds.find(id => stationInfo[id].stop === stop)
+  if (!id) throw new Error('Unknown station ' + stop)
+  return id
+}
