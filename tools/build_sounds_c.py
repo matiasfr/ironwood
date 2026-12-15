@@ -280,25 +280,25 @@ def rewind():
 
 
 def era_newspaper():
-    """Press day: the broadsheet snaps open, two horns and a bell announce the new era."""
+    """Press day: the broadsheet unfolds and snaps open, two horns and a bell announce the new era."""
     m = Mix(1.15)
-    rustle = coloured(0.022, "paper/rustle", band(1500, 6000)) * (axis(0.022) / 0.022) ** 2
-    m.add(LEAD, rustle, 0.06)
-    at = LEAD + 0.022
-    m.add(at, burst(0.08, "paper/snap", band(800, 5600), 0.0004, 0.009), 0.70)
-    m.add(at, burst(0.10, "paper/air", band(110, 320), 0.002, 0.024), 0.26)
+    rustle = coloured(0.064, "paper/rustle", band(1500, 6000)) * (axis(0.064) / 0.064) ** 2
+    m.add(LEAD, rustle, 0.10)
+    at = LEAD + 0.064
+    m.add(at, burst(0.08, "paper/snap", band(800, 5600), 0.0004, 0.009), 0.45)
+    m.add(at, burst(0.10, "paper/air", band(110, 320), 0.002, 0.024), 0.15)
     pick = noise(9, "paper/crackle")
     for i in range(9):                                # fibres letting go after the snap
         when = at + 0.006 + 0.085 * (i + 0.5 + 0.4 * pick[i]) / 9
         m.add(when, burst(0.005, f"paper/c{i}", band(2500, 7000), 0.0001, 0.0011), 0.36 * (1 - i / 11))
-    # D major rising: A4, D5, then F#5 held, with a second horn a chord tone below.
-    for when, length, top, under in [(0.150, 0.10, A4, Fs4), (0.285, 0.10, D5, A4), (0.420, 0.55, Fs5, D5)]:
+    # D major rising: A4, D5, then F#5 held, with a staggered second horn a chord tone below.
+    for when, length, top, under in [(0.150, 0.10, A4, Fs4), (0.285, 0.10, D5, A4), (0.420, 0.36, Fs5, D5)]:
         held = length > 0.3
         kw = dict(attack=0.024, release=0.16 if held else 0.045, swell=0.12 if held else 0.0,
                   vibrato=0.0025 if held else 0.0)
-        m.add(when, horns(top, length, f"press/top{when}", bright=0.95, **kw), 0.27)
-        m.add(when, horns(under, length, f"press/under{when}", bright=0.8, **kw), 0.175)
-    m.add(0.420, brass(D4, 0.55, "press/bass", bright=0.7, attack=0.03, release=0.16), 0.16)
+        m.add(when, horns(top, length, f"press/top{when}", bright=0.75, **kw), 0.27)
+        m.add(when + 0.009, horns(under, length, f"press/under{when}", bright=0.8, **kw), 0.175)
+    m.add(0.420, brass(D4, 0.36, "press/bass", bright=0.7, attack=0.03, release=0.16), 0.16)
     m.add(0.424, bell(D6, 0.70, "press/bell-d6", ring=1.5, sparkle=0.8), 0.15)
     m.add(0.424, bell(A5, 0.70, "press/bell-a5", ring=1.5, sparkle=0.8), 0.12)
     return master(room(m.x, 0.15, 0.30, "press/room"), 1.15, peak=-2.5, drive=0.9, fade_out=0.10)
@@ -366,8 +366,8 @@ def restructure():
     m.add(at, modes(0.06, die, attack=0.0003), 0.20)
     m.add(at, burst(0.01, "stamp/click", band(1500, 6000), 0.0002, 0.002), 0.28)
     # Cast bell on B3 with a true minor tierce: hum, prime, tierce, quint, nominal and above.
-    cast = [(0.5, .45, .90), (1.0, 1.0, .55), (1.2, .65, .42), (1.5, .40, .32), (2.0, .95, .40),
-            (2.51, .30, .20), (3.01, .50, .22), (4.1, .28, .10), (5.3, .15, .07), (6.6, .09, .05)]
+    cast = [(0.5, .32, .90), (1.0, .88, .55), (1.2, .65, .42), (1.5, .40, .32), (2.0, 1.14, .52),
+            (2.51, .36, .26), (3.01, .72, .35), (4.1, .39, .16), (5.3, .15, .07), (6.6, .09, .05)]
     partials = []
     for ratio, amp, tau in cast:
         f = B3 * ratio
