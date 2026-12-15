@@ -1,0 +1,138 @@
+// Ironwood app icon — Chestnut on a forest-green enamel plate.
+// Built by `node art/pwa/build.mjs`, which prepends a 1120×1120 artboard and
+// composes the `// @part` blocks below into two variants:
+//   any       ground + frame + emblem, cropped to the 936px plate window at
+//             (92, 80) — Home Screen, 192 and 512 icons
+//   maskable  ground + roundel + emblem on the full artboard, so the whole engine
+//             sits inside the central safe circle (r = 448) whatever the mask
+// Paint order is source order. Gradients use absolute coordinates, so shapes
+// are drawn in place rather than moved. Helpers end in hide().
+swatch("enamel", "#183a32");
+swatch("brass", "#f4c46d");
+swatch("brass_mid", "#c9954c");
+swatch("brass_deep", "#8d5027");
+swatch("terracotta", "#a5301f");
+swatch("walnut", "#3b2416");
+swatch("iron", "#22150c");
+swatch("cream", "#fff3ce");
+
+// @part ground
+// Full-bleed enamel: lit just above centre, falling off to a deep bottle green.
+ground = rect(1824, 1824, at=(-352, -352)) | fill(radial((560, 500), 700, "#2d6b5a", "#0d2620")) | no_stroke();
+
+// @part frame
+// Walnut mount outside the plate, then a double brass rim with corner rivets.
+// Centred on (560, 548) for the 936px `any` artboard; the corner radii follow
+// the iPadOS icon mask so the cropped mount stays an even band.
+mount = rect(1424, 1424, at=(-152, -164)) | diff(rect_center(876, 876, r=179, at=(560, 548)))
+  | fill(linear((92, 80), (1028, 1016), "#50321e", "#22130a")) | no_stroke();
+rimShade = rect_center(884, 884, r=183, at=(560, 550)) | diff(rect_center(808, 808, r=145, at=(560, 550)))
+  | fill("#071713") | no_stroke() | opacity(0.6);
+rim = rect_center(876, 876, r=179, at=(560, 548)) | diff(rect_center(822, 822, r=152, at=(560, 548)))
+  | fill(linear((208, 168), (908, 948), "#ffd987", "#8f5a22")) | no_stroke();
+rimLight = rect_center(864, 864, r=173, at=(560, 548)) | diff(rect_center(856, 856, r=169, at=(560, 548)))
+  | fill(linear((208, 168), (908, 948), "#fff3c4", "#c9954c")) | no_stroke() | opacity(0.75);
+rimEdge = rect_center(832, 832, r=157, at=(560, 548)) | diff(rect_center(822, 822, r=152, at=(560, 548)))
+  | fill("#7a4a1c") | no_stroke() | opacity(0.55);
+inlay = rect_center(790, 790, r=136, at=(560, 548)) | diff(rect_center(778, 778, r=130, at=(560, 548)))
+  | fill(linear((208, 168), (908, 948), "#f4c46d", "#a8753a")) | no_stroke();
+rivetShade = circle(20, at=[(245, 234), (881, 234), (245, 870), (881, 870)]) | fill("#071713") | no_stroke() | opacity(0.6);
+rivetNW = circle(16, at=(242, 230)) | fill(radial((242, 230), 19, "#ffe7a3", "#8f5a22", focal=(236, 223))) | no_stroke();
+rivetNE = circle(16, at=(878, 230)) | fill(radial((878, 230), 19, "#ffe7a3", "#8f5a22", focal=(872, 223))) | no_stroke();
+rivetSW = circle(16, at=(242, 866)) | fill(radial((242, 866), 19, "#ffe7a3", "#8f5a22", focal=(236, 859))) | no_stroke();
+rivetSE = circle(16, at=(878, 866)) | fill(radial((878, 866), 19, "#ffe7a3", "#8f5a22", focal=(872, 859))) | no_stroke();
+
+// @part roundel
+// Maskable only: a single brass ring just inside the safe circle, so a round
+// launcher mask still leaves a rimmed medallion.
+roundelShade = circle(446, at=(560, 563)) | diff(circle(429, at=(560, 563))) | fill("#071713") | no_stroke() | opacity(0.5);
+roundel = circle(441, at=(560, 560)) | diff(circle(432, at=(560, 560)))
+  | fill(linear((250, 250), (870, 870), "#ffd987", "#8f5a22")) | no_stroke();
+
+// @part emblem
+// Silhouette helpers (hidden): reused for the cast shadow and the paint.
+sCab = rect(166, 246, r=10, at=(300, 422)) | hide();
+sRoof = rect(206, 32, r=13, at=(280, 394)) | hide();
+sBoiler = rect(330, 150, r=20, at=(458, 518)) | hide();
+sSmokebox = rect(64, 172, r=14, at=(772, 506)) | hide();
+sStack = polyline([(781, 510), (786, 378), (824, 378), (829, 510)], closed=true) | hide();
+sCap = rect(66, 24, r=9, at=(772, 360)) | hide();
+sDome = rect(60, 70, r=30, at=(580, 444)) | union(rect(80, 16, r=6, at=(570, 506))) | union(circle(9, at=(610, 440))) | hide();
+sFrame = rect(562, 24, r=6, at=(288, 666)) | hide();
+sRail = rect(584, 18, r=9, at=(270, 822)) | hide();
+sLamp = rect(36, 52, r=8, at=(840, 530)) | hide();
+sSteam = circle(30, at=(796, 314)) | union(circle(44, at=(748, 274))) | union(circle(38, at=(682, 262))) | union(circle(28, at=(628, 278))) | hide();
+sWisp = circle(17, at=(574, 270)) | hide();
+
+sAll = sCab | union(sRoof) | union(sBoiler) | union(sSmokebox) | union(sStack) | union(sCap) | union(sDome)
+  | union(sFrame) | union(sRail) | union(sLamp) | union(sSteam) | union(sWisp)
+  | union(circle(96, at=(528, 726))) | union(circle(54, at=(738, 768))) | union(circle(54, at=(358, 768)))
+  | offset(5) | hide();
+
+// Cast shadow, then a brass keyline round the whole engine — the raised
+// cloison that holds the enamel colours.
+shadow = sAll | move(9, 12) | show() | fill("#051310") | no_stroke() | opacity(0.5);
+keyline = sAll | show() | fill(linear((268, 248), (868, 848), "#ffdc8c", "#a26a26")) | no_stroke();
+
+// Steam: cream cumulus trailing back over the boiler.
+steam = sSteam | show() | fill(linear((688, 228), (728, 348), "#fffbe9", "#ead9a8")) | no_stroke();
+wisp = sWisp | show() | fill("#f6e8bf") | no_stroke();
+
+// Rail and sleepers.
+ties = rect(40, 14, r=3, at=[(298, 838), (400, 838), (502, 838), (604, 838), (706, 838), (808, 838)]) | fill("$brass_deep") | no_stroke();
+rail = sRail | show() | fill(linear((48, 822), (48, 840), "#ffdc8c", "#a26a26")) | no_stroke();
+
+// Chimney: tall iron stack, brass crown and base band.
+stack = sStack | show() | fill(linear((781, 48), (829, 48), "#5c4130", "#1a0f08")) | no_stroke();
+cap = sCap | show() | fill(linear((772, 48), (838, 48), "#ffdc8c", "#a26a26")) | no_stroke();
+capFlare = polyline([(778, 382), (832, 382), (825, 398), (785, 398)], closed=true) | fill(linear((778, 48), (832, 48), "#e9b560", "#8d5027")) | no_stroke();
+stackBand = rect(58, 14, r=4, at=(776, 496)) | fill(linear((776, 48), (834, 48), "#f4c46d", "#8d5027")) | no_stroke();
+
+// Boiler: terracotta barrel with brass bands, dome and safety valve.
+boiler = sBoiler | show() | fill(linear((48, 518), (48, 668), "#cf4a2f", "#74200f")) | no_stroke();
+boilerSheen = rect(286, 14, r=7, at=(478, 536)) | fill("#f08a63") | no_stroke() | opacity(0.55);
+bands = rect(12, 150, at=[(546, 518), (664, 518)]) | fill(linear((48, 518), (48, 668), "#ffdc8c", "#96601f")) | no_stroke();
+valve = rect(12, 40, r=3, at=(708, 480)) | union(circle(11, at=(714, 476))) | fill(linear((703, 48), (725, 48), "#ffdc8c", "#a26a26")) | no_stroke();
+dome = sDome | show() | fill(linear((576, 48), (646, 48), "#ffe9a8", "#a26a26")) | no_stroke();
+domeShine = slot((596, 464), (596, 494), w=8) | fill("#fffbe9") | no_stroke() | opacity(0.75);
+
+// Smokebox, headlamp and buffer.
+smokebox = sSmokebox | show() | fill(linear((772, 48), (836, 48), "#3d2a1d", "#150c06")) | no_stroke();
+smokeRing = rect(10, 160, r=3, at=(768, 512)) | fill(linear((48, 512), (48, 672), "#f4c46d", "#8d5027")) | no_stroke();
+lampRays = slot((890, 556), (914, 556), w=8) | union(slot((887, 540), (908, 528), w=8)) | union(slot((887, 572), (908, 584), w=8)) | fill("$cream") | no_stroke();
+lampArm = rect(14, 16, at=(830, 548)) | fill("$iron") | no_stroke();
+lamp = sLamp | show() | fill(linear((48, 530), (48, 582), "#ffdc8c", "#a26a26")) | no_stroke();
+lampLens = circle(15, at=(860, 556)) | fill(radial((860, 556), 16, "#ffffff", "#ffe08a")) | stroke("$brass_deep", width=3);
+beam = rect(22, 58, r=4, at=(842, 648)) | fill("$terracotta") | no_stroke();
+buffer = slot((866, 677), (876, 677), w=24) | fill(linear((48, 665), (48, 689), "#ffdc8c", "#a26a26")) | no_stroke();
+
+// Cab: teal coachwork lined out in brass, iron roof.
+cab = sCab | show() | fill(linear((48, 422), (48, 668), "#3fae9f", "#1d6b62")) | no_stroke();
+roof = sRoof | show() | fill(linear((48, 394), (48, 426), "#5a3d28", "#20130a")) | no_stroke();
+roofTrim = rect(206, 7, r=3, at=(280, 419)) | fill("$brass") | no_stroke();
+window = rect(104, 86, r=12, at=(331, 460)) | fill(linear((331, 460), (435, 546), "#16382f", "#07140f")) | stroke("$brass", width=8);
+glint = slot((354, 510), (382, 482), w=7) | union(slot((370, 522), (384, 508), w=5)) | fill("$cream") | no_stroke() | opacity(0.5);
+panel = rect(86, 72, r=8, at=(331, 576)) | no_fill() | stroke("$brass", width=5);
+
+// Splasher over the driving wheel, then the frame.
+splasher = circle(116, at=(528, 726)) | intersect(rect(400, 200, at=(328, 468)))
+  | fill(linear((48, 610), (48, 668), "#b63a24", "#74200f")) | stroke("$brass", width=7);
+frame = sFrame | show() | fill("$iron") | no_stroke();
+frameTrim = rect(562, 5, r=2, at=(288, 666)) | fill("$brass_mid") | no_stroke();
+
+// Wheels: brass tyres, terracotta spokes — one tall driver between carriers.
+tyreD = circle(96, at=(528, 726)) | fill(linear((448, 638), (608, 818), "#ffdc8c", "#96601f")) | no_stroke();
+wellD = circle(78, at=(528, 726)) | fill("#0b201b") | no_stroke();
+spokesD = slot((528, 726), (528, 650), w=11) | array_circular(8, center=(528, 726)) | fill("#c8452c") | no_stroke();
+hubD = circle(24, at=(528, 726)) | fill(radial((528, 726), 26, "#ffdc8c", "#96601f", focal=(521, 718))) | no_stroke();
+pinD = circle(9, at=(528, 726)) | fill("$terracotta") | no_stroke();
+
+tyreF = circle(54, at=(738, 768)) | fill(linear((693, 718), (783, 818), "#ffdc8c", "#96601f")) | no_stroke();
+wellF = circle(41, at=(738, 768)) | fill("#0b201b") | no_stroke();
+spokesF = slot((738, 768), (738, 729), w=9) | array_circular(6, center=(738, 768)) | fill("#c8452c") | no_stroke();
+hubF = circle(15, at=(738, 768)) | fill(radial((738, 768), 17, "#ffdc8c", "#96601f", focal=(733, 762))) | no_stroke();
+
+tyreR = circle(54, at=(358, 768)) | fill(linear((313, 718), (403, 818), "#ffdc8c", "#96601f")) | no_stroke();
+wellR = circle(41, at=(358, 768)) | fill("#0b201b") | no_stroke();
+spokesR = slot((358, 768), (358, 729), w=9) | array_circular(6, center=(358, 768)) | fill("#c8452c") | no_stroke();
+hubR = circle(15, at=(358, 768)) | fill(radial((358, 768), 17, "#ffdc8c", "#96601f", focal=(353, 762))) | no_stroke();
