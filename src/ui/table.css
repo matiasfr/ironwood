@@ -1,5 +1,12 @@
 * { box-sizing: border-box }
-:root { color: #f7e9c1; background: #342519; font: 15px/1.35 "Trebuchet MS", Arial, sans-serif; --gold: #e3b96d; --paper: #f8edcf; --ink: #233c35 }
+:root { color: #f7e9c1; background: #342519; font: 15px/1.35 "Trebuchet MS", Arial, sans-serif; --gold: #e3b96d; --paper: #f8edcf; --ink: #233c35;
+  --walnut: #502f1a; --sepia: #6a4526; --rule: #a47c45;
+  /* Workshop materials shared by every plaque, pod, nameplate and rulebook header. */
+  --enamel: linear-gradient(165deg, #325248, #1c3932 45%, #142f2c 100%);
+  --sheen: radial-gradient(130% 62% at 50% -18%, #f3ffe824, #f3ffe80b 55%, #0000 72%);
+  --brass: linear-gradient(150deg, #fff0bd, #d6a559 22%, #f5d593 45%, #a9773b 72%, #e8bd72);
+  --rivet: radial-gradient(circle at 50% 50%, #fff3cb 0 .6px, #e2b566 1.4px, #a16f37 2.1px, #2a1a10 2.5px 3.1px, #0000 3.6px);
+  --bezel: radial-gradient(closest-side, #0000 calc(100% - 5.5px), #0b1d1a calc(100% - 5px) calc(100% - 4px), #ab864c calc(100% - 3.5px) calc(100% - 2.5px), #0000 calc(100% - 2px)) }
 body, h1, h2, h3, ul { margin: 0 }
 main { position: fixed; inset: 0; overflow: hidden; font-size: calc(1rem * var(--ui)); --edge: 22px; --left: max(var(--edge), env(safe-area-inset-left)); --right: max(var(--edge), env(safe-area-inset-right)); --bottom: max(var(--edge), env(safe-area-inset-bottom)); --top: max(var(--edge), env(safe-area-inset-top)) }
 button, input, select { font: inherit; color: inherit }
@@ -13,58 +20,107 @@ button svg { flex-shrink: 0 }
 .board { image-rendering: pixelated; cursor: grab; touch-action: none; outline: none }
 .board:active { cursor: grabbing }
 .board.build, .board.adjust, .board.remove { cursor: crosshair }
+
+/* Enamel plaques: walnut edge, brass double rim, vitreous sheen. */
 .plaque { position: absolute; display: flex; align-items: center; color: var(--paper); padding: 7px;
-  background: linear-gradient(165deg, #325248, #1c3932 45%, #142f2c 100%); border: 2px solid #502f1a;
-  border-radius: 13px; box-shadow: inset 0 0 0 1.5px #e4b265, inset 0 0 0 4px #1b3128, inset 0 0 0 5px #997240,
-  0 2px 0 #a37842, 0 5px 0 #3b2116, 0 9px 18px #20120666; text-shadow: 0 1px 2px #0c1716 }
+  --rim: inset 0 0 0 1.5px #e9b96b, inset 0 0 0 4px #17302a, inset 0 0 0 5px #997240, inset 0 6px 0 #f4ffe91c;
+  --lift: 0 2px 0 #a37842, 0 5px 0 #3b2116, 0 9px 18px #20120666;
+  background: var(--sheen), var(--enamel); border: 2px solid var(--walnut);
+  border-radius: 13px; box-shadow: var(--rim), var(--lift); text-shadow: 0 1px 2px #0c1716 }
 .brand { left: var(--left); top: var(--top); padding: 8px 20px 9px 14px; gap: 11px; pointer-events: none; font-size: min(1em, 15px) }
 .brand h1 { font: bold 1.65em/.98 Georgia, serif; text-transform: uppercase; letter-spacing: 0.065em; color: #fff0c5 }
 .brand div { text-align: center }
-.brand small { display: block; margin-top: 5px; color: var(--gold); font-weight: bold; font-size: 0.7em; line-height: 1; text-transform: uppercase; letter-spacing: 0.18em }
+.brand small { display: block; margin-top: 3px; padding-top: 4px; border-top: 1px solid #a8834a99; color: var(--gold); font-weight: bold; font-size: 0.7em; line-height: 1; text-transform: uppercase; letter-spacing: 0.18em }
 .crest { color: #f2c16c; width: 3.5em; filter: drop-shadow(0 2px 0 #0a201d) }
 .menus { right: var(--right); top: var(--top) }
-.tool { position: relative; min-width: max(44px, 3em); min-height: max(44px, 3em); border-radius: 6px; gap: 0.35em; text-shadow: inherit; font-weight: bold }
-.tool:hover:not(:disabled), .tool:focus-visible { background-color: #fff7cf1c; color: white }
-.tool:active:not(:disabled) { transform: translateY(1px) }
+.tool { position: relative; min-width: max(44px, 3em); min-height: max(44px, 3em); border-radius: 6px; gap: 0.35em; text-shadow: inherit; font-weight: bold;
+  transition: transform .07s, box-shadow .07s, background-color .12s }
+.tool:hover:not(:disabled), .tool:focus-visible { background-color: #fff7cf1c; color: white; box-shadow: inset 0 0 0 1px #e4b26538 }
+.tool:active:not(:disabled) { transform: translateY(1px); background-color: #07161380; box-shadow: inset 0 2px 4px #050f0dd9, inset 0 0 0 1px #0a1c19 }
+/* Camera and rotation: brass-cased instrument pods with dial bezels. */
+.camera, .rotation, .camera-toggle { padding: 6px; border: 3px solid #0000; border-radius: 99px;
+  --rim: inset 0 0 0 1px #2a1a0f, inset 0 3px 5px 1px #061210a6;
+  --lift: 0 0 0 1.5px #3b2116, 0 4px 0 1.5px #3b2116, 0 9px 18px #20120666;
+  background: var(--sheen) padding-box, var(--enamel) padding-box, var(--brass) border-box }
+.camera .tool, .rotation .tool, dialog header button { border-radius: 50%; background-image: var(--bezel) }
+/* Latched brass keys. */
 .tool[aria-pressed=true], .confirm, .choice {
-  background: linear-gradient(#ffe5a6 0%, #ebbc69 60%, #d39a48); color: #352718 !important;
-  box-shadow: inset 0 0 0 1px #64421d, inset 0 0 0 2px #ffe09b, 0 2px 0 #7c5025, 0 4px 4px #10170f70;
+  background: linear-gradient(#fff1c4 0, #ffe5a6 9%, #ebbc69 60%, #d39a48); color: #352718 !important;
+  box-shadow: inset 0 0 0 1px #64421d, inset 0 0 0 2px #ffe09b, inset 0 -4px 0 #b47d3852, 0 2px 0 #7c5025, 0 4px 4px #10170f70;
   text-shadow: 0 1px 0 #ffdfa694 }
 .tool[aria-pressed=true]:hover, .confirm:hover, .choice:hover { filter: brightness(1.09) }
+.tool[aria-pressed=true]:active:not(:disabled), .confirm:active:not(:disabled), .choice:active:not(:disabled) { transform: translateY(2px);
+  box-shadow: inset 0 0 0 1px #64421d, inset 0 0 0 2px #e9c27f, inset 0 3px 4px #7c502580, 0 0 0 #7c5025, 0 1px 2px #10170f70 }
 .camera { right: var(--right); top: 50%; transform: translateY(-50%); flex-direction: column }
-.plaque > i { margin: 0 5px; width: 1px; height: 32px; background: #ab8753; box-shadow: 1px 0 #122522 }
-.camera > i { width: 32px; height: 1px; margin: 4px 0 }
+/* Divider rails: a brass bar beside a cut groove. */
+.plaque > i { --rail: 90deg; margin: 0 4px 0 5px; width: 2px; height: 32px; border-radius: 1px;
+  background: linear-gradient(var(--rail), #0000 50%, #0b1d1a 50%), linear-gradient(calc(var(--rail) + 90deg), #a8834a, #f3d08a 50%, #a8834a) }
+.camera > i { --rail: 180deg; width: 32px; height: 2px; margin: 3px 0 4px }
 .rotation { left: var(--left); bottom: var(--bottom) }
 .dock { left: 50%; transform: translateX(-50%); bottom: var(--bottom); gap: 3px; padding: 9px 11px }
 .dock .tool:has(span) { flex-direction: column; min-width: max(62px, 4.6em); gap: 2px; padding: 4px 8px; min-height: 3.75em }
 .dock .tool span { font-size: 0.8em; font-weight: 600; white-space: nowrap }
 .edit-dock .tool.confirm, .pick-list .choice { flex-direction: row; font-size: 1em; min-height: 44px; padding: 0 16px; gap: 7px }
 .edit-dock .tool.confirm span { font-size: 1em }
-.edit-dock .tool.danger { background: #9e472f; color: white !important; text-shadow: none }
-.bend { flex-direction: column; width: 5em; min-height: 44px; font-weight: bold }
+.edit-dock .tool.danger { background: linear-gradient(#c9583a, #a83a26 55%, #842819); color: #fff6e6 !important; text-shadow: 0 1px 1px #4b1710;
+  box-shadow: inset 0 0 0 1px #4b1710, inset 0 0 0 2px #ee9672, inset 0 -4px 0 #6d1f1466, 0 2px 0 #4b1710, 0 4px 4px #10170f70 }
+.edit-dock .tool.danger:active:not(:disabled) { box-shadow: inset 0 0 0 1px #4b1710, inset 0 0 0 2px #d77a58, inset 0 3px 4px #4b171099, 0 0 0 #4b1710, 0 1px 2px #10170f70 }
+.bend { flex-direction: column; width: 5em; min-height: 44px; font-weight: bold; border-radius: 6px; transition: transform .07s, background-color .12s }
+.bend:hover { background-color: #fff7cf1c }
+.bend:active { transform: translateY(1px); background-color: #07161380 }
 .bend small { color: var(--gold); font-size: .75em }
 .length { padding-inline: 1em; white-space: nowrap }
 .playback { gap: 5px; padding-bottom: 13px }
 .playback progress { position: absolute; width: calc(100% - 28px); left: 14px; bottom: 9px; height: 4px; border-radius: 2px; overflow: hidden; accent-color: #e8b059; border: 0; background: #182721 }
 .playback progress::-webkit-progress-bar { background: #182721 }
 .playback progress::-webkit-progress-value { background: var(--gold) }
-.objective { position: absolute; display: flex; align-items: center; gap: 11px; top: calc(var(--top) + 7px); left: 50%;
-  transform: translateX(-50%); min-height: 46px; padding: 8px 19px; border: 2px solid #664123; border-radius: 8px;
-  background: linear-gradient(#fff5d6,#f3dfb3); color: #382d20; font-weight: bold;
-  box-shadow: inset 0 0 0 2px #ffefca, inset 0 0 0 3px #c59e5b, 0 3px 0 #693c20, 0 6px 12px #2114084d;
-  width: max-content; max-width: calc(100% - 620px); line-height: 1.2; text-align: center }
+
+/* Objective: a punched card railway ticket. The paper lives on ::before so the
+   side notches are truly cut out and long text can never be clipped by the mask. */
+.objective { position: absolute; display: flex; align-items: center; gap: var(--gap); top: calc(var(--top) + 7px); left: 50%;
+  --notch: 6px; --stub: 10px; --pad: 23px; --gap: 11px; --rule-w: 3px; --print: var(--rule);
+  --card: linear-gradient(#fff6da, #f6e5ba 62%, #ecd6a2);
+  transform: translateX(-50%); min-height: 46px; padding: 8px var(--pad); color: #3a2a1a; isolation: isolate;
+  font: bold .95em/1.2 Georgia, "Times New Roman", serif; letter-spacing: .01em;
+  filter: drop-shadow(0 2px 0 #6b4424) drop-shadow(0 5px 5px #21140859);
+  width: max-content; max-width: calc(100% - 620px); text-align: center }
+.objective::before, .objective::after { content: ''; position: absolute; pointer-events: none }
+.objective::before { inset: 0; z-index: -1; border-radius: 4px;
+  background:
+    radial-gradient(circle at 0 50%, #0000 var(--notch), var(--sepia) calc(var(--notch) + .5px) calc(var(--notch) + 1.5px), #0000 calc(var(--notch) + 2px)),
+    radial-gradient(circle at 100% 50%, #0000 var(--notch), var(--sepia) calc(var(--notch) + .5px) calc(var(--notch) + 1.5px), #0000 calc(var(--notch) + 2px)),
+    radial-gradient(120% 150% at 50% 0, #0000 55%, #b98a4a2e),
+    repeating-linear-gradient(#8a67300e 0 1px, #0000 1px 3px),
+    var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--sepia), inset 0 0 0 2.5px #fff9e3b3;
+  -webkit-mask: radial-gradient(circle at 0 50%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, #0000 var(--notch), #000 calc(var(--notch) + .5px)) 100% 0 / 51% 100% no-repeat }
+/* Double-ruled print border, clear of the notches, with a perforation beside the symbol. */
+.objective::after { inset: 3px var(--stub); border: var(--rule-w) double var(--print); border-radius: 2px;
+  background: repeating-linear-gradient(var(--print) 0 3px, #0000 3px 6px)
+    calc(var(--pad) + 20px + var(--gap) / 2 - var(--stub) - var(--rule-w) - .5px) 50% / 1px calc(100% - 6px) no-repeat }
 .objective svg { flex-shrink: 0; color: #8d5027 }
-.objective button { min-height: 30px }
-.objective.warning { color: #8a311d }
-.route-choice { gap: 3px; padding-left: 10px; border-left: 1px solid #bb985c; white-space: nowrap }
+.objective button { min-height: 30px; min-width: 30px; border-radius: 4px }
+.objective button:hover { background-color: #6b442424 }
+.objective button:active { transform: translateY(1px) }
+/* Red-ink telegraph notice. */
+.objective.warning { color: #9a2a1b; --print: #b0412cc7; --card: linear-gradient(#fff4dc, #f8e1c2 62%, #f0d0a8); text-shadow: 0 0 .6px #9a2a1b8c }
+.objective.warning > svg { color: #a5301f; border-radius: 50%; outline: 1.5px solid #a5301fd9; outline-offset: 1.5px; transform: rotate(-9deg) }
+.objective .route-choice { gap: 3px; padding-left: 10px; border-left: 1.5px dashed var(--print); border-radius: 0 4px 4px 0; white-space: nowrap }
+
 .lever { bottom: var(--bottom); right: var(--right); gap: 12px; padding: 6px 22px 6px 9px; min-width: 173px }
+.lever, .camera-toggle { transition: transform .07s, box-shadow .07s }
+.lever:active { transform: translateY(2px); --lift: 0 1px 0 #a37842, 0 3px 0 #3b2116, 0 5px 9px #20120666 }
+.camera-toggle:active { transform: translateY(2px); --lift: 0 0 0 1px #3b2116, 0 1px 0 1px #3b2116, 0 2px 6px #20120660 }
 .lever-caption { display: grid; gap: 2px; text-align: left }
 .lever strong { font: bold 1.28em Georgia, serif }
 .lever small { color: #e8c680; text-transform: uppercase; font-size: .7em; font-weight: bold; letter-spacing: .11em }
-.lever.ready { background: linear-gradient(160deg, #466c45, #175138 60%, #163528) }
+.lever.ready { background: var(--sheen), linear-gradient(160deg, #466c45, #175138 60%, #163528) }
 .lever.ready:hover { filter: brightness(1.2) }
 .escutcheon { display: block; position: relative; width: 48px; height: 65px; background: linear-gradient(120deg,#9b632e, #ffe29b 29%,#d09a4e 53%, #8a5729 87%, #e1af60);
-  border-radius: 45%; border: 2px solid #2a211b; box-shadow: inset 0 0 0 2px #edc47e, inset 0 0 0 3px #805123, 0 2px 3px #070f0fbb }
+  border-radius: 45%; border: 2px solid #33201a; box-shadow: inset 0 0 0 2px #edc47e, inset 0 0 0 3px #805123, 0 2px 3px #070f0fbb }
 .escutcheon span { position: absolute; display: block; left: 50%; transform: translateX(-50%) }
 .channel { top: 10px; bottom: 10px; width: 17px; border-radius: 10px; background: #3e291e; box-shadow: inset 2px 3px 5px #0e110e, 0 1px 1px #ffe5aa }
 .escutcheon .pivot { bottom: 14px; width: 20px; height: 12px; border-radius: 50%; background: linear-gradient(#ffda88,#ab662b 80%); border: 1px solid #362417 }
@@ -80,11 +136,18 @@ button svg { flex-shrink: 0 }
 .map-layer, .map-layer * { pointer-events: none }
 .map-layer > :not(svg) { position: absolute; left: 0; top: 0 }
 .map-layer button { pointer-events: auto }
-.station-name { border-radius: 5px; box-shadow: 0 2px 3px #1d170e55, inset 0 0 0 1px #ffeba5aa; padding: 5px 9px; gap: 5px;
-  border: 1px solid #49301c; font: bold 0.94em Georgia, serif; color: #fff3ce; background: #204138; white-space: nowrap }
+
+/* Station nameplates: enamel signboards on a brass pin. */
+.station-name { border-radius: 4px; padding: 6px 10px 5px; gap: 5px; border: 1px solid #3b2416;
+  font: bold .78em/1.1 Georgia, serif; letter-spacing: .05em; text-transform: uppercase; color: #fff3ce; white-space: nowrap;
+  background: linear-gradient(#ffffff26, #ffffff0d 44%, #0000 45%), linear-gradient(#2d594c, #1c4036 60%, #17352d);
+  box-shadow: inset 0 0 0 1px #f3e3b3, inset 0 0 0 2.5px #1f443a, inset 0 0 0 3.5px #c29752, 0 2px 0 #3b2116, 0 3px 4px #1d170e66;
+  text-shadow: 0 1px 1px #0b1a17 }
 .station-name svg { color: #f7c677 }
-.station-name:after { content: ''; position: absolute; top: 100%; left: calc(50% - 5px); border: 5px solid transparent; border-top-color: #52321d }
-.station-name:hover { background: #375d4f }
+.station-name:before, .station-name:after { content: ''; position: absolute; top: 100%; clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%) }
+.station-name:before { left: calc(50% - 5px); width: 10px; height: 12px; background: #3b2416 }
+.station-name:after { left: calc(50% - 3px); width: 6px; height: 9px; background: linear-gradient(90deg, #a8743a, #ffe5a6 45%, #c9954c) }
+.station-name:hover { filter: brightness(1.16) }
 .survey path { fill: none; stroke-linecap: round; stroke-linejoin: round }
 .hint-shadow, .hint-line { stroke: #67451c; stroke-width: 6; stroke-dasharray: 3 11 }
 .hint-line { stroke: #ffea95; stroke-width: 3 }
@@ -102,29 +165,51 @@ button svg { flex-shrink: 0 }
 .train-marker span { display: flex }
 .map-cursor { width: 46px; height: 46px; border: 3px solid white; box-shadow: 0 0 0 2px #20130b, inset 0 0 0 2px #20130b }
 .loading { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 2em; flex-direction: column; text-align: center; width: max-content; max-width: min(420px, 90vw) }
-dialog { border-radius: 16px; border: 2px solid #926230; padding: 0; background: var(--paper); color: var(--ink); width: min(430px,95vw); max-height: 90dvh; box-shadow: 0 12px 48px #10070277 }
+
+/* Drawers: a railway rulebook with a brass-ruled enamel header and ledger-margined paper. */
+dialog { border-radius: 12px; border: 2px solid var(--walnut); padding: 0; background: var(--paper); color: var(--ink); width: min(430px,95vw); max-height: 90dvh;
+  box-shadow: 0 0 0 1.5px #e4b265, 0 0 0 3.5px #3b2116, 0 12px 48px #10070288; scrollbar-color: #b5935f #efdfb6; scrollbar-width: thin }
 dialog::backdrop { background: #160f0d73; backdrop-filter: blur(3px) }
-dialog header { position: sticky; top: 0; background: #1b3b33; padding: 9px 15px 9px 23px; display: flex; align-items: center; justify-content: space-between; color: var(--paper); z-index: 4 }
-dialog header button { width: 44px; height: 44px }
+dialog header { position: sticky; top: 0; padding: 7px 12px 11px 23px; display: flex; align-items: center; justify-content: space-between; color: var(--paper); z-index: 4;
+  background: var(--sheen), var(--enamel);
+  box-shadow: inset 0 -2px 0 #e3b96d, inset 0 -5px 0 #142f2c, inset 0 -6px 0 #997240, 0 2px 4px #2a1a0e42; text-shadow: 0 1px 2px #0c1716 }
+dialog header button { width: 44px; height: 44px; transition: transform .07s, background-color .12s }
+dialog header button:hover { background-color: #fff7cf1c; color: white }
+dialog header button:active { transform: translateY(1px); background-color: #07161380 }
 dialog h2, dialog h3 { font-family: Georgia, serif }
-dialog h3 { font-size: 1.24em; margin-top: 1.2em }
+dialog h2 { letter-spacing: .025em; color: #fff0c5 }
+dialog h3 { font-size: 1.2em; margin-top: 1.25em; padding-bottom: .3em; border-bottom: 3px double var(--rule); letter-spacing: .015em }
 dialog p { line-height: 1.55 }
-.paper { padding: 5px 24px 22px }
-dialog label, dialog .row { padding: 7px 4px; min-height: 48px; width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #bea47470 }
-dialog .row small { display: block; color: #55472f }
+.paper { padding: 5px 24px 22px;
+  background: linear-gradient(90deg, #0000 10px, #b4513a3d 10px 11px, #0000 11px 13px, #b4513a3d 13px 14px, #0000 14px), linear-gradient(#fbf2d8, #f5e6c3) }
+dialog label, dialog .row { padding: 7px 4px; min-height: 48px; width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dotted #a08251 }
+dialog .row small { display: block; color: #55472f; font: italic .87em/1.35 Georgia, serif }
 dialog ul { padding: 0; list-style: none }
 dialog .row:hover, dialog .row[aria-pressed=true] { background: #dcca9770 }
 dialog input, dialog select, kbd { background: #fff9e7; border: 1px solid #b5935f; border-radius: 4px; padding: .35em; accent-color: #215747 }
+dialog input[type=search], dialog select { box-shadow: inset 0 1px 2px #8a673038 }
 dialog input[type=search] { margin-top: .5em; width: 100% }
 dialog label:has(input[type=search]) { display: block; margin: 1em 0 }
 dialog input[type=checkbox] { width: 22px; height: 22px }
-kbd { padding: 2px 7px; font: bold .86em sans-serif }
+kbd { padding: 2px 7px; font: bold .86em sans-serif; border-color: #a6814a; box-shadow: 0 1.5px 0 #a6814a, inset 0 0 0 1px #fffdf3 }
+/* Brass focus rings that stay legible on cream paper. */
+.paper button:focus-visible { outline: 2px solid #4f3210; box-shadow: inset 0 0 0 4px #eab555 }
+.paper input:focus-visible, .paper select:focus-visible { outline: 2px solid #4f3210; outline-offset: 2px; box-shadow: 0 0 0 2px #eab555 }
 .choice { padding: .55em .9em; min-height: 44px; margin-top: .8em; border-radius: 6px; font-weight: bold }
+
+/* Corner rivets pin the inner rim on roomy plaques only; pods are cased, not riveted. */
+@media (min-width: 1000px) and (min-height: 551px) {
+  .plaque::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: var(--rivet) 3px 3px / 8px 8px no-repeat, var(--rivet) calc(100% - 3px) 3px / 8px 8px no-repeat,
+      var(--rivet) 3px calc(100% - 3px) / 8px 8px no-repeat, var(--rivet) calc(100% - 3px) calc(100% - 3px) / 8px 8px no-repeat }
+  .camera::before, .rotation::before, .camera-toggle::before { content: none }
+}
 
 .camera-toggle { display: none }
 @media (max-width: 1200px) {
   main { --edge: 14px }
   .brand { font-size: min(.85em, 13px); padding-inline: 12px }
+  .brand small { padding-top: 3px }
   .objective { max-width: calc(100% - 545px); top: var(--top) }
   .dock .tool:has(span) { min-width: 56px }
   .tool { min-width: 44px }
@@ -136,19 +221,23 @@ kbd { padding: 2px 7px; font: bold .86em sans-serif }
   main { --edge: 6px }
   .brand { padding: 6px 11px; height: 48px; gap: 6px; font-size: 12px }
   .brand h1 { font-size: 1.32em }
-  .brand small { font-size: 8px; margin-top: 3px }
+  .brand small { font-size: 8px; margin-top: 3px; padding-top: 3px }
   .crest { width: 33px }
-  .menus, .camera, .rotation { padding: 3px 6px }
+  .menus { padding: 3px 6px }
+  .camera, .rotation { padding: 2px 5px }
   .tool, .dock .tool:has(span) { min-width: 44px; min-height: 44px; padding: 0 5px }
   .tool svg { width: 20px }
-  .plaque { border-radius: 10px; box-shadow: inset 0 0 0 1.5px #e4b265, 0 2px 0 #4d2919, 0 4px 10px #20120660 }
-  .objective { max-width: calc(100% - 415px); min-height: 42px; top: calc(var(--top) + 2px); font-size: .88em; padding: 6px 10px; gap: 6px }
-  .station-name { font-size: .79em; padding: 3px 6px }
+  .plaque { border-radius: 10px; --rim: inset 0 0 0 1.5px #e4b265; --lift: 0 2px 0 #4d2919, 0 4px 10px #20120660 }
+  .camera, .rotation, .camera-toggle { border-radius: 99px; --rim: inset 0 0 0 1px #2a1a0f; --lift: 0 0 0 1px #3b2116, 0 3px 0 1px #3b2116, 0 4px 10px #20120660 }
+  .lever:active { --lift: 0 0 0 #4d2919, 0 2px 6px #20120660 }
+  .objective { max-width: calc(100% - 415px); min-height: 42px; top: calc(var(--top) + 2px); font-size: .86em; padding: 6px var(--pad);
+    --notch: 4.5px; --stub: 7px; --pad: 13px; --gap: 6px; --rule-w: 1px }
+  .station-name { font-size: .66em; padding: 5px 7px 4px; gap: 4px; letter-spacing: .04em }
   .camera-toggle { display: flex; bottom: var(--bottom); left: var(--left); width: 56px; height: 54px }
   .camera, .rotation { display: none; top: auto; bottom: calc(var(--bottom) + 60px); left: var(--left); right: auto; transform: none; flex-direction: row }
   .rotation { bottom: calc(var(--bottom) + 118px) }
   .camera.expanded, .rotation.expanded { display: flex }
-  .camera > i { width: 1px; height: 28px }
+  .camera > i { --rail: 90deg; width: 2px; height: 28px }
   .lever { height: 54px; min-width: 117px; gap: 6px; padding: 4px 10px 4px 4px }
   .lever .escutcheon { transform: scale(.72); margin: 0 -5px }
   .lever strong { font-size: .96em }
@@ -158,7 +247,7 @@ kbd { padding: 2px 7px; font: bold .86em sans-serif }
   .dock:not(.edit-dock,.playback) .tool span { display: none }
   .dock:not(.edit-dock,.playback) .tool[aria-pressed=true] span { display: inline }
   .dock .tool span { font-size: .73em }
-  .dock > i { margin: 0 2px; height: 25px }
+  .dock > i { margin: 0 1px 0 2px; height: 25px }
   .edit-dock .tool.confirm { padding: 0 9px; gap: 3px }
   .length { font-size: .85em; padding-inline: 5px }
   .playback progress { bottom: 3px; height: 3px }
@@ -173,8 +262,9 @@ kbd { padding: 2px 7px; font: bold .86em sans-serif }
   .brand div { display: none }
   .crest { width: 37px }
   .objective { left: 66px; right: 204px; max-width: none; margin: auto; transform: none;
-    width: fit-content; max-width: calc(100% - 275px); font-size: calc(.83em + 1px) }
+    width: fit-content; max-width: calc(100% - 275px); font-size: calc(.76em + 1px); --pad: 11px; --stub: 6px }
   .objective > svg { display: none }
+  .objective::after { background: none }
   .route-choice { padding-left: 6px; font-size: .9em }
   .dock { margin-left: -42px }
   .dock:not(.edit-dock,.playback) .tool[aria-pressed=true] span { display: none }
@@ -188,4 +278,3 @@ kbd { padding: 2px 7px; font: bold .86em sans-serif }
   .dock { margin-left: 0; max-width: calc(100% - 134px); overflow: auto }
   .length { display: none }
 }
-
