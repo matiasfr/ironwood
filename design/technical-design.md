@@ -92,6 +92,12 @@ Use one [Three.js orthographic camera](https://threejs.org/docs/pages/Orthograph
 - **Accessible information.** [Canvas pixels carry no semantic object information](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/canvas). Supply actual HTML lists, headings, buttons and receipt tables. Expose queue reason and duration, demand, stock, route sequence, badge eligibility and both money totals. Announce selections, phase changes and user-requested summaries. Avoid live announcements for every train. Use patterned routes, icons and text. Test keyboard-only completion, VoiceOver, TalkBack and a desktop screen reader. A fully nonvisual spatial editor remains outside the agreed scope.
 - **Sound and motion.** Unlock [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices) on an intentional interaction. Pool nearby clatter and steam voices, prioritize the lever and whistles, combine rapid scoring accents at fast-forward and offer independent levels. Reduced motion disables animated camera travel and reduces steam and scoring motion. A receipt remains available for missed cues.
 
+### World Entity & Interactive Affordance Acceptance Rule
+
+For every new visible entity, declare whether it is actionable, what activation does, which inputs support it, what the player sees and hears in confirmation, and which automated test proves it. Feedback must remain clear with sound muted and motion reduced. An entity that wears an interactive treatment inherits its full contract.
+
+**A map nameplate is a promise.** Reserve enamel signs for `PlaceNameplate` buttons with a unique service stop ID, an accessible name and a clear 44 × 44 CSS px minimum target. The sign, the model and Find must open the same named plaque. The sign and Find frame the destination. A model tap preserves the camera. Keep available stops in Find even when a sign would cover a handle, train or payment. Give scenery its own caption style. Verify [input parity](../tests/e2e/parity.spec.ts) separately from [visible target geometry](../tests/visual/nameplates.ts).
+
 ## Deterministic simulation
 
 ### Commands, time and replay

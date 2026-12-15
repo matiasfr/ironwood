@@ -2,7 +2,29 @@
 
 **Depth & Agency · Willowmere · 1830 and 1870 · local build 0.3.1 · 2026-12-15 UTC**
 
-Start with the [play instructions](../README.md#play-milestone-c), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The verified game commit is `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
+Start with the [play instructions](../README.md#play-milestone-c), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
+
+## Phase 1 · Destination & Affordance Consistency Hardening
+
+**A map nameplate is a promise.** Local game commit `e41b391` builds on `0c13d8f` with the same `ironwood-c+/0.3.1` simulation. The [presentation catalogue](../src/content/places.ts) covers every freight `Stop`. It uses the surveyed layout for Copper Quay, with Industrial and later eras as the default when layout is unspecified. It resolves the Sawmill from the committed plot and the baked stack dimensions. A construction preview has no destination of its own. Visiting through Find ends the preview and restores the committed model. Undo and redo close the mill plaque if its site changes or the mill disappears. Rewind and restart clear selection and preview.
+
+[Map buttons](../src/ui/map.tsx), [model picking](../src/input/stations.ts) and [Find](../src/ui/directory.tsx) all open the same plaque. A button or Find frames the site. A model tap keeps the camera in place. The two scenic captions use plain italic map lettering. Copper Quay’s bell lights the warehouse and shows **Bell rung** even when muted. Reduced motion holds the light steady.
+
+### Phase 1 verification on Apple Silicon
+
+Run from the project root with `export PATH="$PWD/.local/runtime:$PATH"` (Node 26.13.0, npm 11.20.0). Run browser jobs one at a time. The [local pre-deploy smoke](../tests/e2e/parity.spec.ts) checks all three Pioneer and four Industrial destinations. Touch and pointer cover the model, nameplate and Find. Keyboard covers the nameplate and Find. Each visit checks the plaque, actions, camera, Escape, state and hashes. It also measures the wharf light on the WebGL canvas. The production bundles contain no test clock or state inspection hooks.
+
+| Gate | Observed result |
+| --- | --- |
+| `npm run check` and `npm test` | Typecheck, unit tests, replay and production build passed in 2.15 s. The separate run passed 128 tests in 13 files. [Availability and history](../tests/places.test.ts) cover unplaced, all three plots, preview, undo, redo, rewind, restart and future eras. [Picking](../tests/stations.test.ts) covers 16 angles at two sizes per plot, including rail precedence. |
+| `npm run test:e2e:parity` | 12 passed in 35.4 s across WebKit and Chromium. |
+| `npm run test:e2e:webkit` | 52 passed in 49.3 s. Two Chromium-only multi-touch cases skipped. |
+| `npm run test:e2e:chromium` | All 54 passed in 39.7 s, including both multi-touch cases. |
+| `npm run snap` then `npm run snap -- --browser chromium --out .local/snap/chromium` | 128 views per browser in 49.72 s and 59.94 s. 82 visible nameplate instances per browser, with the same IDs in each matching view. Zero audit failures, clipped or covered controls, or targets below 44 × 44 CSS px. |
+
+Both seed 1830 replay logs matched the pre-change runs byte for byte and matched the checked-in [campaign](evidence/campaign-cplus.json) and [recovery](evidence/recovery-cplus.json) data. Content `a3841bf1`, Direct `ab9f10ab`, Scenic `51564703`, mortgage `0c5dbd64`, boiler surrender `181aa412`, both restarts `e6236697`.
+
+The rotation test first reproduced a marker covering Alderbrook on a phone in both engines. Signs now yield to controls, pins, markers and payments. An additional local sweep at 130% interface size checked 486 camera and gameplay combinations per engine. All 902 visible nameplate instances per engine were clear of map annotations and passed the center hit test. Visual review covered desktop, iPad-sized and phone captures. Review `desktop-expanded.png`, `ipad-quay-open.png`, `ipad-quay-bell.png`, `phone-scenic-close.png` and `phone-mill-open.png` in `.local/snap/latest/` or `.local/snap/chromium/`. Physical iPad Safari remains a separate playtest. The Pages workflow is unchanged. This pass stayed local.
 
 ## What the owner found on iPad
 
@@ -38,7 +60,7 @@ The growth counter restarts at the newspaper. Direct runs 62.352 m, misses the r
 
 ## Local verification on Apple Silicon
 
-The Mac used Node 26.13.0 and npm 11.20.0. All checks below ran from the project root with `export PATH="$PWD/.local/runtime:$PATH"`.
+For the original C+ verification at `510f7c8`, the Mac used Node 26.13.0 and npm 11.20.0. All checks below ran from the project root with `export PATH="$PWD/.local/runtime:$PATH"`.
 
 | Gate | Observed result |
 | --- | --- |

@@ -57,7 +57,15 @@ Follow the [technical design](technical-design.md) throughout. Use its [dependen
 
 For production, the architecture specifies IndexedDB autosaves, same-version recovery to a saved tick, campaign and hobby-room backup/import, player-exported diagnostics and standalone HTTPS delivery with online launch and offline completion of a loaded campaign. Keep those boundaries in mind without expanding the local slice.
 
+## World Entity & Interactive Affordance Acceptance Rule
+
+For each new visible entity, record whether it is actionable, its activation result, supported inputs, visible and audible feedback, and the automated test that proves the interaction. Check the muted and reduced-motion experience. Reusing any interactive treatment inherits its full contract.
+
+**A map nameplate is a promise.** Add each service stop to the [presentation catalogue](../src/content/places.ts) and give it a named `PlaceNameplate` button. Prove the sign, physical tap and Find open the same plaque with the same actions. Test availability separately from camera visibility. Keep decorative captions visually distinct. See the [technical rule](technical-design.md#world-entity--interactive-affordance-acceptance-rule).
+
 ## Verification before handback
+
+**Local pre-deploy check.** From the project root on this Mac, use `export PATH="$PWD/.local/runtime:$PATH"`, run `npm run check`, then `npm run test:e2e:parity`. The [smoke spec](../tests/e2e/parity.spec.ts) uses the installed Playwright WebKit and Chromium browsers in sequence. Run browser jobs one at a time because they share verification output. For layout changes, inspect both `npm run snap` and `npm run snap -- --browser chromium --out .local/snap/chromium`. Keep the browser smoke local to the verified setup.
 
 1. Provide reproducible install, dev, typecheck, test and production build scripts with a lockfile. Run `npm ci`, `npm run typecheck`, `npm test`, `npm run build` and `npm run dev`. Record actual results.
 2. Automate fixed-seed comparisons of normal speed, fast-forward and unchanged rewind replay. Compare positions, queues, cargo, balances, valuation and offers. Test sunset mid-trip, invalid routes, occupied edits, refunds, duplicate transfers, cyclic badges, traffic fairness and no duplicated grants. Reproduce the [ledger example](economy.md) of +$650 and +31,200.
