@@ -30,12 +30,13 @@ export function controls(page: Page) {
 }
 
 export const test = base.extend<{ board: ReturnType<typeof controls> }>({
-  board: async ({ page }, use) => {
+  board: async ({ page, baseURL }, use) => {
+    const origin = baseURL ?? 'http://127.0.0.1:4173/'
     const errors: string[] = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
     page.on('request', request => {
-      if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:4173/')) errors.push(request.url())
+      if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) errors.push(request.url())
     })
     await page.goto('/')
     const board = controls(page)
