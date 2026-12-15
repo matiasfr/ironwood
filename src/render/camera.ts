@@ -13,6 +13,7 @@ export class View {
   width = 1
   height = 1
   scale = 1
+  expanded = false
   follow = false
   snap = true
   private scratch = new Vector3()
@@ -62,7 +63,7 @@ export class View {
 
   focus(x: number, y: number) {
     this.follow = false
-    this.x = clamp(x, -15.5, 15.5)
+    this.x = clamp(x, -15.5, this.expanded ? 23.5 : 15.5)
     this.y = clamp(y, -9.25, 9.25)
     this.update()
   }
@@ -79,7 +80,7 @@ export class View {
 
   home() {
     this.yaw = initial
-    this.zoom = 1
-    this.focus(0, 0)
+    this.zoom = this.expanded ? .824 : 1
+    this.focus(this.expanded ? 4 : 0, 0)
   }
 }

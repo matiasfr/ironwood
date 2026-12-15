@@ -1,0 +1,280 @@
+[
+  {
+    "buildId": "ironwood-c/0.3.0",
+    "contentHash": "cd497f38",
+    "seed": 1830,
+    "route": "direct",
+    "days": [
+      {
+        "hash": "640be824",
+        "ledger": "60ed6a63",
+        "offers": "e1525645",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "f5d50106"
+      },
+      {
+        "hash": "b8e7cdbe",
+        "ledger": "26d173b7",
+        "offers": "8073c2e6",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 869,
+        "growth": "4479",
+        "valuation": "3218",
+        "badges": [
+          "hoist"
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "23babf50"
+      },
+      {
+        "hash": "cc666715",
+        "ledger": "61a57728",
+        "offers": "ad8c80f1",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 620,
+        "growth": "9086",
+        "valuation": "4607",
+        "badges": [
+          "hoist",
+          "full"
+        ],
+        "cash": 2489,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "3d97f431"
+      },
+      {
+        "hash": "e5a8a29a",
+        "ledger": "b35746d4",
+        "offers": "d7918761",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 766,
+        "growth": "10473",
+        "valuation": "10473",
+        "badges": [
+          "hoist",
+          "full",
+          "master"
+        ],
+        "cash": 1210,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "7d532ee1"
+      },
+      {
+        "hash": "d1c0773c",
+        "ledger": "e771c2a8",
+        "offers": "5e2f6527",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1012,
+        "growth": "43742",
+        "valuation": "33269",
+        "badges": [
+          "history",
+          "full",
+          "master"
+        ],
+        "cash": 2277,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "f75ae12e"
+      },
+      {
+        "hash": "67050bfd",
+        "ledger": "8d0ef5f1",
+        "offers": "17cffa8f",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "roof",
+          "count": 4,
+          "reward": 0
+        },
+        "net": 796,
+        "growth": "64813",
+        "valuation": "21071",
+        "badges": [
+          "history",
+          "full",
+          "master"
+        ],
+        "cash": 3128,
+        "grant": 0,
+        "length": 62352,
+        "nextOffers": "17cffa8f"
+      }
+    ],
+    "result": "victory",
+    "finalHash": "cdd636a5"
+  },
+  {
+    "buildId": "ironwood-c/0.3.0",
+    "contentHash": "cd497f38",
+    "seed": 1830,
+    "route": "scenic",
+    "days": [
+      {
+        "hash": "640be824",
+        "ledger": "60ed6a63",
+        "offers": "e1525645",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "nextOffers": "f5d50106"
+      },
+      {
+        "hash": "62d07719",
+        "ledger": "04174b44",
+        "offers": "a29a3b5c",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 876,
+        "growth": "7699",
+        "valuation": "6438",
+        "badges": [
+          "scenic"
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 63056,
+        "nextOffers": "714f266d"
+      },
+      {
+        "hash": "e32e02a6",
+        "ledger": "f35fa364",
+        "offers": "a9e0ca2e",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 618,
+        "growth": "42118",
+        "valuation": "34419",
+        "badges": [
+          "scenic",
+          "master"
+        ],
+        "cash": 2487,
+        "grant": 55,
+        "length": 63056,
+        "nextOffers": "268ef3e5"
+      },
+      {
+        "hash": "53ef5cf0",
+        "ledger": "dcdd7c73",
+        "offers": "11971f81",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 860,
+        "growth": "72590",
+        "valuation": "72590",
+        "badges": [
+          "scenic",
+          "master",
+          "full"
+        ],
+        "cash": 1302,
+        "grant": 55,
+        "length": 82378,
+        "nextOffers": "3ffdec79"
+      },
+      {
+        "hash": "f8d19451",
+        "ledger": "a1176055",
+        "offers": "c12d264f",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1134,
+        "growth": "215559",
+        "valuation": "142969",
+        "badges": [
+          "scenic",
+          "master",
+          "full"
+        ],
+        "cash": 2491,
+        "grant": 55,
+        "length": 82378,
+        "nextOffers": "96b0802b"
+      },
+      {
+        "hash": "b626e366",
+        "ledger": "ed5243ba",
+        "offers": "b03979b6",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "steamship",
+          "count": 8,
+          "reward": 520
+        },
+        "net": 1730,
+        "growth": "288074",
+        "valuation": "72515",
+        "badges": [
+          "scenic",
+          "master",
+          "full"
+        ],
+        "cash": 4796,
+        "grant": 0,
+        "length": 82378,
+        "nextOffers": "b03979b6"
+      }
+    ],
+    "result": "victory",
+    "finalHash": "4263388e"
+  }
+]

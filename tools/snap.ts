@@ -6,7 +6,7 @@
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { availableParallelism, platform } from 'node:os'
@@ -31,7 +31,7 @@ type ViewSpec = {
   height: number
   dpr: number
   touch: boolean
-  run: (page: Page, baseUrl: string) => Promise<void>
+  run: (page: Page, baseUrl: string, save: (name: string) => Promise<boolean>) => Promise<void>
 }
 
 const { values } = parseArgs({ options: {
@@ -53,6 +53,7 @@ if (!(values.browser in engines)) {
 const engine = engines[values.browser as keyof typeof engines]
 
 async function waitReady(page: Page) {
+  await page.getByRole('button', { name: 'Choose Pioneer fair' }).click()
   await page.locator('.end-pin').nth(1).waitFor({ state: 'visible', timeout: 15_000 })
   await page.waitForTimeout(120)
 }
@@ -111,7 +112,7 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
           // Hollow Hill uses two open wagons and a different loading apron.
           await choose('Train orders')
           if (!['receipt', 'morning', 'hollow'].includes(shot)) await choose('Commission Kestrel $440')
-          if (!['traffic', 'map', 'kestrel'].includes(shot)) await choose('Buy wagon $175')
+          if (['receipt', 'morning', 'hollow'].includes(shot)) await choose('Buy wagon $175')
           if (shot !== 'orders') await choose('Done')
         }
         if (shot !== 'built' && shot !== 'orders') {
@@ -124,7 +125,7 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
           await choose('4×')
           if (ticks === 880) {
             await page.getByRole('dialog', { name: 'Day 1 receipt' }).waitFor()
-            if (shot === 'morning') await choose('Plan day 2')
+            if (shot === 'morning') { await choose('Plan day 2'); await choose('Skip draft') }
           } else {
             await page.locator('progress[value="' + ticks + '"]').waitFor()
             if (shot === 'map') {
@@ -141,6 +142,144 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
       await page.waitForTimeout(160)
     },
   }
+}
+
+// Keep the whole walk on one page. The only verification controls are a
+// tick hold and extra ticks per frame. All planning goes through real buttons.
+const story = ['event', 'rewind', 'draft', 'scenic', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
+  'unfolding', 'expanded', 'catalogue', 'hires', 'routing', 'quay', 'replacement', 'carried', 'victory', 'restart', 'rescue', 'defeat']
+function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
+  const touch = screen !== 'desktop'
+  const [width, height] = screen === 'phone' ? [640, 360] as const :
+    screen === 'ipad' ? [1210, 748] as const : [1366, 768] as const
+  const run: ViewSpec['run'] = async (page, base, save) => {
+    page.setDefaultTimeout(12_000)
+    const snap = (shot: string) => save(screen + '-' + shot)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const choose = (name: string) => tapOrClick(button(name), touch)
+    const hold = (tick: number) => page.evaluate(hold => {
+      Object.assign(window, { __fastSim: 64, __holdAtTick: hold })
+    }, tick)
+    const dispatch = async (tick = 880) => {
+      await hold(tick)
+      await choose('Dispatch')
+      await choose('4×')
+      if (tick !== 880) await page.locator('progress[value="' + tick + '"]').waitFor()
+      else await page.locator('.slip').waitFor()
+    }
+    const prepare = async () => {
+      await joinGap(page, touch)
+      await choose('Place sawmill')
+      await choose('Confirm sawmill')
+    }
+    await page.goto(base)
+    await button('Choose Pioneer fair').waitFor()
+    if (await snap('event')) return
+    await choose('Choose Pioneer fair')
+    await choose('Settings')
+    await page.getByLabel('Interface size').selectOption('1.3')
+    await choose('Close panel')
+    await prepare()
+    await dispatch()
+    if (await snap('rewind')) return
+    await choose('Plan day 2')
+    if (await snap('draft')) return
+    await choose('Take Scenic Route')
+    await choose('Equipment catalogue')
+    if (width === 640) await choose('Routes')
+    await choose('Preview scenic curve')
+    if (await snap('scenic')) return
+    await choose('Confirm track')
+    await choose('Train orders')
+    await choose('Buy wagon $175')
+    await choose('Done')
+    await dispatch()
+    await choose('Plan day 3')
+    await choose('Take Station Master')
+    await choose('Company badges')
+    if (await snap('badges')) return
+    await choose('Move Station Master left')
+    await choose('Close panel')
+    await dispatch()
+    await tapOrClick(page.locator('.consignments summary'), touch)
+    await page.locator('.pin-report').first().evaluate(el => el.scrollIntoView({ block: 'center' }))
+    if (await snap('missed')) return
+    await choose('Rewind day')
+    await choose('Company badges')
+    await choose('Move Station Master right')
+    await choose('Close panel')
+    await dispatch(398)
+    if (await snap('triggers')) return
+    await hold(880)
+    await tapOrClick(page.locator('.consignments summary'), touch)
+    await page.locator('.pin-report').first().evaluate(el => el.scrollIntoView({ block: 'center' }))
+    if (await snap('tallies')) return
+    await choose('Accept day')
+    if (await snap('newspaper')) return
+    await choose('Open the eastern leaf')
+    if (await snap('industrial-event')) return
+    await choose('Choose Steamship launch')
+    await choose('Take Heavy Hauler')
+    // Show the timber hinge and the top of the leaf together midway through its turn.
+    await page.waitForTimeout(240)
+    if (await snap('unfolding')) return
+    await page.waitForTimeout(1220)
+    if (await snap('expanded')) return
+    await choose('Equipment catalogue')
+    if (await snap('catalogue')) return
+    if (width === 640) await choose('Hires')
+    else await tapOrClick(page.locator('.hire-stock button').first(), touch)
+    if (await snap('hires')) return
+    if (width === 640) await choose('Stock')
+    else {
+      await choose('Close panel')
+      await choose('Undo')
+      await choose('Equipment catalogue')
+    }
+    await choose('Rebuild Chestnut · $2,100')
+    if (width === 640) await choose('Routes')
+    if (await snap('routing')) return
+    await tapOrClick(page.locator('.route-book button').filter({ hasText: 'Copper Quay' }), touch)
+    await choose('Close panel')
+    if (touch && width === 640) await choose('Camera tools')
+    await choose('Follow Monarch')
+    if (touch && width === 640) await choose('Camera tools')
+    await dispatch(446)
+    if (await snap('quay')) return
+    await hold(880)
+    await choose('Plan day 5')
+    await choose('Take Timber Bounty')
+    if (await snap('replacement')) return
+    await choose('Back to offers')
+    await choose('Skip draft')
+    await dispatch()
+    if (await snap('carried')) return
+    await choose('Plan day 6')
+    await choose('Skip draft')
+    await dispatch()
+    await choose('Accept day')
+    await page.getByRole('dialog', { name: 'Victory' }).waitFor()
+    if (await snap('victory')) return
+    await choose('Restart')
+    if (await snap('restart')) return
+    await choose('Choose Canal timber tender')
+    await prepare()
+    await dispatch()
+    await choose('Plan day 2')
+    await choose('Skip draft')
+    await dispatch()
+    await choose('Plan day 3')
+    await choose('Take Improved Boiler')
+    await dispatch()
+    await choose('Accept day')
+    if (await snap('rescue')) return
+    await tapOrClick(page.getByRole('button', { name: /Mortgage the railway/ }), touch)
+    await dispatch()
+    await choose('Accept day')
+    await page.getByRole('dialog', { name: 'Defeat' }).waitFor()
+    await snap('defeat')
+  }
+  return story.map(shot => ({ name: screen + '-' + shot, width, height, dpr: touch ? 2 : 1, touch, run }))
 }
 
 const ALL_VIEWS: ViewSpec[] = [
@@ -240,6 +379,14 @@ const ALL_VIEWS: ViewSpec[] = [
       await page.evaluate(() => window.tableScene.freight(385, 0))
     },
   },
+  ...([['alder-flag', 55], ['pine-flag', 424]] as const).map(([name, tick]): ViewSpec => ({
+    name, width: 1210, height: 748, dpr: 2, touch: true,
+    async run(page, base) {
+      await page.goto(base + 'tests/visual/fixture.html?scene')
+      await page.waitForFunction(() => !!window.tableScene)
+      await page.evaluate(tick => window.tableScene.freight(tick, tick === 55 ? -1.57 : -1.4, 'chestnut', false, false), tick)
+    },
+  })),
   freightView('desktop', 'plots'), freightView('desktop', 'built'),
   freightView('desktop', 'orders'), freightView('desktop', 'loading'),
   freightView('desktop', 'unloading'), freightView('desktop', 'lumber'),
@@ -250,6 +397,7 @@ const ALL_VIEWS: ViewSpec[] = [
   freightView('phone', 'plots'), freightView('phone', 'orders'),
   freightView('phone', 'traffic'), freightView('phone', 'receipt'),
   freightView('phone', 'morning'),
+  ...companyViews('desktop'), ...companyViews('ipad'), ...companyViews('phone'),
 ]
 
 const wanted = values.views
@@ -283,11 +431,14 @@ const browser = await engine.launch({ args })
 
 try {
   const audits: ViewAudit[] = []
-  const captured: { name: string; buf: Buffer; audit: ViewAudit }[] = []
+  const captured: { name: string; audit: ViewAudit }[] = []
 
   // Isolate each table in its own browser context. Preserve sheet order
   // regardless of how long a given dispatch or screenshot takes.
-  async function capture(index: number) {
+  const sessions = [...new Set(specs.map(spec => spec.run))]
+  async function capture(run: ViewSpec['run']) {
+    const queue = new Set(specs.filter(spec => spec.run === run).map(spec => spec.name))
+    const index = specs.findIndex(spec => spec.run === run)
     const spec = specs[index]!
     const context = await browser.newContext({
       viewport: { width: spec.width, height: spec.height },
@@ -299,9 +450,29 @@ try {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 
-    await spec.run(page, baseUrl)
+    async function save(name: string) {
+      if (!queue.delete(name)) return false
+      const position = specs.findIndex(item => item.name === name)
+      await page.waitForTimeout(220)
+      await photograph(page, position, errors.splice(0))
+      return !queue.size
+    }
+    try {
+      await run(page, baseUrl, save)
+      if (queue.size === 1 && queue.has(spec.name)) await save(spec.name)
+      if (queue.size) throw new Error('Missing screenshots ' + [...queue].join(', '))
+      if (errors.length) throw new Error(errors.join(' · '))
+    } catch (error) {
+      console.error('Capture failed before ' + [...queue][0], errors)
+      await page.screenshot({ path: join(outDir, spec.name + '-failed.png') })
+      throw error
+    } finally { await context.close() }
+  }
 
-    const dom = await page.evaluate(isTouch => {
+  async function photograph(page: Page, index: number, errors: string[]) {
+    const spec = specs[index]!
+
+    const dom = await page.evaluate(() => {
       const vw = window.innerWidth, vh = window.innerHeight
       const clipped: { label: string; rect: number[] }[] = []
       const tinyTouchTargets: { label: string; w: number; h: number }[] = []
@@ -329,19 +500,19 @@ try {
         if (!isWorldMarker && (horizClip || vertClip)) {
           clipped.push({ label, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] })
         }
-        if (!modal && !isWorldMarker && !inScrollY && !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
+        if (!isWorldMarker && !inScrollY && !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) {
           covered.push(label)
         }
-        if (isTouch && (r.width < 44 || r.height < 44)) {
+        if (r.width < 44 || r.height < 44) {
           tinyTouchTargets.push({ label, w: Math.round(r.width), h: Math.round(r.height) })
         }
       }
       const status = (document.querySelector('[role="status"]')?.textContent ?? '').trim()
       return { clipped, covered, tinyTouchTargets, status }
-    }, spec.touch)
+    })
 
     const file = join(outDir, `${spec.name}.png`)
-    const buf = await page.screenshot({ path: file })
+    await page.screenshot({ path: file })
     const audit: ViewAudit = {
       view: spec.name,
       file,
@@ -353,29 +524,41 @@ try {
       tinyTouchTargets: dom.tinyTouchTargets,
     }
     audits[index] = audit
-    captured[index] = { name: spec.name, buf, audit }
-    await context.close()
+    captured[index] = { name: spec.name, audit }
   }
 
   let next = 0
-  await Promise.all(Array.from({ length: Math.min(jobs, specs.length) }, async () => {
-    while (next < specs.length) await capture(next++)
+  await Promise.all(Array.from({ length: Math.min(jobs, sessions.length) }, async () => {
+    while (next < sessions.length) await capture(sessions[next++]!)
   }))
 
   // Render a labeled contact sheet (+ optional baseline pixel diffs) in one page.
   const sheetPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-  const tiles = await Promise.all(captured.map(async ({ name, buf, audit }) => {
+  // Serve only the files in this capture over intercepted, same-origin
+  // requests. A single JSON message of dozens of @2x PNGs can exhaust V8.
+  const gallery = baseUrl + '__contact__/'
+  const files = new Map<string, string>()
+  await sheetPage.route(gallery + '**', async route => {
+    const url = route.request().url()
+    if (url === gallery) return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+    const path = files.get(url)
+    if (!path) return route.abort()
+    return route.fulfill({ path, contentType: 'image/png' })
+  })
+  await sheetPage.goto(gallery)
+  const tiles = captured.map(({ name, audit }) => {
     const baseFile = join(baselineDir, `${name}.png`)
-    const baseB64 = existsSync(baseFile) ? (await readFile(baseFile)).toString('base64') : null
+    const src = gallery + name + '.png'
+    const baseSrc = existsSync(baseFile) ? gallery + 'base-' + name + '.png' : null
+    files.set(src, audit.file)
+    if (baseSrc) files.set(baseSrc, baseFile)
     return {
-      name,
-      src: 'data:image/png;base64,' + buf.toString('base64'),
-      baseSrc: baseB64 ? 'data:image/png;base64,' + baseB64 : null,
+      name, src, baseSrc,
       meta: `${audit.viewport.width}×${audit.viewport.height}${audit.viewport.dpr > 1 ? ` @${audit.viewport.dpr}x` : ''}` +
         (audit.errors.length ? ` · ${audit.errors.length} ERR` : '') +
         (audit.clipped.length ? ` · ${audit.clipped.length} CLIP` : ''),
     }
-  }))
+  })
 
   const { sheetB64, diffs } = await sheetPage.evaluate(async items => {
     const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => {

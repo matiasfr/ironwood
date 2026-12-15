@@ -1,3 +1,5 @@
+import { company } from '../content/company.ts'
+import type { Operation, Trigger } from './badges.ts'
 import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
 import { table } from '../content/table.ts'
 import { mmLength, type Point } from './geometry.ts'
@@ -6,6 +8,8 @@ import { mmLength, type Point } from './geometry.ts'
 // keep the original ordinal and settlement references, even after milling.
 export type Lot = {
   first: number; count: number; origin: Point; stage: Goods; processedAt?: Point; paid: string[]
+  // Only the current productive leg can earn scenic stamps.
+  sights?: number
 }
 export const quantity = (lots: Lot[]) => lots.reduce((n, lot) => n + lot.count, 0)
 export function take(lots: Lot[], count = 1) {
@@ -18,7 +22,7 @@ export function take(lots: Lot[], count = 1) {
 }
 export function storeLot(lots: Lot[], lot: Lot) {
   const last = lots.at(-1)
-  if (last && last.first + last.count === lot.first && last.stage === lot.stage &&
+  if (last && last.first + last.count === lot.first && last.stage === lot.stage && last.sights === lot.sights &&
     last.origin.x === lot.origin.x && last.origin.y === lot.origin.y &&
     last.processedAt?.x === lot.processedAt?.x && last.processedAt?.y === lot.processedAt?.y &&
     last.paid.length === lot.paid.length && last.paid.every((id, i) => id === lot.paid[i])) last.count += lot.count
@@ -26,14 +30,15 @@ export function storeLot(lots: Lot[], lot: Lot) {
 }
 
 export type Delivery = {
-  kind: 'freight'; id: string; tick: number; engine: EngineId; lot: Lot; to: 'mill' | 'pine'
+  kind: 'freight'; id: string; tick: number; engine: EngineId; lot: Lot; to: 'mill' | 'pine' | 'quay'
+  hits?: Trigger[]; premium?: number
   base: number; distance: number; demand: number; completion: number; amount: number; factor: number
 }
 export type Cost = {
   kind: 'running' | 'upkeep'; id: string; tick: number; engine?: EngineId; amount: number
 }
 export type Entry = Delivery | Cost
-export type Ledger = { day: number; entries: Entry[]; settled: Record<string, string> }
+export type Ledger = { day: number; entries: Entry[]; operations?: Operation[]; settled: Record<string, string> }
 
 export const stationPoint = (stop: 'alder' | 'pine') => {
   const [, x, y] = table.anchors.find(a => a[0] === stop)!
@@ -51,16 +56,23 @@ export function tariff(stage: Goods, from: Point, to: Point) {
   return { base, demand, completion, factor, distance, amount: base + demand + completion + distance }
 }
 
-export function settle(book: Ledger, tick: number, engine: EngineId, lot: Lot, to: 'mill' | 'pine', site: Site) {
+export const destination = (to: Delivery['to'], site: Site) =>
+  to === 'mill' ? millPoint(site) : to === 'quay' ? company.quay : stationPoint('pine')
+
+export function settle(book: Ledger, tick: number, engine: EngineId, lot: Lot, to: 'mill' | 'pine' | 'quay', site: Site) {
   if (!Number.isSafeInteger(lot.first) || lot.first < 1 || !Number.isSafeInteger(lot.first + lot.count) ||
       lot.stage !== (to === 'mill' ? 'logs' : 'lumber') || !Number.isSafeInteger(lot.count) || lot.count <= 0 ||
-      lot.paid.length !== (to === 'mill' ? 0 : 1) || (to === 'pine') !== !!lot.processedAt) return
+      lot.paid.length !== (to === 'mill' ? 0 : 1) || (to !== 'mill') !== !!lot.processedAt) return
   const unit = (i: number) => lot.stage + '-' + (lot.first + i)
   for (let i = 0; i < lot.count; i++) {
-    if (book.settled[unit(i)] || (to === 'pine' && (!lot.paid[0] || book.settled['logs-' + (lot.first + i)] !== lot.paid[0]))) return
+    if (book.settled[unit(i)] || (to !== 'mill' && (!lot.paid[0] || book.settled['logs-' + (lot.first + i)] !== lot.paid[0]))) return
   }
   const id = unit(0) + '/' + lot.count
-  const rate = tariff(lot.stage, lot.processedAt ?? lot.origin, to === 'mill' ? millPoint(site) : stationPoint('pine'))
+  const rate = tariff(lot.stage, lot.processedAt ?? lot.origin, destination(to, site))
+  if (to === 'quay') {
+    rate.amount += company.quay.premium
+    rate.demand += company.quay.premium
+  }
   const entry: Delivery = { id, tick, engine, kind: 'freight', to, lot: { ...lot, paid: [...lot.paid, id] },
     ...rate, amount: rate.amount * lot.count }
   for (let i = 0; i < lot.count; i++) book.settled[unit(i)] = id
@@ -91,7 +103,7 @@ export function totals(entries: Entry[], trace?: Settlement[]) {
       revenue += e.amount
       earned[e.engine] += e.amount
       units[e.lot.stage] += e.lot.count
-      const net = e.amount - pending[e.engine]
+      const net = e.amount - (e.premium ?? 0) - pending[e.engine]
       const growth = BigInt(net) * BigInt(net > 0 ? e.factor : 1)
       valuation += growth
       trace?.push({ delivery: e, running: pending[e.engine], valuation: growth.toString() })

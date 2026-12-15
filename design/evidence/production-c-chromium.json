@@ -1,0 +1,132 @@
+{
+  "browser": "chromium",
+  "version": "160.0.8195.19",
+  "width": 1366,
+  "height": 768,
+  "dpr": 1,
+  "speed": 4,
+  "build": "ironwood-c/0.3.0",
+  "content": "cd497f38",
+  "seed": 1830,
+  "route": "direct",
+  "days": [
+    {
+      "day": 1,
+      "hash": "640be824",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "platform",
+        "loading",
+        "moving",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 2,
+      "hash": "b8e7cdbe",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "moving",
+        "unloading",
+        "loading",
+        "supply"
+      ]
+    },
+    {
+      "day": 3,
+      "hash": "cc666715",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "moving",
+        "loading",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 4,
+      "hash": "e5a8a29a",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "loading",
+        "moving",
+        "unloading",
+        "supply"
+      ]
+    },
+    {
+      "day": 5,
+      "hash": "d1c0773c",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "moving",
+        "unloading",
+        "loading",
+        "supply"
+      ]
+    },
+    {
+      "day": 6,
+      "hash": "67050bfd",
+      "seconds": 11.016,
+      "frames": 661,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "over50": 0,
+      "states": [
+        "loading",
+        "moving",
+        "unloading",
+        "supply"
+      ]
+    }
+  ],
+  "orbit": {
+    "samples": 300,
+    "fps": 60,
+    "p50Ms": 16.7,
+    "p95Ms": 16.8,
+    "maxMs": 16.8,
+    "over33Ms": 0,
+    "over50Ms": 0,
+    "cpuP50Ms": 1,
+    "cpuP95Ms": 2.8,
+    "draws": 34,
+    "layers": 9847,
+    "dirty": 0,
+    "bytes": 35697824,
+    "vehicles": 4,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)"
+  },
+  "hash": "cdd636a5",
+  "result": "victory",
+  "restart": true,
+  "errors": []
+}

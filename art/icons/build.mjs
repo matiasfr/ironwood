@@ -137,6 +137,13 @@ const markers = /(\/\/ <clipen:shapes>)[\s\S]*?(\n[ ]*\/\/ <\/clipen:shapes>)/
 if (!markers.test(tsx)) throw new Error('clipen:shapes markers not found in src/ui/icons.tsx')
 const next = tsx.replace(markers, (_, open, close) => `${open}\n${table}${close}`)
 if (next !== tsx) writeFileSync(target, next)
+// Stable across path separators, checkout line endings and parallel build order.
+const stamp = {
+  source: hash(source.replaceAll('\r\n', '\n')),
+  builder: hash(readFileSync(fileURLToPath(import.meta.url), 'utf8').replaceAll('\r\n', '\n')),
+  paths: Object.fromEntries(icons.map(({ name }) => [name, hash(shapes[name])])),
+}
+writeFileSync(join(here, 'provenance.json'), JSON.stringify(stamp, null, 2) + '\n')
 const bytes = Object.values(shapes).reduce((n, d) => n + d.length, 0)
 console.log(`${icons.length} icons (${built} built, ${icons.length - built} cached), ${bytes} path bytes → src/ui/icons.tsx, art/icons/svg${withAudit ? ', art/icons/.audit' : ''}`)
 

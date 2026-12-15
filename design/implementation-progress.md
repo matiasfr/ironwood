@@ -1,12 +1,133 @@
-# Ironwood · Milestone B
+# Ironwood · Milestone C
+
+**A reason to rebuild · Willowmere · 1830 and 1870 · local build 0.3.0 · 2026-12-15 UTC**
+
+Start from [the play instructions](../README.md#play-milestone-c). This slice builds on `1bf0809`. The [two charters](../src/content/company.ts) require **7,400** Pioneer valuation, then **40,000 more** in Industrial. Each era has three regular working days. The targets stay fixed even after an exceptional result. Reloading starts a new company. The command journal, departure, planning history and last receipt live in memory.
+
+## Changes from the owner’s Milestone B iPad playtest
+
+The owner reported **60.00 fps recent / 60.01 fps 5s orbit, 17 ms p50 & p95, 18 ms spin max, 0 frames > 33 ms, 1 ms CPU/frame, 31 draws, 8,046 layers, 6 vehicles, 0 errors, exact 0.2.0 replay match 450044fd** on the physical iPad. These readings belong to B.
+
+- **Opening choice.** B left $673 from $1,000 after $67 of track and a $260 mill. The owner could buy the $175 wagon and $440 Kestrel together and miss the cost of Kestrel’s bridge waits. C starts with $800. Closing the same gap and placing the mill leaves $473. Buying a wagon leaves $298. Choosing Kestrel leaves $33. The catalogue flags the shared track and the receipt measures actual waits. The regular sunrise grant is $55.
+- **Station flags.** The [stationmasters](../src/render/stationLife.ts) stand 0.20 m farther back at Alderbrook and 0.21 m farther back at Pine Ridge. The raised arm turns along the platform. Nearby fittings leave room for the salute. The [browser test](../tests/e2e/stations.spec.ts) projects the occupied texel edges of the baked poses against the vehicle envelope. It caught the old Alderbrook overlap and passes on the new placements at both stations.
+- **Dock.** Sawmill stays one tap away. Copper Quay is an export buyer for finished lumber. It adds a reason to change the route and keeps a single placeable works. The owner asked for a Works or Buildings drawer if a second placeable industry arrives.
+- **Feel and sound.** The owner praised the tactile railway, smooth play and hero-sized miniatures. C keeps the 20 Hz simulation, distance-indexed wheels, stacked sprites, baked enamel controls and Safari pinch guard. The next gesture resumes either a suspended or an interrupted AudioContext. Slot chimes use the whistles and bells channel with a pitched bell on the PCM fallback.
+
+## How the company works
+
+1. Select a public contract. On day 3 the Canal timber tender pays $320 for six logs, or the Pioneer fair pays $210 for four lumber. Industrial offers $520 for four quay sales at the Steamship launch or $360 for six lumber anywhere for the Great station roof. Only that day counts. Missing a contract loses its cash prize. The era check uses valuation growth alone.
+2. Build, shop and change orders in the same untimed plan. Each [dispatch](../src/session/session.ts) retains its departure revision and operates on a copy. All 880 ticks run at every speed. At sunset inspect the receipt, then rewind or accept. One watch per era sits outside the restored state. The saved tick and the departure each retain their playback speed. Undo, redo, earlier receipts, offers, independent random streams, cargo identities and queues survive a rewind.
+3. The [three badge slots](../src/sim/badges.ts) trigger left to right. Freight Contract, Timber Bounty and Board Merchant add cash. Improved Boiler, Quick Hoist and Night Express change acceleration, lift time or speed. Heavy Hauler, Scenic Route, Grand Junction, Living History and Long Haul reward physical deliveries. Station Master repeats the adjacent Prestige effect on its left once. Invalid slots, duplicates, cycles and repeat chains are rejected. The strip shows eligibility and flashes on use. The expanded consignment book lists triggers, missed conditions and after-cost valuation.
+4. Acceptance posts the contract once. At a regular sunrise, take one free badge from the relevant, unrestricted and wildcard draws, or skip. Replace an occupied slot when full. Use **U** to move badges and **C** for stock, routes and one-day hires. A $65 reroll changes the hire selection independently of the draft. Stock stays available. Return an unused purchase for its full cost during planning. Previous-day stock resells for 75% rounded down. Early success leaves all remaining days playable. At 150% the next catalogue adds a choice. At 250% it also includes the patent regulator. End-of-Pioneer rewards carry through the first Industrial morning.
+5. The Willowmere Gazette announces an eight-metre eastern leaf, eight daily export orders and the $2,100 Monarch rebuild. The forest gains four storage slots. The table opens on returning to the map. Reduced motion seats the leaf immediately. Existing track, cargo, accrued mileage, lift progress, reservations and calls carry over. The longer quay option adds a call before Pine Ridge. A loaded consignment keeps its destination. With the mill at Brook Meadow, lumber pays $125 in town and $214 at the quay. The rebuild raises Chestnut’s speed limit from 3.4 to 4.9 m/s and doubles its running rate to $2/m.
+6. A miss can buy one extra dispatch per company. Give up a badge, auction an eligible empty Kestrel to creditors or take a $350 mortgage. The mortgage can put the books into debt while the existing railway keeps operating. The auction requires a valid service after removal. Rescue carries the railway forward without another grant, draft or contract. A second miss closes the company. **Restart** clears the railway, history, purchases, score, allowances and journal after either ending.
+
+## Reproduce the route decision
+
+Run `npm run replay` on seed 1830, build `ironwood-c/0.3.0`, content `cd497f38`. [The comparison](evidence/campaign-c.json) contains every accepted day, ledger hash and offer hash. At 1×, uneven 4× and unchanged watch replay, both campaigns matched throughout. Cash below includes the contract payout and precedes the next morning’s grant. Badge order is left to right.
+
+| Company | Era | Growth / target | Cash | Active badges | Day 3 contract | Closing day hash |
+| --- | --- | ---: | ---: | --- | --- | --- |
+| Direct | Pioneer | 9,086 / 7,400 | $2,489 | Quick Hoist, Heavy Hauler | Pioneer fair 4/4, +$210 | `cc666715` |
+| Direct | Industrial | 64,813 / 40,000 | $3,128 | Living History, Heavy Hauler, Station Master | Great station roof 4/6, +$0 | `67050bfd` |
+| Scenic | Pioneer | 42,118 / 7,400 | $2,487 | Scenic Route, Station Master | Pioneer fair 4/4, +$210 | `e32e02a6` |
+| Scenic | Industrial | 288,074 / 40,000 | $4,796 | Scenic Route, Station Master, Heavy Hauler | Steamship launch 8/4, +$520 | `b626e366` |
+
+Both start with a straight gap, Brook Meadow and Chestnut, buy a wagon on the second morning and rebuild on the fourth. Direct keeps Brook bridge and replaces Quick Hoist on day 5. It ends with **73,899 lifetime, Victory `cdd636a5`**. Scenic bends the line inland 1.4 m on day 2, adds the quay call on day 4 and finishes with **330,192 lifetime, Victory `4263388e`**. The fair reward matters. Scenic opens Industrial with $2,542, just $2 more than the combined cost of Monarch and Kestrel.
+
+**Isolate the decision.** On day 2 the same wagon earns +$876 on either alignment. Without badges, straight scores 3,225 and inland 3,222. With Scenic Route, straight still scores 3,225 but inland reaches 6,438. A loaded train must pass both Copper Folly and Willowmere Lake on that productive leg. Milling clears the scenic stamps. The $7 change earns early success at 7,699 on day 2. Give each line the same Station Master next morning and the straight line closes Pioneer at 6,746, needing rescue. The curve reaches 42,118. Operating cash gains remain +$382, +$876 and +$618 on both.
+
+For the owner’s opening choice use `npm run replay -- --plan baseline --compare`. With the same day 1 calls, Chestnut earns +$382 and +1,261 (`640be824`). The extra wagon earns +$631 and +2,302 (`dc9328b1`). Kestrel spends 6.1 s waiting at Brook bridge and the pair earns +$309 and +1,249 (`269da3b4`). Placement and orders can change that outcome.
+
+[Campaign tests](../tests/campaign.test.ts) also cover a missed charter with a successful contract, unchanged rescue replay, protection of a loaded Kestrel, a valid creditor auction, surrender followed by recovery, exhausted rescue followed by Defeat, and both restarts. On seed 4, Direct misses Industrial at 28,641. A mortgage and one extra dispatch reach 44,750 with no repeat prize or grant. The seventh dispatch wins the run.
+
+**Variation across drafts.** Running [compareRoutes](../tools/campaign.ts) for each integer seed from 0 through 99 gave 200 route histories covering 1,275 accepted days. The 1×, 4× and unchanged watch variants agreed throughout, including 400 watch uses. Direct won 44 in six dispatches and another 21 after rescue. Scenic won 81 in six and another seven after rescue. The other 35 Direct and 12 Scenic attempts lost on the seventh dispatch. These are the outcomes of two fixed drafting priorities and purchasing plans. The difference makes the strength of Scenic Route with Station Master worth watching in human play.
+
+## Local verification · Apple Silicon
+
+On this Mac, from the project root, use the following commands and open the loopback address Vite prints. Playwright’s WebKit and Chromium binaries must already be installed for the automated browser passes. Run browser jobs one at a time because they share the verification output directory.
+
+```sh
+export PATH="$PWD/.local/runtime:$PATH"
+npm ci
+npm run dev
+```
+
+- **Install and launch.** Node 26.13.0 and npm 11.20.0 on macOS arm64. `npm ci --offline --no-audit` installed 55 packages in 1 s from the local cache. npm warned about the unapproved optional fsevents install script. It did not block install, tests or launch. `npm run dev -- --port 5179 --strictPort` was ready in 95 ms. WebKit touch at 1210 × 748 @2× built the line, ran the first day at 4× on the normal clock, rewound and dispatched again. Both receipts showed +$382 and +1,261. The watch stayed spent. One acceptance led to the same three offers and $910 with zero errors. The development server was stopped.
+- **Core gates.** `npm run typecheck`, `npm test` (86 tests in 11 files), `npm run build`, `npm run replay` and `npm run check` passed. The parallel check took 1.21 s. The ledger test includes +$650 net and +31,200 valuation. The production build contained 29 files, 2,304,192 bytes in all, including 941,859 bytes of JavaScript before compression. The output scan found no GLBs, gateway code, visual fixtures, loopback URLs or fast-clock hooks.
+- **Reproducibility.** A clean `git checkout-index` export with only tracked files installed from the offline npm cache and passed `npm run check` in 2.68 s. Its campaign JSON and all production files matched byte for byte, without the local art toolchain, running gateway or build caches.
+- **Traffic.** `npm run test:traffic` passed in 4.85 s on seed 1830. It inspected 240 timber and 72 Industrial days, including 47 on the quay line. Across 274,560 ticks, 1,076 edits and 2,278 deliveries, 118 sales landed at the quay. Minimum measured clearance was 48 mm within consists and 81 mm between opposing trains. Maximum traffic, supply and platform wait ages were 401, 43 and 64 ticks respectively. The endurance fixture retains B’s funding where two simultaneous purchases are needed. The Industrial trials play through all three Pioneer days using C’s actual budget.
+- **Regressions checked.** A train still loading at the mill can have its next call set to the mill. The receipt now follows the cyclic orders to identify the buyer. The order editor protects all three boards promised to Copper Quay at sunset on day 5. A dedicated log train and a dedicated board train share the mill but deliver to different yards, so Grand Junction stays inactive. The watch restores the departure speed even after saving at an odd tick. A phone nameplate clears the badge tray without taking taps from the station roof. Restart and rewind clear earlier steam, exhaust cadence, station signals and sunset light.
+
+### Browser verification and visual review
+
+- `npm run test:e2e:webkit` passed 43 cases in 31.2 s. Two Chromium-only multitouch injection cases were skipped. `npm run test:e2e:chromium` passed all 45 in 28.3 s. No failures. The [full journeys](../tests/e2e/campaign.spec.ts) include keyboard-only Direct, reduced-motion Scenic by touch, badge replacement, a missed contract on a winning run, an unchanged watch after a reroll, recovery, defeat and restart.
+- `npm run snap` captured 96 WebKit views in 35.39 s. `npm run snap -- --browser chromium --out .local/snap/chromium` captured the same 96 in 45.02 s. Both reported **zero errors, clipped controls, covered controls or targets under 44 × 44 CSS px**. Each sheet includes 22 campaign views at each of 1366 × 768, 1210 × 748 @2× and 640 × 360 @2×. The first event uses the default scale. The remaining campaign views, including the returning event on restart, use 130%. The [audit](../tools/snap.ts) measures active controls, including selects. Fixed controls are also hit-tested at the centre. Projected world markers can leave the viewport and scrollable content can extend vertically.
+- Visual review caught a station label crowding the badge tray on phones and leftover steam beyond the closed table on restart. Both were corrected and rechecked. In the [draft](evidence/c-draft.png), take Scenic Route and then pin Station Master on its right. The [two flashes](evidence/c-triggers.png) coincide with a +$61 delivery worth +9,882 valuation. The [open table](evidence/c-expanded.png) keeps the inward curve and adds the eastern viaduct. [Monarch at Copper Quay](evidence/c-quay.png) is unloading lumber. The four files are original WebKit captures. Additional views, sheet and JSON report are in `.local/snap/latest/` and `.local/snap/chromium/` after the two commands.
+
+### Ordinary production clocks
+
+The snapshot and end-to-end tests can hold ticks or accelerate the simulation in a verification build. The measurements below use production assets, the visible controls and normal elapsed time on the Apple M1 Max. The browser runs were sequential.
+
+[Opening days](evidence/working-day-c.json) came from `npm run benchmark:day -- --browser webkit` and the corresponding Chromium command. All four matched Node on the receipt, prior hash and next morning state, with no errors or intervals over 50 ms.
+
+| Engine and viewport | Purchase | Speed | Seconds | fps | p95 / max ms | Day hash |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| WebKit 1920 × 1080 | None | 1× | 44.002 | 60 | 19 / 29 | `640be824` |
+| WebKit 1210 × 748 @2× | Kestrel | 4× | 11.000 | 60 | 19 / 24 | `269da3b4` |
+| WebKit 640 × 360 @2× | Wagon | 4× | 10.999 | 60 | 19 / 21 | `dc9328b1` |
+| Chromium 1920 × 1080 | None | 4× | 10.999 | 60 | 16.8 / 16.8 | `640be824` |
+
+`npm run benchmark:campaign` played both six-day companies on the production build at 4×. The [runner](../tools/measure-company.ts) checks each receipt and era total. On subsequent mornings, it compares the previous day hash, accepted count, route length and badge order against Node. It follows Monarch on day 4, returns to the whole table on day 5, verifies the final replay code and opens a new company after Victory. Both passed with zero console or page errors and zero external HTTP requests. The orbit numbers are from the built-in 5-second check after fitting Monarch on the expanded table.
+
+| Route and browser | Range of day lengths | Highest day p95 / max ms | Orbit fps | Orbit p50 / p95 / max ms | Draws / layers / vehicles | Victory |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [Scenic in WebKit](evidence/production-c-webkit.json) 1210 × 748 @2× | 11.012–11.022 s | 19 / 30 | 60.12 | 17 / 19 / 19 | 34 / 9,817 / 4 | `4263388e` |
+| [Direct in Chromium](evidence/production-c-chromium.json) 1366 × 768 | 11.016 s | 16.8 / 16.8 | 60.00 | 16.7 / 16.8 / 16.8 | 34 / 9,847 / 4 | `cdd636a5` |
+
+Each orbit recorded 300 samples and no interval above 33 ms. The p95 CPU time per frame was 2 ms in WebKit and 2.8 ms in Chromium. The complete two-company command took 152.42 s. Both production reports and the [four opening days](evidence/working-day-c.json) use the same build and content hash as the [headless comparison](evidence/campaign-c.json).
+
+## Rebuilding the miniatures
+
+The [art workflow](../tools/ART.md) lists the source files and pins. [Monarch](../art/industrial/monarch.sculta) uses a [BoneDry drive rig](../art/industrial/monarch.bd) with 22 links and 21 joints. The 37-frame check closed its loop at zero residual. The final sprite is 12 wheel poses of 48 layers. Copper Folly, the quay warehouse and barge share the freight page. The leaf adds five terrain layers. Both pages use the existing batches. The temporary hinge geometry is released when the leaf seats. Sixteen new marks, including the twelve enamel badges, are authored in [Clipen](../art/icons/icons.clipen).
+
+With the pinned local Planner and native arm64 engines, `npm run art:verify` rebuilt 21/21 nodes in 1,218.9 ms and reused 21/21 in 4.2 ms. A wagon paint change rebuilt only the open wagon and changed 1,044 texels with the same silhouette. The boiler rebuilt the engine and wheels. The mill roof rebuilt the mill and studio. All three restorations reused 21/21. A new-process `npm run bake` hit all 21 nodes. `npm run bake:icons -- --audit` rebuilt 60 icons, and the following incremental bake reused all 60. The two PNGs, their metadata, both provenance files and generated UI icons matched byte for byte across repeats.
+
+| File | SHA-256 |
+| --- | --- |
+| [Freight page](../assets/baked/freight.png) | `03f4bdb9329e2f762e886f6c480b52299cf922f9b7cda767c16adf93016f0bca` |
+| [Terrain page](../assets/baked/terrain.png) | `b34858945667953c630f6e4c137584f448917d99c792a9890295b5ad9cc794d0` |
+| [Stack provenance](../assets/baked/provenance.json) | `8bcc0f28bd275212d2eab30b555ce8e0ed4ae87d022a38a49352a011594b5ff2` |
+| [Icon provenance](../art/icons/provenance.json) | `39ee1984435e2db1ce81b19721efc3a9295a9d4aa773dbeafd686604ea78056d` |
+
+### Isolated renderer
+
+[Four passes of 120 frames](evidence/renderer-c.json) used `npm run benchmark -- --browser webkit --passes 4 --frames 120` and the same command with `chromium`. These results use the isolated fixture at 1920 × 1080, with a 960 × 540 canvas, on an M1 Max. Each cell gives fps and p95 frame interval in ms for the fourth pass. The synthetic fleets exercise drawing only. The playable game has up to two locomotives.
+
+| Engine | Freight 1× | Freight 4× | 50 trains | 100 trains | 100 markers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WebKit 27.2 | 60.39 / 18 | 60.15 / 18 | 60.03 / 18 | 60.00 / 18 | 60.73 / 17 |
+| Chromium 160.0.8195.19 on Metal | 60.00 / 16.8 | 60.00 / 16.7 | 60.00 / 16.7 | 60.00 / 16.7 | 60.00 / 16.8 |
+
+The freight views used at most 28 draws. The decoded table textures total 35,697,824 bytes. Forty edit/undo pairs ended with the same 38 geometries and 14 textures, with at most four changed chunks per operation. There was one interval over 50 ms in the first WebKit overview and none in Chromium across the packed runs. GPU timings were unavailable in WebKit. First packed-frame submission took 317 ms in WebKit and 271.7 ms in Chromium.
+
+## What still needs players
+
+This is the end of [Milestone C](implementation-handoff.md#build-sequence-and-acceptance-gates). These M1 Max runs reproduce browser behavior at the specified viewports. The owner’s iPad benchmark covers B only. C still needs physical iPad and phone checks, a real iOS interruption and a sustained mobile thermal run. The Web Audio tests simulated suspended and interrupted states and checked resume calls and note timing. Firefox was intentionally outside this Mac pass.
+
+The [five-player session](prototype.md) is still open. Look for at least three voluntary rebuilds, four correct bottleneck diagnoses, three badge-driven changes and three voluntary replays. Ask players how they read capital and valuation and whether Kestrel’s waits changed their next purchase. Rates, multipliers and thresholds remain provisional. A seeded winning strategy cannot tell us whether the opening feels tense.
+
+Scope ends at the second charter. There are no durable saves, later eras, map generation, passenger transfers, museum, standalone sandbox, network services or deployment in this change.
+
+## Archive · Milestone B at 810dbae
 
 **A railway worth improving · Willowmere · 1830 · local build 0.2.0**
 
 This revision builds on Milestone A at `06c3099`. It ends at [Milestone B](implementation-handoff.md#build-sequence-and-acceptance-gates). It has no draft, badges, rotating shop, events, era progression, rewind, recovery purchase or win/loss screen. Plans, accepted days and receipts live in memory. Reloading opens a fresh table.
 
-## Play the timber railway
+### Play the timber railway
 
-From the repository root use [the Windows setup](../README.md#play-milestone-b) or Node 26 with npm. With the project runtime installed, these are the tested commands.
+From the repository root use [the Windows setup](../README.md#play-milestone-c) or Node 26 with npm. With the project runtime installed, these are the tested commands.
 
 ```powershell
 $env:Path = "$PWD\.local\runtime;$env:Path"
@@ -19,7 +140,7 @@ npm.cmd run dev
 3. Open **Consignment book** on the printed receipt. Dismiss it to inspect the suspended train and use **Receipt** or P to reopen it. Choose **Plan day 2**. Cash includes the next $90 grant. Valuation, parcels, orders, work in progress, odometers and reservations carry over. The market refreshes demand. **Last receipt** retains yesterday’s figures.
 4. Use **Orders** or O to change the calls, add a wagon or commission Kestrel. Ctrl+Z, Ctrl+Y and **Reset railway** work throughout planning. Camera moves, map searches, station plaques, daylight overrides and audio have no effect on the dispatch. **Settings → Device diagnostics** includes the live hash and queue details alongside the reference replay.
 
-## What changed
+### What changed
 
 - [Freight content](../src/content/freight.ts) defines the day, costs, rates, stock limits, plots and station roads. [Planning](../src/sim/planning.ts) prices track by length, keeps the original value across splits and stores reversible revisions. The opening grant is $1,000. Straight track costs $67, the mill $260, a second open wagon $175 and Kestrel $440 including its passing tracks. Moving the mill is free. New purchases refund in full and prior-day sales return 75% rounded down. A sale cannot strand a consignment.
 - [The fixed-tick day](../src/sim/day.ts) advances the forest, mill, town and both trains at 20 Hz. Each lift takes 16 ticks. Milling takes 32. A crew delay, a bounded wait for goods and a contested stretch have separate counters and signs. Reserving mill space for inbound logs prevents a full yard from tying up every empty wagon. Regular pickups raise forest yield and storage. Deliveries raise the next morning’s demand.
@@ -27,7 +148,7 @@ npm.cmd run dev
 - [The ledger](../src/sim/ledger.ts) tracks contiguous ordinal ranges, origin, processing site and paid stages. Individual lifts create unique settlements. The engine’s distance costs since its prior payment reduce the next eligible margin. Positive margins count twice for logs and four times for lumber. Losses, remaining running costs and shared upkeep count once. The distance premium uses geographical endpoints and the completion bonus applies at town. The coin is spendable cash. The separate valuation symbol is the cumulative score. [The receipt](../src/ui/receipt.tsx), map payments and diagnostics read the same events.
 - [The yard](../src/render/yard.ts) uses the [native baked art](../tools/ART.md), including the blue saddle tank, timber camp, mill, market and two physical loads. Every lift moves a bundle between visible rack and wagon positions. The published count changes when the lift completes. Reduced motion shows the final placement without swinging the crane. The stationmasters, flags, lamps, tunnel reveal, station visits, map directory, Safari zoom handling, PCM fallback and independent sound controls remain available.
 
-## Seeded comparison
+### Seeded comparison
 
 Run `npm.cmd run replay -- --seed 1830 --compare`. The three fresh starts share the same gap, plot, calling order and rates. Build `ironwood-b/0.2.0` has content hash `7e9cf10c`. Each run records tick zero and 44 one-second checkpoints, ending on tick 880.
 
@@ -41,7 +162,7 @@ Chestnut left Alderbrook full twice, leaving six logs at its last pickup. The se
 
 Placement changes the choice. Repeating the standard calling order with the works at Hollow Hill, Chestnut alone delivered four finished bundles in three days and earned $463 from operations. With Kestrel coming from the other direction, the railway delivered twelve and earned $1,405 despite the tunnel waits. After the $440 purchase and the same grants, the second plan closed day 3 with **$502 more cash**. Both results are covered by the accounting tests.
 
-## Verification on Windows · 2026-12-15 UTC
+### Verification on Windows · 2026-12-15 UTC
 
 - Node 26.15.0 and npm 12.2.3 from the local runtime. An existing Vite process held two native modules open on Windows. Moving those two in-use package directories under ignored `.local` left that process intact. `npm.cmd ci` then installed 55 packages and reported zero vulnerabilities. `npm.cmd run dev` served the playable table. Fresh and existing servers both passed a keyboard build to the $673 ready state. The smoke server was stopped. The dependencies and strict compiler settings are unchanged from A.
 - A second install used only files from the Git index and `npm.cmd ci --offline --no-audit` with a populated npm cache. It had no native art binaries or project-local Python environment. It passed `npm.cmd run check` and produced the same three replay hashes. Pinning LF on the HTML entry and its icon removed Windows checkout differences. All 29 production files then matched byte for byte.
@@ -60,7 +181,7 @@ For the browser checks, install the project’s Playwright browsers once with `n
 
 The close-up visual fixture compares the four transfers at ticks 25, 159, 193 and 385 with the corresponding reduced-motion frames. Each shows more than 1,000 changed pixels and retains the dispatch hash across both modes, camera rotations and train selection. It also checks actual engine visibility around the circuit. A passing locomotive can briefly obscure the other at a low angle. The tunnel and foreground mill use the dithered reveal in follow view. I also inspected all three mill sites from the table and follow cameras. The westbound train now draws its open wagons fully clear of the [Hollow Hill portal](evidence/hollow.png). The [eastbound Kestrel](evidence/kestrel.png) uses the same cranes from the other direction. A clearance test measures the wagon corners at both unloading positions.
 
-## Performance evidence
+### Performance evidence
 
 `npm.cmd run benchmark -- --browser all --passes 4 --frames 120` exercised the isolated renderer in a 1920 × 1080 viewport with a 960 × 540 pixel-art canvas on Windows x64 build 26300, Core i9-10900K, RTX 3080. The freight scenes orbit both active trains and the mill starting at tick 130. Columns show the fourth pass, with the frame rate in fps and the 95th percentile requestAnimationFrame interval in milliseconds. The [renderer report](evidence/renderer-b.json) also pools the three warm passes, with p50, p95, p99, missed refreshes, the original locomotive comparison and GPU availability. The synthetic fleet remains a separate load test.
 
@@ -84,7 +205,7 @@ The freight scene submitted at most 28 draws. The table textures account for 29,
 
 Windows WebKit spends substantial time compositing the full interface. Baking the enamel faces lifted the measured iPad-size run from 9.7 to 13.6 fps and the desktop run from 21.8 to 26.3 fps. Frame pacing remains below target there. Chromium had a single 216.6 ms interval above 50 ms. These are individual runs on a developer machine. The clock, delivery history and reservations use fixed simulation ticks throughout.
 
-## Limits and next pass
+### Limits and next pass
 
 Willowmere offers three surveyed mill plots, a two-wagon maximum for Chestnut and one open wagon on the opposing Kestrel. The required passing roads come with Kestrel and use the original eastern and ridge approaches. This conservative reservation design holds a whole stretch to the next safe station. It supports the playable circuit and checks edited geometry before dispatch. A general multi-line signal network remains outside this build. Prices, grants and the 75% resale rate are provisional.
 
@@ -97,7 +218,7 @@ Scope ends at [A, a railway worth watching](implementation-handoff.md#build-sequ
 
 ### Launch
 
-From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-b). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
+From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-c). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
 
 Join the two brass pins, change the bend if desired, confirm and press **Dispatch**. The keyboard sequence is N, Enter, N, Enter, Enter, Space. F follows Chestnut, Q and E rotate, H returns to the table, and 1, 2 and 3 set 1×, 2× and 4×. Use **Find** or L to locate a station, train, junction or track section. Try **Junction** after the first connection. Switch routes before departure. Ctrl+Z and Ctrl+Y undo and redo. A reload starts afresh.
 

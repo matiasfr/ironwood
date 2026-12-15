@@ -2,14 +2,18 @@
 // Unlike the renderer fixture, this includes the actual cost of compositing
 // the scenery, HUD and moving labels on each browser and display size.
 import assert from 'node:assert/strict'
+import { parseArgs } from 'node:util'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { chromium, webkit, firefox, type Page } from '@playwright/test'
+import { chromium, webkit, firefox } from '@playwright/test'
 import { preview } from 'vite'
 import { baseline, improved, opposing, replay } from '../src/sim/replay.ts'
 import { freight } from '../src/content/freight.ts'
 import { quantity } from '../src/sim/ledger.ts'
+import { sample } from './sample-day.ts'
 import { controls } from '../tests/e2e/table.ts'
 
+const { values } = parseArgs({ options: { browser: { type: 'string', default: 'all' } } })
+if (!['all', 'webkit', 'chromium', 'firefox'].includes(values.browser)) throw new Error('Choose webkit, chromium, firefox or all.')
 const cases = [
   [webkit, 1920, 1080, 1, 1, baseline],
   [webkit, 1210, 748, 2, 4, opposing],
@@ -18,32 +22,6 @@ const cases = [
   [firefox, 1366, 768, 1, 4, opposing],
 ] as const
 
-function sample(page: Page) {
-  return page.evaluate(async () => {
-    const frame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
-    const started = performance.now(), times: number[] = [], states = new Set<string>()
-    while (performance.now() - started < 80000) {
-      const now = await frame()
-      if (document.querySelector('.train-lines')) {
-        times.push(now)
-        for (const el of document.querySelectorAll('.train-line')) states.add(el.classList[1]!)
-      }
-      if (times.length > 1 && document.querySelector('.slip')) {
-        const intervals = times.slice(1).map((t, i) => t - times[i]!).sort((a, b) => a - b)
-        const duration = now - times[0]!
-        return {
-          seconds: Number((duration / 1000).toFixed(3)), frames: times.length,
-          fps: Number((1000 * times.length / duration).toFixed(1)),
-          p95Ms: Number(intervals[Math.ceil(.95 * intervals.length) - 1]!.toFixed(2)),
-          maxMs: Number(intervals.at(-1)!.toFixed(2)), over50: intervals.filter(i => i > 50).length,
-          states: [...states],
-        }
-      }
-    }
-    throw new Error('No sunset receipt after 80 s')
-  })
-}
-
 const out = '.local/measurements'
 await mkdir(out, { recursive: true })
 const results = []
@@ -51,6 +29,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 4290 } })
 try {
   const url = server.resolvedUrls!.local[0]!
   for (const [engine, width, height, dpr, speed, plan] of cases) {
+    if (values.browser !== 'all' && values.browser !== engine.name()) continue
     const args = engine === chromium
       ? process.platform === 'win32'
         ? ['--enable-gpu', '--use-angle=d3d11']
@@ -67,6 +46,7 @@ try {
       page.on('request', req => { if (/^https?:/.test(req.url()) && !req.url().startsWith(url)) errors.push(req.url()) })
       await page.goto(url)
       const board = controls(page), choose = (name: string) => board.choose(name, touch)
+      await choose('Choose Pioneer fair')
       await board.pins.nth(1).waitFor()
       // Read the manual-copy field without touching the system clipboard.
       await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
@@ -86,6 +66,7 @@ try {
       assert.deepEqual(await page.locator('.receipt-totals b').allTextContents(),
         ['+$' + format.format(expected.net), '+' + format.format(BigInt(expected.valuation))])
       await choose('Plan day 2')
+      await choose('Skip draft')
       await choose('Settings')
       await choose('Copy diagnostics')
       const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
@@ -120,5 +101,6 @@ try {
       results.push(result)
     } finally { await browser.close() }
   }
-  await writeFile(out + '/production-b.json', JSON.stringify(results, null, 2) + '\n')
+  const file = values.browser === 'all' ? 'production-b' : 'production-day-' + values.browser
+  await writeFile(out + '/' + file + '.json', JSON.stringify(results, null, 2) + '\n')
 } finally { await server.close() }

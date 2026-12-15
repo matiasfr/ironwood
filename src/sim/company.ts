@@ -1,0 +1,145 @@
+import { badgeIds, badges, company, eras, events, hireIds, hires, type Badge, type Era, type EventId, type Hire } from '../content/company.ts'
+import { freight } from '../content/freight.ts'
+import { next, stream } from './seed.ts'
+import type { Railway, Train } from './day.ts'
+import type { Delivery } from './ledger.ts'
+
+export type Company = {
+  era: Era; day: number; event?: EventId; rescue: boolean; base: string
+  badges: Badge[]; draft: Badge[]; offers: Hire[]; hire?: Hire; rebuilt: boolean
+  draftRng: number; shopRng: number; stretch: number; surrendered?: Badge
+}
+
+export function openCompany(seed: number): Company {
+  const c: Company = {
+    era: 0, day: 1, rescue: false, base: '0', badges: [], draft: [], offers: [], rebuilt: false,
+    draftRng: stream(seed, 'draft'), shopRng: stream(seed, 'catalogue'), stretch: 0,
+  }
+  rotate(c)
+  return c
+}
+
+export const eraValue = (s: Railway) => BigInt(s.valuation) - BigInt(s.company.base)
+export const targetMet = (s: Railway) => eraValue(s) >= eras[s.company.era].target
+export function stretch(s: Railway) {
+  const target = BigInt(eras[s.company.era].target), growth = eraValue(s)
+  return growth * 2n >= 5n * target ? 2 : growth * 2n >= 3n * target ? 1 : 0
+}
+
+export function eventResult(c: Company, receipt: { units: { logs: number; lumber: number }; deliveries: Delivery[] }) {
+  if (!c.event || c.day !== 3 || c.rescue) return
+  const event = events[c.event]
+  const count = event.measure === 'quay' ? receipt.deliveries.reduce((n, d) => n + (d.to === 'quay' ? d.lot.count : 0), 0)
+    : receipt.units[event.measure]
+  return { id: c.event, count, reward: count >= event.goal ? event.reward : 0 }
+}
+
+export function rotate(c: Company) {
+  const pool = hireIds.filter(id => id !== 'patent')
+  const count = 2 + Number(c.stretch >= 1)
+  const previous = c.offers
+  const offers: Hire[] = []
+  for (let i = 0; i < count; ++i) {
+    c.shopRng = next(c.shopRng)
+    // At least one genuinely new offer even on a paid reroll.
+    const choices = i ? pool : pool.filter(id => !previous.includes(id))
+    const index = pool.indexOf(choices[c.shopRng % choices.length]!)
+    offers.push(pool.splice(index, 1)[0]!)
+  }
+  if (c.stretch >= 2) offers.push('patent')
+  c.offers = offers
+}
+
+// Keep the three draws independent of catalogue rerolls. A relevant badge,
+// an unrestricted pull and a rarer invitation to build something different.
+export function draw(s: Railway) {
+  const c = s.company
+  const pool = badgeIds.filter(id => id !== c.surrendered && !c.badges.includes(id))
+  const take = (choices: Badge[]) => {
+    c.draftRng = next(c.draftRng)
+    const ids = choices.length ? choices : pool
+    return pool.splice(pool.indexOf(ids[c.draftRng % ids.length]!), 1)[0]!
+  }
+  const relevant: Badge[] = ['contract', 'boiler', 'hoist', 'full', 'bounty']
+  if (s.delivered) relevant.push('export')
+  if (s.trains.length > 1) relevant.push('junction')
+  if (c.era) relevant.push('history')
+  if (s.mill === 'meadow') relevant.push('distance')
+  const first = take(pool.filter(id => relevant.includes(id)))
+  const second = take(pool)
+  const rare = pool.filter(id => badges[id].rarity === 'Rare' && (id !== 'history' || c.era) &&
+    (id !== 'master' || c.badges.some(b => badges[b].group === 'Prestige')))
+  const third = take(rare.reverse())
+  c.draft = [first, second, third]
+}
+
+export type Outfit =
+  | { kind: 'swap'; from: number; to: number }
+  | { kind: 'hire'; item: Hire; buy: boolean }
+  | { kind: 'reroll' }
+  | { kind: 'rebuild'; buy: boolean }
+
+export function outfitError(s: Railway, cmd: Outfit, committed: boolean) {
+  const c = s.company
+  switch (cmd.kind) {
+    case 'swap':
+      return !Number.isInteger(cmd.from) || !Number.isInteger(cmd.to) || !c.badges[cmd.from] || !c.badges[cmd.to] ||
+        cmd.from === cmd.to ? 'Choose two different occupied slots.' : undefined
+    case 'reroll':
+      if (c.hire) return 'Return the hire before requesting new stock.'
+      if (s.cash < company.reroll) return 'Not enough cash to reroll.'
+      return
+    case 'hire':
+      if (!c.offers.includes(cmd.item)) return 'That hire is not in the catalogue.'
+      if (cmd.buy ? !!c.hire : c.hire !== cmd.item) return 'Only one hire per day. Return it to choose again.'
+      if (cmd.buy && s.cash < hires[cmd.item].price) return 'Not enough cash for this hire.'
+      return
+    case 'rebuild':
+      if (!c.era) return 'The Monarch rebuild arrives in 1870.'
+      if (cmd.buy === c.rebuilt || committed) return 'The rebuild is already fitted or unavailable.'
+      if (cmd.buy && s.cash < company.rebuild.price) return 'Not enough cash for the rebuild.'
+      return
+    default: return 'Unknown company decision.'
+  }
+}
+
+export function outfit(s: Railway, cmd: Outfit) {
+  const c = s.company
+  switch (cmd.kind) {
+    case 'swap': {
+      const slot = c.badges[cmd.from]!
+      c.badges[cmd.from] = c.badges[cmd.to]!
+      c.badges[cmd.to] = slot
+      break
+    }
+    case 'reroll':
+      s.cash -= company.reroll
+      rotate(c)
+      break
+    case 'hire':
+      s.cash += (cmd.buy ? -1 : 1) * hires[cmd.item].price
+      if (cmd.buy) c.hire = cmd.item
+      else delete c.hire
+      break
+    case 'rebuild':
+      s.cash += (cmd.buy ? -1 : 1) * company.rebuild.price
+      c.rebuilt = cmd.buy
+  }
+}
+
+export const processTicks = (s: Railway) => s.company.hire === 'blades' ? hires.blades.value : freight.processTicks
+export const transferTicks = (s: Railway) => freight.transferTicks -
+  (s.company.hire === 'tackle' ? hires.tackle.value : 0) - (s.company.badges.includes('hoist') ? badges.hoist.value : 0)
+export function performanceFor(s: Railway, train: Train) {
+  const c = s.company
+  const model = c.rebuilt && train.id === 'chestnut' ? company.rebuild : freight.engines[train.id]
+  const hire = c.hire, patent = hire === 'patent'
+  const acc = (hire === 'porters' || patent ? hires[hire].value : 0) + (c.badges.includes('boiler') ? badges.boiler.value : 0)
+  const speed = hire === 'coal' || patent ? hires[hire].value : 0
+  return {
+    speed: Math.floor(model.speed * (100 + speed + (c.badges.includes('express') ? badges.express.value : 0)) / 100),
+    standard: Math.floor(model.speed * (100 + speed) / 100),
+    acceleration: Math.floor(model.acceleration * (100 + acc) / 100),
+    costPerM: model.costPerM - (hire === 'insurance' ? hires.insurance.value : 0),
+  }
+}

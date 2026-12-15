@@ -13,17 +13,17 @@ import stock from '../../assets/baked/railway.json'
 import terrainUrl from '../../assets/baked/terrain.png'
 import woodUrl from '../../assets/baked/walnut.png'
 import roomUrl from '../../assets/workshop.png'
-import { Plinth } from './plinth.ts'
+import { FoldingLeaf, Plinth } from './plinth.ts'
 import decorUrl from '../../assets/baked/decor.png'
 import { Scenery } from './scenery.ts'
 import { type Burst, daylight, Effects } from './effects.ts'
-import { glows, landmarks, stations } from './landmarks.ts'
+import { eastViaduct, glows, landmarks, stations } from './landmarks.ts'
 import { TunnelWindow } from './tunnel.ts'
 import { StationLife, type StationLifeManifest } from './stationLife.ts'
 import { type StationId, stationIds, stationInfo } from '../content/table.ts'
 import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
-import { FreightYard, kestrel, type Consist } from './yard.ts'
+import { FreightYard, kestrel, monarch, type Consist } from './yard.ts'
 import freightUrl from '../../assets/baked/freight.png'
 
 import lifeUrl from '../../assets/baked/station-life.png'
@@ -57,6 +57,9 @@ export class World {
   private detail: Blocks
   private table: Blocks
   private plinth: Plinth
+  private expanded = false
+  get quayVisible() { return this.expanded }
+  private folding?: FoldingLeaf
   private greenery: Scenery
   private tunnel = new TunnelWindow()
   private millWindow = new TunnelWindow()
@@ -120,8 +123,8 @@ export class World {
     this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
     this.stations.upload()
     this.yard = new FreightYard(this.scene, this.daylight, this.millWindow, pages[7]!)
-    this.detail = new Blocks(this.scene, this.daylight, 1300, true)
-    this.table = new Blocks(this.scene, this.daylight, 3600)
+    this.detail = new Blocks(this.scene, this.daylight, 1800, true)
+    this.table = new Blocks(this.scene, this.daylight, 4400)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
     this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
     landmarks(this.table)
@@ -143,6 +146,19 @@ export class World {
   ring(id: StationId) { this.life.ring(id) }
   toot() { this.bursts.push('toot') }
 
+  // A rewind or restart cuts back to an earlier railway. Never leave
+  // smoke, a signal or sunset light at the abandoned train positions.
+  resetEffects() {
+    this.fx.reset()
+    this.life.reset()
+    this.bursts.length = 0
+    this.driving.clear()
+    this.lastRun = false
+    this.afterglow = this.evening = 0
+    this.lamplight = this.dusk ? 1 : 0
+    this.roofs.forEach((roof, i) => { roof.z = this.peek[stationIds[i]!] ? 1 : 0 })
+  }
+
   resize(width: number, height: number, top: number, bottom: number) {
     this.view.resize(width, height, top, bottom)
     const room = this.pages[5]!
@@ -153,7 +169,31 @@ export class World {
     this.renderer.setSize(Math.round(width / divisor), Math.round(height / divisor), false)
   }
 
+  // The clock and all trains stay at the accepted checkpoint while the
+  // company takes its newspaper, event and draft. Only the view unfolds.
+  private unfold(session: FrameState, ms: number, reduced: boolean) {
+    const expanded = !!session.plan.expanded
+    if (expanded === this.expanded) return
+    if (expanded && session.state?.company.day === 1 &&
+      ['newspaper', 'event', 'draft'].includes(session.phase)) return
+    if (expanded && !reduced && session.phase === 'planning') {
+      this.folding ??= new FoldingLeaf(this.scene, this.daylight, this.pages[2]!, this.pages[3]!)
+      if (!this.folding.advance(ms)) return
+    }
+    this.folding?.dispose()
+    this.folding = undefined
+    this.expanded = expanded
+    this.plinth.dispose()
+    this.table.batch.count = 0
+    this.plinth = new Plinth(this.scene, this.daylight, this.pages[2]!, this.pages[3]!, this.table, expanded)
+    landmarks(this.table)
+    if (expanded) eastViaduct(this.table)
+    this.table.batch.upload()
+    this.plan = undefined
+  }
+
   render(session: FrameState, ms: number, reduced: boolean) {
+    this.unfold(session, ms, reduced)
     this.metrics.dirty = 0
     const site = this.previewSite ?? session.state?.mill
     const paired = session.state?.trains.length === 2
@@ -161,8 +201,11 @@ export class World {
       this.plan = session.plan
       this.site = site
       this.paired = paired
+      const base = session.plan.expanded && !this.expanded
+        ? { ...session.plan, expanded: false, edges: session.plan.edges.filter(e => e.a !== 'quay' && e.b !== 'quay') }
+        : session.plan
       const plan = paired && session.service
-        ? { ...session.plan, edges: [...session.plan.edges, ...session.service.sidings] } : session.plan
+        ? { ...base, edges: [...base.edges, ...session.service.sidings] } : base
       this.track.rebuild(plan)
       this.greenery.rebuild(plan, site)
       this.metrics.dirty = this.track.dirty
@@ -253,12 +296,12 @@ export class World {
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
     const seconds = session.phase === 'paused' ? 0 : ms / 1000
     this.yard.draw(session.state, trains, this.detail, this.fx, this.previewSite,
-      session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight), this.overview)
+      session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight), this.overview, this.expanded)
     if (!this.overview) for (const { id, train, cars, mileage } of trains) {
-      const vehicle = id === 'kestrel' ? kestrel : engine
+      const vehicle = id === 'kestrel' ? kestrel : session.state?.company.rebuilt ? monarch : engine
       const frame = wheels(mileage, vehicle.wheelRadius * 1000, vehicle.frames.length)
       const head = cars[0]!
-      if (id === 'chestnut') this.engineBatch.stack(this.frames[frame]!, head)
+      if (vehicle === engine) this.engineBatch.stack(this.frames[frame]!, head)
       for (let i = 1; i < cars.length; i++) {
         this.wagons.stack(i <= (train?.wagons ?? 1) ? open : van, cars[i]!)
       }
@@ -290,7 +333,7 @@ export class World {
     }).length
     this.metrics.draws = this.renderer.info.render.calls
     this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
-      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5
+      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + (this.expanded || this.folding ? 10 : 5)
   }
 
   private runningGear(vehicles: Placement[], frame: number, drawbar: number[]) {
@@ -317,6 +360,7 @@ export class World {
   }
 
   dispose() {
+    this.folding?.dispose()
     this.plinth.dispose()
     this.fx.dispose()
     this.life.dispose()

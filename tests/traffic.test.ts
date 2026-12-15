@@ -3,7 +3,7 @@ import { grants, tailClear, tailLength, type Claim, type Request } from '../src/
 import { nextDay, startDay, tick } from '../src/sim/day.ts'
 import { gap } from '../src/sim/network.ts'
 import { freight, millSites } from '../src/content/freight.ts'
-import { Session } from '../src/session/session.ts'
+import { TimberSession as Session } from './timber.ts'
 import { trainStatus } from '../src/session/journey.ts'
 import { bodies, separation } from './clearance.ts'
 import { replay, opposing } from '../src/sim/replay.ts'
@@ -107,7 +107,7 @@ describe('D14, D46 • protected passages', () => {
   })
 
   it('positions open wagons outside Hollow Hill for transfers in either direction', () => {
-    const game = new Session(1830)
+    const game = new Session(1830, 1000)
     game.commit(gap)
     game.commit({ kind: 'mill', site: 'hollow' })
     game.commit({ kind: 'engine', buy: true })
@@ -134,7 +134,7 @@ describe('D14, D46 • protected passages', () => {
     const seen = new Set<string>()
     let minimum = Infinity, age = 0
     for (const site of millSites) for (const bend of [0, 1000]) for (const extra of [false, true]) {
-      const game = new Session()
+      const game = new Session(1830, 1000)
       expect(game.commit({ ...gap, bend })).toBeUndefined()
       expect(game.commit({ kind: 'mill', site })).toBeUndefined()
       expect(game.commit({ kind: 'engine', buy: true })).toBeUndefined()

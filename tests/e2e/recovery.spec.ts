@@ -57,5 +57,6 @@ test('a missing baked page can be retried without a blank table', async ({ page 
   await page.goto('/')
   await expect(page.getByRole('status')).toContainText('could not load')
   await page.getByRole('button', { name: 'Try again' }).click()
+  await controls(page).choose('Choose Pioneer fair')
   await expect(controls(page).pins).toHaveCount(2)
 })

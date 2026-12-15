@@ -1,8 +1,9 @@
+import { company } from '../content/company.ts'
 import { obstruction, table } from '../content/table.ts'
 import { type Anchor, type Path, type Point, deflect, dist2, dot, fit, mmLength, pathFrom, point, quantize, sub, unit } from './geometry.ts'
 
 export type Edge = Path & { id: string; a: string; b: string; name: string; fixed: boolean; bend: number; base?: Path }
-export type Plan = { anchors: Anchor[]; edges: Edge[]; serial: number; revision: number }
+export type Plan = { anchors: Anchor[]; edges: Edge[]; serial: number; revision: number; expanded?: boolean }
 export type Target = string | Point | { edge: string; index: number }
 export type Build = { kind: 'build'; from: Target; to: Target; bend: number }
 export type Edit = Build | { kind: 'reshape'; id: string; bend: number } | { kind: 'remove'; id: string }
@@ -33,6 +34,21 @@ export function startingPlan(): Plan {
   return plan
 }
 
+// A brass-hinged leaf with a through freight berth. Preserve the exact
+// Pioneer curves and their identities, including user-built turnouts.
+export function unfold(plan: Plan): Plan {
+  if (plan.expanded) return plan
+  const quay = { id: 'quay', x: company.quay.x, y: company.quay.y, dx: 1, dy: 0 }
+  const curve = (...points: Anchor[]) => pathFrom(points.slice(1).flatMap((p, i) => fit(points[i]!, p, 0).samples))
+  const wharf: Edge = { id: 'wharf', name: 'Copper Quay berth', fixed: true, a: 'bend', b: 'quay',
+    bend: 0, ...curve(anchor(plan, 'bend'), quay) }
+  const viaduct: Edge = { id: 'viaduct', name: 'East viaduct', fixed: true, a: 'quay', b: 'rise',
+    bend: 0, ...curve(quay, { id: '', x: 21500, y: -2250, dx: 0, dy: 1 },
+      { id: '', x: 21500, y: 2100, dx: 0, dy: 1 }, { ...quay, y: 5100 }, anchor(plan, 'rise')) }
+  return { ...plan, anchors: [...plan.anchors, quay], edges: [...plan.edges, wharf, viaduct],
+    expanded: true, revision: plan.revision + 1 }
+}
+
 export function location(plan: Plan, target: Target): Point | undefined {
   if (typeof target === 'string') return anchor(plan, target)
   if ('edge' in target) return section(plan, target.edge)?.samples[target.index]
@@ -45,7 +61,7 @@ function attach(plan: Plan, target: Target): Anchor | undefined {
   if (typeof target === 'string') return anchor(plan, target)
   const p = location(plan, target)
   if (!p || !Number.isSafeInteger(p.x) || !Number.isSafeInteger(p.y) ||
-      Math.abs(p.x) > 20000 || Math.abs(p.y) > 16000) return
+      Math.abs(p.x) > (plan.expanded ? 24000 : 20000) || Math.abs(p.y) > 16000) return
   const id = 'n' + plan.serial++
   let direction = point(0, 0)
   if ('edge' in target) {
@@ -104,7 +120,7 @@ function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefin
   const s = edge.samples
   for (let i = 0; i < s.length; i++) {
     const p = s[i]!
-    const reason = obstruction(p.x, p.y)
+    const reason = obstruction(p.x, p.y, plan.expanded)
     if (reason) return reason
     // Circumradius over a wagon's wheelbase. Quantize the three chord
     // lengths before comparing twice the triangle area against abc / 2R.
@@ -114,7 +130,7 @@ function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefin
       const cross = Math.abs(u.x * v.y - u.y * v.x)
       const chords = mmLength(p, s[i - n]!) * mmLength(p, s[i + n]!) * mmLength(s[i - n]!, s[i + n]!)
       if (dot(u, v) <= 0 || chords < 2 * 1830 * cross) {
-        return 'This bend is too tight for Chestnut. Straighten the curve.'
+        return 'This bend is too tight for the engine. Straighten the curve.'
       }
     }
   }

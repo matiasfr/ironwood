@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { company } from './company.ts'
 import { table } from './table.ts'
 import { fingerprint } from '../sim/seed.ts'
 
 export type EngineId = 'chestnut' | 'kestrel'
-export type Stop = 'alder' | 'mill' | 'pine'
+export type Stop = 'alder' | 'mill' | 'pine' | 'quay'
 export type Goods = 'logs' | 'lumber'
 export type Site = 'meadow' | 'orchard' | 'hollow'
 
@@ -24,7 +25,7 @@ const tariff = z.object({ base: price, demand: price, completion: z.int().nonneg
 // Mill sites are surveyed plots on the ground, beside existing rail anchors.
 // Their loading apron and a train's clearance must still fit after any edit.
 export const freight = z.object({
-  version: z.literal(2), dayTicks: z.int().min(600).max(900), wagonCapacity: price,
+  version: z.literal(3), dayTicks: z.int().min(600).max(900), wagonCapacity: price,
   startingGrant: price, dailyGrant: price, millPrice: price, enginePrice: price, wagonPrice: price,
   trackPerM: price, upkeep: price, upkeepPerWagon: price, resalePercent: z.int().min(0).max(100),
   transferTicks: price, growthTicks: price, consumptionTicks: price, processTicks: price, supplyTimeout: price,
@@ -34,7 +35,7 @@ export const freight = z.object({
   sites: z.object({ meadow: lot, orchard: lot, hollow: lot }).readonly(),
   goods: z.object({ logs: tariff, lumber: tariff }).readonly(),
 }).readonly().parse({
-  version: 2, dayTicks: 880, wagonCapacity: 2, startingGrant: 1000, dailyGrant: 90,
+  version: 3, dayTicks: 880, wagonCapacity: 2, startingGrant: 800, dailyGrant: 55,
   millPrice: 260, enginePrice: 440, wagonPrice: 175, trackPerM: 10, upkeep: 24, upkeepPerWagon: 8,
   resalePercent: 75, transferTicks: 16, growthTicks: 110, consumptionTicks: 74, processTicks: 32, supplyTimeout: 44,
   engines: {
@@ -66,9 +67,11 @@ export const freight = z.object({
     lumber: { base: 72, demand: 16, completion: 24, factor: 4 },
   },
 })
+export const engineName = (state: { company: { rebuilt: boolean } }, id: EngineId) =>
+  id === 'chestnut' && state.company.rebuilt ? 'Monarch' : freight.engines[id].name
 export const millSites = Object.keys(freight.sites) as Site[]
-export const stopNames: Record<Stop, string> = { alder: 'Alderbrook', mill: 'Sawmill', pine: 'Pine Ridge' }
+export const stopNames: Record<Stop, string> = { alder: 'Alderbrook', mill: 'Sawmill', pine: 'Pine Ridge', quay: 'Copper Quay' }
 export const order: readonly Stop[] = ['alder', 'mill', 'pine']
-export const rulesHash = fingerprint([table, freight])
+export const rulesHash = fingerprint([table, freight, company])
 export const resale = (amount: number) => Math.floor(amount * freight.resalePercent / 100)
 export const trackPrice = (length: number) => Math.round(length * freight.trackPerM / 1000)

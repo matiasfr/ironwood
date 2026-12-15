@@ -1,5 +1,6 @@
 import { type Controls } from '../input/controls.ts'
 import { delay } from '../sim/day.ts'
+import { eraValue } from '../sim/company.ts'
 import { quantity } from '../sim/ledger.ts'
 import { hashRun, replay } from '../sim/replay.ts'
 
@@ -114,9 +115,10 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
   const dbg = gl.getExtension('WEBGL_debug_renderer_info')
   const webgpu = await probeWebGPU()
   const check = replay(1830)
+  const { session } = game, { company, era, state } = session
   return {
     app: 'ironwood',
-    milestone: 'B',
+    milestone: 'C',
     timestamp: new Date().toISOString(),
     url: location.origin + location.pathname,
     device: {
@@ -155,12 +157,20 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
     simulation: {
       phase: game.session.phase,
       planning: game.session.planning,
-      workingDay: game.session.state.day,
+      workingDay: state.day,
+      company: {
+        era: era.name, year: era.year, day: company.day, event: company.event,
+        growth: eraValue(state).toString(), target: era.target, stretch: company.stretch,
+        rewindAvailable: session.watch, rescueAvailable: session.rescueAvailable, rescue: company.rescue,
+        badges: [...company.badges], offers: [...company.offers], hire: company.hire,
+        rebuilt: company.rebuilt, expanded: !!session.plan.expanded, acceptedDays: session.records.length,
+        route: session.choice, routeLengthMm: session.routes[session.choice]?.length,
+      },
       tick: game.session.ticks,
       sawmill: game.session.state.mill,
       stock: { logsAtForest: quantity(game.session.state.forest), logsAtMill: quantity(game.session.state.logs),
         lumberAtMill: quantity(game.session.state.lumber), lumberInTown: game.session.state.town,
-        demand: game.session.state.demand },
+        demand: state.demand, quayOrders: state.quayOrders, quayStock: state.quayStock },
       cash: game.session.state.cash, valuation: game.session.state.valuation,
       trains: game.session.trains.map(t => ({
         id: t.id, wagons: t.wagons, next: t.next, activity: t.activity, order: [...t.order],

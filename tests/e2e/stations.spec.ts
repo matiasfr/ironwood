@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { type Locator, type Page } from '@playwright/test'
+import { masterPlacement, staging } from '../../src/render/stationLife.ts'
+import { stationIds, stationInfo } from '../../src/content/table.ts'
+import { anchor, startingPlan } from '../../src/sim/network.ts'
+import life from '../../assets/baked/station-life.json' with { type: 'json' }
+import stock from '../../art/rolling-stock.json' with { type: 'json' }
 import { expect, test, controls, spot } from './table.ts'
 
 declare global {
@@ -26,6 +32,8 @@ async function listen(page: Page) {
     }
   })
   await page.goto('/')
+  await controls(page).choose('Choose Pioneer fair')
+  await page.evaluate(() => window.cues.splice(0))
   return () => page.evaluate(() => window.cues.splice(0))
 }
 
@@ -411,4 +419,45 @@ test('peeking lifts one roof, the lamps warm the light and a homecoming fades in
   expect(blue(result.morning)).toBeCloseTo(blue(result.abandoned), 5)
   expect(blue(result.abandoned)).toBeGreaterThan(.95)
   expect(result.draws).toBeLessThan(40)
+})
+
+test('every occupied flag texel stays outside the loading gauge at both platforms', async ({ page }) => {
+  // The baked hands and flags extend farther than the block fallback.
+  // Measure their opaque edges, including the outside corners of each texel.
+  const png = readFileSync('assets/baked/station-life.png').toString('base64')
+  const poses = stationIds.flatMap(id => (['idle', 'approach', 'greet', 'depart'] as const).map(pose => {
+    const name = `master_${staging[id].key}_${pose}` as const
+    return { name, at: masterPlacement(id, pose), model: life.models[name],
+      rail: anchor(startingPlan(), stationInfo[id].stop).y / 1000 }
+  }))
+  const halfWidth = Math.max(...[stock.chestnut, stock.kestrel, stock.monarch, stock.open, stock.van]
+    .map(model => model.bounds[1]![1]!))
+  const measured = await page.evaluate(async ({ png, poses, halfWidth }) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + png
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width; canvas.height = img.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const pixels = ctx.getImageData(0, 0, img.width, img.height).data
+    return poses.map(({ name, at, model, rail }) => {
+      let margin = Infinity
+      const c = Math.cos(at.yaw), s = Math.sin(at.yaw)
+      for (const cell of model.layers) {
+        for (let y = 0; y < cell[3]!; y++) for (let x = 0; x < cell[2]!; x++) {
+          const alpha = pixels[((cell[1]! + y) * img.width + cell[0]! + x) * 4 + 3]
+          if (!alpha) continue
+          const u = x + .5 - model.pivot[0]!, v = model.pivot[1]! - y - .5
+          const edge = at.y + (s * u + c * v - .5 * (Math.abs(s) + Math.abs(c))) * model.pitch
+          margin = Math.min(margin, edge - rail - halfWidth)
+        }
+      }
+      return { name, margin }
+    })
+  }, { png, poses, halfWidth })
+  for (const { name, margin } of measured) {
+    expect(Number.isFinite(margin), name).toBe(true)
+    expect(margin, name).toBeGreaterThan(0)
+  }
 })

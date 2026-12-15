@@ -147,7 +147,7 @@ export class Editor {
       this.note = 'Close the gap first, then add a passing loop.'
     } else {
       for (const edge of main ? [main, ...candidates.filter(e => e !== main)] : candidates) {
-        for (const bend of [-1400, 1400, -1300, 1300]) {
+        for (const bend of [1400, -1400, 1300, -1300]) {
           const edit = { ...gap, from: edge.a, to: edge.b, bend }
           if (!this.session.quote(edit).ok) continue
           this.start = edit.from

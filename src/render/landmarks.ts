@@ -14,21 +14,24 @@ export function stationPoint(id: string) {
   return { x: Math.round(p.x * 1000), y: Math.round(p.y * 1000) }
 }
 
-const posts = [[-7.53, -4.16], [-3.54, -4.16], [2.6, 6.14], [6.6, 6.14],
+const posts = [[-7.53, -4.16], [-3.28, -4.02], [2.29, 6.35], [6.6, 6.14],
   [-13.55, -.27], [-11.25, -.27]] as const
 
-function platform(b: Blocks, x: number, y: number) {
+function platform(b: Blocks, x: number, y: number, bank: 0 | 2) {
   b.block(x, y, 0, 4.88, 2.92, .10, 0x6e4930)
   for (let i = 0; i < 29; i++) {
     b.block(x - 2.34 + i * .167, y, .10, .15, 2.88, .035, [0xc9955d, 0xba8352, 0xcf9d65, 0xbc8e59][i % 4]!)
   }
   b.block(x, y - 1.39, .135, 4.95, .105, .042, 0xf2d090)
   for (const side of [-1, 1]) {
-    b.block(x + side * 2, y - 1.1, .14, .24, .24, .14, 0x61462b)
-    // Window boxes and a pair of station benches.
-    b.block(x + side * 1.22, y - .83, .14, .84, .25, .22, 0x8e492b)
-    b.block(x + side * 1.22, y - .83, .36, .9, .3, .07, 0x3e743b)
-    for (let i = -2; i <= 2; i++) b.block(x + side * 1.22 + i * .17, y - .88, .43,
+    const [px, py] = posts[bank + Number(side > 0)]!
+    b.block(px, py, .14, .24, .24, .14, 0x61462b)
+    // Keep the signalling corner clear of the post and window box.
+    const staff = side === (bank === 0 ? 1 : -1)
+    const box = x + side * (staff ? 1 : 1.22)
+    b.block(box, y - .83, .14, staff ? .68 : .84, .25, .22, 0x8e492b)
+    b.block(box, y - .83, .36, staff ? .72 : .9, staff ? .25 : .3, .07, 0x3e743b)
+    for (let i = -2; i <= 2; i++) b.block(box + i * (staff ? .13 : .17), y - .88, .43,
       .135, .14, .09 + .07 * (i % 2), i % 2 ? 0xffba39 : 0xffe9ab)
     for (let i = 0; i < 2; ++i) {
       b.block(x + side * 2.12, y + .2 + (i - .5) * .62, .13, .18, .1, .28, 0x43382c)
@@ -119,8 +122,8 @@ function jetty(b: Blocks) {
 }
 
 export function landmarks(b: Blocks) {
-  platform(b, -5.55, -3.06)
-  platform(b, 4.6, 7.28)
+  platform(b, -5.55, -3.06, 0)
+  platform(b, 4.6, 7.28, 2)
   trestle(b)
   footbridge(b)
   jetty(b)
@@ -139,3 +142,30 @@ export function glows(fx: Effects, dusk: number, flare: readonly number[] = []) 
 }
 
 const railPlane = .195
+
+// Iron latticework, copper caps and bollards on the 1870 freight branch.
+export function eastViaduct(b: Blocks) {
+  for (const side of [-1, 1]) {
+    const x = 21.5 + side * .745
+    b.block(x, .19, -.21, .19, 3.98, .31, 0x283f3d)
+    b.block(x, .19, .09, .22, 3.98, .08, 0x51665d)
+    b.block(x, .19, .61, .14, 3.98, .07, 0x794027)
+    b.block(x, .19, .68, .17, 3.99, .05, 0xe7a453)
+    for (let i = -3; i <= 3; i++) {
+      const y = .19 + i * .638
+      b.block(x, y, .17, .12, .12, .45, 0x324c49)
+      b.block(x, y, .73, .16, .16, .065, 0xf4bd65)
+      if (i !== 3) b.local({ x, y: y + .319, z: .39, yaw: Math.PI / 2, grade: (i % 2 ? 1 : -1) * .61 },
+        0, 0, -.04, .756, .092, .086, 0x425959)
+    }
+    b.block(18.1, .19 + side * 1.6, -.27, 4.05, .17, .33, 0x62341e)
+    for (let i = -2; i <= 2; i++) {
+      const y = .19 + side * 1.63
+      b.block(18.1 + i * .89, y, -.25, .145, .145, .56, 0x76412a)
+      b.block(18.1 + i * .89, y, .31, .18, .17, .067, 0xdd9744)
+    }
+  }
+  for (let i = 0; i < 20; i++) {
+    b.block(21.5, -1.71 + i * .2, -.05, 1.58, .188, .12, i % 2 ? 0x8e5831 : 0xaa6f36)
+  }
+}

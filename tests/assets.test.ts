@@ -6,6 +6,7 @@ import { engine } from '../src/render/engine.ts'
 import { table } from '../src/content/table.ts'
 import { wheels } from '../src/sim/motion.ts'
 import { score } from '../src/render/cues.ts'
+import emblems from '../art/icons/provenance.json'
 import packed from '../assets/baked/engine.json'
 import freight from '../assets/baked/freight.json'
 import life from '../assets/baked/station-life.json'
@@ -73,8 +74,8 @@ describe('The baked stacks can ship without authoring tools', () => {
   })
 
   it('pins the freight tools, sources, and the checked-in slicing and paint passes', () => {
-    expect(Object.keys(provenance.sources)).toHaveLength(16)
-    expect(Object.keys(provenance.glb)).toHaveLength(15)
+    expect(Object.keys(provenance.sources)).toHaveLength(21)
+    expect(Object.keys(provenance.glb)).toHaveLength(20)
     for (const [path, digest] of Object.entries({
       'tools/glb_to_slices.py': provenance.slicer, 'tools/finish.py': provenance.corrections,
       'tools/bake_table.py': provenance.baker, 'art/rolling-stock.json': provenance.metadata,
@@ -91,6 +92,40 @@ describe('The baked stacks can ship without authoring tools', () => {
       const source = readFileSync(new URL('../art/freight/' + file, import.meta.url), 'utf8')
         .replaceAll('\r\n', '\n').replace(/\n\s*\|/g, ' |').replace('"kestrel.glb"', '"${kestrel:file}"')
       expect(createHash('sha256').update(source).digest('hex'), file).toBe(provenance.sources[key])
+    }
+  })
+
+  it('links every Clipen silhouette to the source, generator, SVG and bundled path', () => {
+    const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+    const source = read('art/icons/icons.clipen')
+    expect(digest(source)).toBe(emblems.source)
+    expect(digest(read('art/icons/build.mjs'))).toBe(emblems.builder)
+    expect(Object.keys(emblems.paths)).toEqual([...source.matchAll(/^\/\/ @icon (\w+)/gm)].map(m => m[1]))
+    const generated = read('src/ui/icons.tsx')
+    for (const [id, hash] of Object.entries(emblems.paths)) {
+      const path = read('art/icons/svg/' + id + '.svg').match(/<path d="([^"]+)"/)?.[1] ?? ''
+      expect(digest(path), id).toBe(hash)
+      expect(generated).toContain(id + ": '" + path + "'")
+    }
+  })
+
+  it('pins the Industrial leaf, cargo port and every pose of the Monarch rebuild', () => {
+    for (const id of ['monarch', 'rebuild', 'barge', 'folly', 'quay'] as const) {
+      const file = id === 'rebuild' ? 'monarch.bd' : id + '.sculta'
+      const source = readFileSync(new URL('../art/industrial/' + file, import.meta.url), 'utf8')
+        .replaceAll('\r\n', '\n').replace(/\n\s*\|/g, ' |').replace('"monarch.glb"', '"${monarch:file}"')
+      expect(createHash('sha256').update(source).digest('hex'), file).toBe(provenance.sources[id])
+    }
+    expect(terrain.models.leaf.pitch).toEqual(terrain.models.meadow.pitch)
+    expect(terrain.models.leaf.layers).toHaveLength(5)
+    expect(freight.rebuild.axles).toEqual(engine.axles)
+    expect(freight.rebuild.id).toBe('monarch')
+    const frames = freight.poses.map(i => freight.models[('monarch' + i) as 'monarch0'])
+    expect(new Set(frames.map(frame => JSON.stringify(frame.layers))).size).toBe(12)
+    for (const frame of frames) {
+      expect(frame.layers).toHaveLength(48)
+      expect(frame.pitch).toBe(1 / 26)
     }
   })
 

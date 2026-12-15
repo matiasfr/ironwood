@@ -44,6 +44,7 @@ export function controls(page: Page) {
     await sunset(touch)
     const next = page.getByRole('button', { name: /^Plan day / })
     await (touch ? next.tap() : next.click())
+    await choose('Skip draft', touch)
   }
   const drag = async (a: XY, b: XY) => {
     await page.mouse.move(...a)
@@ -74,6 +75,7 @@ export const test = base.extend<{ board: ReturnType<typeof controls> }>({
     })
     await page.goto('/')
     const board = controls(page)
+    await board.choose('Choose Pioneer fair')
     await expect(board.pins).toHaveCount(2)
     await expect(board.status).toHaveText('Connect the two track ends')
     await use(board)

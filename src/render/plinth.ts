@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, type Mesh, MeshBasicMaterial, type Scene, type Texture, SRGBColorSpace, InstancedMesh,
+  BoxGeometry, Group, type Mesh, MeshBasicMaterial, type Scene, type Texture, SRGBColorSpace, InstancedMesh,
   Matrix4, Vector3, Quaternion, Color, PlaneGeometry, ShaderMaterial, Mesh as Surface,
 } from 'three'
 import { type Blocks } from './blocks.ts'
@@ -11,13 +11,15 @@ export class Plinth {
   private shadow: Mesh<PlaneGeometry, ShaderMaterial>
   private ground: LayerBatch
 
-  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, trim: Blocks) {
-    this.ground = new LayerBatch(page, 5, daylight)
+  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, trim: Blocks, expanded = false) {
+    const extra = expanded ? 8 : 0, centre = extra / 2
+    this.ground = new LayerBatch(page, expanded ? 10 : 5, daylight)
     this.ground.stack(readStack(terrain.models.meadow, terrain.size), { x: 0, y: 0, z: 0, yaw: 0 })
+    if (expanded) this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 19.5, y: 0, z: 0, yaw: 0 })
     this.ground.upload()
     scene.add(this.ground.mesh)
 
-    this.shadow = new Surface(new PlaneGeometry(44, 32), new ShaderMaterial({
+    this.shadow = new Surface(new PlaneGeometry(44 + extra, 32), new ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: `varying vec2 room;
         void main() {
@@ -26,12 +28,12 @@ export class Plinth {
         }`,
       fragmentShader: `varying vec2 room;
         void main() {
-          vec2 edge = max(abs(room) - vec2(14.8,8.25), vec2(0.));
+          vec2 edge = max(abs(room) - vec2(${14.8 + centre},8.25), vec2(0.));
           float dim = 1.0 - smoothstep(0.0, 5.5, length(edge));
           gl_FragColor = vec4(0.065,0.037,0.023, dim*0.75);
         }`,
     }))
-    this.shadow.position.set(0.4, -0.16, -1.4)
+    this.shadow.position.set(centre + 0.4, -0.16, -1.4)
     this.shadow.renderOrder = -10
     scene.add(this.shadow)
 
@@ -45,23 +47,23 @@ export class Plinth {
       frame.setMatrixAt(count, new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(w, h, d)))
       frame.setColorAt(count++, new Color(tint, tint, tint))
     }
-    insert(0, 0, -0.745, 31.82, 19.32, 0.86, 0.74)
-    insert(0, 0, -1.17, 32, 19.5, 0.16, 0.52)
-    insert(0, 0, -1.27, 31.84, 19.34, 0.07, 0.27)
-    insert(0, 0, -1.045, 31.89, 19.39, 0.058, 1.22)
-    insert(0, 0, -0.56, 31.88, 19.38, 0.075, 0.33)
-    insert(0, 0, -0.435, 32.12, 19.62, 0.16, 1.14)
+    insert(centre, 0, -0.745, 31.82 + extra, 19.32, 0.86, 0.74)
+    insert(centre, 0, -1.17, 32 + extra, 19.5, 0.16, 0.52)
+    insert(centre, 0, -1.27, 31.84 + extra, 19.34, 0.07, 0.27)
+    insert(centre, 0, -1.045, 31.89 + extra, 19.39, 0.058, 1.22)
+    insert(centre, 0, -0.56, 31.88 + extra, 19.38, 0.075, 0.33)
+    insert(centre, 0, -0.435, 32.12 + extra, 19.62, 0.16, 1.14)
     for (const sign of [-1, 1]) {
       for (const side of [false, true]) {
-        const span = side ? 18.5 : 32.12, edge = side ? 15.5 : 9.25
+        const span = side ? 18.5 : 32.12 + extra, edge = side ? 15.5 + centre : 9.25
         const x = side ? sign : 0, y = side ? 0 : sign, yaw = side ? Math.PI / 2 : 0
-        insert(x * (edge + 0.28), y * (edge + 0.28), -0.17, span, 0.56, 0.38, 1.05, yaw)
-        insert(x * (edge + 0.28), y * (edge + 0.28), 0.026, span, 0.48, 0.055, 1.72, yaw)
-        insert(x * (edge + 0.28), y * (edge + 0.28), 0.056, span, 0.39, 0.045, 1.29, yaw)
-        trim.block(x * (edge + .125), y * (edge + .125), .075, span - .08, .042, .017, 0xebbb68, yaw)
-        trim.block(x * (edge + .426), y * (edge + .426), .075, span - .08, .037, .017, 0x80441e, yaw)
+        insert(centre + x * (edge + 0.28), y * (edge + 0.28), -0.17, span, 0.56, 0.38, 1.05, yaw)
+        insert(centre + x * (edge + 0.28), y * (edge + 0.28), 0.026, span, 0.48, 0.055, 1.72, yaw)
+        insert(centre + x * (edge + 0.28), y * (edge + 0.28), 0.056, span, 0.39, 0.045, 1.29, yaw)
+        trim.block(centre + x * (edge + .125), y * (edge + .125), .075, span - .08, .042, .017, 0xebbb68, yaw)
+        trim.block(centre + x * (edge + .426), y * (edge + .426), .075, span - .08, .037, .017, 0x80441e, yaw)
         for (const end of [-1, 1]) {
-          const bx = side ? 15.78 * sign : 15.24 * end
+          const bx = centre + (side ? (15.78 + centre) * sign : (15.24 + centre) * end)
           const by = side ? 8.73 * end : 9.53 * sign
           trim.block(bx, by, -.39, side ? 1.06 : 1.69, .615, .49, 0x956329, yaw)
           trim.block(bx, by, .1, side ? 1.06 : 1.69, .603, .032, 0xe6ac54, yaw)
@@ -73,6 +75,15 @@ export class Plinth {
           }
         }
       }
+    }
+    if (expanded) for (const sign of [-1, 1]) {
+      const y = sign * 9.51
+      for (const side of [-1, 1]) {
+        trim.block(15.5 + side * .32, y, .09, .56, .51, .08, 0xbb8039)
+        trim.block(15.5 + side * .38, y, .17, .1, .1, .04, 0xffdb82, .785)
+      }
+      for (let i = -2; i <= 2; i++) trim.block(15.5, y + i * .115, .085, .17, .105, .17,
+        i % 2 ? 0xb57e36 : 0xeeb65c)
     }
     frame.count = count
     scene.add(frame)
@@ -86,5 +97,40 @@ export class Plinth {
       m.geometry.dispose()
     }
     this.timber.dispose()
+  }
+}
+
+// A temporary hinged panel is only alive during the reveal. Rotating the
+// real terrain and walnut about the joint leaves the old railway untouched.
+// At rest both leaves share the same ground, timber and hardware draws.
+export class FoldingLeaf {
+  private hinge = new Group()
+  private panel: Surface<BoxGeometry, MeshBasicMaterial>
+  private ground: LayerBatch
+  private elapsed = 0
+
+  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture) {
+    this.hinge.position.x = 15.5
+    this.panel = new Surface(new BoxGeometry(8.53, 19.48, 1.2), new MeshBasicMaterial({ map: grain }))
+    this.panel.position.set(4.26, 0, -.71)
+    this.ground = new LayerBatch(page, 5, daylight)
+    this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 4, y: 0, z: 0, yaw: 0 })
+    this.ground.upload()
+    this.hinge.add(this.panel, this.ground.mesh)
+    scene.add(this.hinge)
+  }
+
+  advance(ms: number) {
+    this.elapsed += ms
+    const u = Math.min(1, this.elapsed / 980)
+    this.hinge.rotation.y = -(1 - u * u * (3 - 2 * u)) * 1.24
+    return u === 1
+  }
+
+  dispose() {
+    this.hinge.removeFromParent()
+    this.panel.geometry.dispose()
+    this.panel.material.dispose()
+    this.ground.dispose()
   }
 }

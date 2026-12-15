@@ -1,10 +1,11 @@
-import { freight, millSites, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { engineName, freight, millSites, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { type Outfit, outfitError, outfit } from './company.ts'
 import { quantity } from './ledger.ts'
-import { type Railway, type Train, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
-import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, startingPlan, section } from './network.ts'
+import { type Railway, type Train, lumberBuyer, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
+import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, startingPlan, section, unfold } from './network.ts'
 import { type Road, type Service, millConflict, survey, tailLength, wrap } from './traffic.ts'
 
-export type Manage =
+export type Manage = Outfit
   | { kind: 'mill'; site: Site }
   | { kind: 'wagon'; buy: boolean }
   | { kind: 'engine'; buy: boolean }
@@ -13,7 +14,7 @@ export type Manage =
 export type Command = Edit | Manage
 // Uncommitted construction is always the first part to be refunded.
 type TrackValue = { value: number; committed: number }
-type Ownership = { track: Record<string, TrackValue>; wagon: boolean; kestrel: boolean }
+type Ownership = { track: Record<string, TrackValue>; wagon: boolean; kestrel: boolean; rebuilt: boolean }
 export type Revision = {
   plan: Plan; choice: number; routes: Circuit[]; state: Railway; owned: Ownership
   service?: Service; issue?: string
@@ -25,16 +26,21 @@ export type Quote = { price: number; affected: string[] }
 const error = (reason: string) => ({ ok: false as const, reason })
 
 export function beginPlan(seed: number, previous?: Revision, resumed?: Railway): Revision {
-  const plan = previous?.plan ?? startingPlan()
   const state = resumed ?? startingRailway(seed)
+  const original = previous?.plan ?? startingPlan()
+  const plan = state.company.era ? unfold(original) : original
+  const routes = plan === original ? previous?.routes ?? [] : circuits(plan)
+  const previousRoute = previous?.routes[previous.choice]
+  const choice = previousRoute ? routes.findIndex(r => r.edges.join() === previousRoute.edges.join()) : 0
+  if (choice < 0) throw new Error('The expansion removed an active route')
   const track = Object.fromEntries(plan.edges.map(e => {
     const value = previous?.owned.track[e.id]?.value ?? trackPrice(e.length)
     return [e.id, { value, committed: value }]
   }))
   return {
-    plan, state, choice: previous?.choice ?? 0, routes: previous?.routes ?? [],
+    plan, state, choice, routes,
     service: previous?.service, issue: previous ? undefined : 'Connect the two track ends before dispatch.',
-    owned: { track, wagon: state.trains[0]!.wagons > 1, kestrel: state.trains.length > 1 },
+    owned: { track, wagon: state.trains[0]!.wagons > 1, kestrel: state.trains.length > 1, rebuilt: state.company.rebuilt },
   }
 }
 
@@ -53,7 +59,7 @@ export function quoteTrack(rev: Revision, edit: Edit, result: Extract<Proposal, 
   const price = value >= old.value ? value - old.value : refund(value) - refund(old.value)
   const moved = edit.kind === 'remove' || section(rev.plan, edge.id).bend !== edge.bend
   const affected = moved && rev.service ? rev.state.trains.filter(t => touches(t, rev.service!.roads[t.id], edge.id))
-    .map(t => freight.engines[t.id].name + ' returns to ' + stopNames[t.at] + ' with cargo intact') : []
+    .map(t => engineName(rev.state, t.id) + ' returns to ' + stopNames[t.at] + ' with cargo intact') : []
   return { price, affected }
 }
 
@@ -63,6 +69,9 @@ export function salePrice(rev: Revision, kind: 'wagon' | 'engine') {
 }
 export function planningError(rev: Revision, cmd: Manage) {
   const s = rev.state, chestnut = s.trains[0]!, kestrel = s.trains[1]
+  if (['wagon', 'engine', 'rebuild', 'hire'].includes(cmd.kind) && (!('buy' in cmd) || typeof cmd.buy !== 'boolean')) {
+    return 'Choose whether to buy or return the equipment.'
+  }
   switch (cmd.kind) {
     case 'mill':
       if (!millSites.includes(cmd.site)) return 'Choose a marked plot beside the railway.'
@@ -73,7 +82,7 @@ export function planningError(rev: Revision, cmd: Manage) {
         if (chestnut.wagons >= freight.engines.chestnut.maxWagons) return 'A longer train would foul the station points.'
         if (s.cash < freight.wagonPrice) return 'Not enough cash for another wagon.'
       } else {
-        if (chestnut.wagons === 1) return 'Keep one open wagon on Chestnut.'
+        if (chestnut.wagons === 1) return 'Keep one open wagon on ' + engineName(s, chestnut.id) + '.'
         const inTransfer = Number(chestnut.activity === 'loading')
         if (quantity(chestnut.cargo) + inTransfer > (chestnut.wagons - 1) * freight.wagonCapacity) {
           return 'That wagon still carries freight. Deliver it before selling.'
@@ -94,10 +103,14 @@ export function planningError(rev: Revision, cmd: Manage) {
     case 'order': {
       const t = s.trains.find(t => t.id === cmd.engine)
       if (!t) return 'Choose a commissioned train.'
+      if (!Array.isArray(cmd.stops)) return 'Choose a list of stops.'
+      if (cmd.stops.includes('quay') && !rev.routes[rev.choice]?.edges.includes('wharf')) return 'Choose the Copper Quay route first.'
       return orderError(cmd.stops, t)
     }
     case 'route':
       if (!Number.isSafeInteger(cmd.choice) || !rev.routes[cmd.choice]) return 'Choose a connected route.'
+      return
+    default: return outfitError(s, cmd, rev.owned.rebuilt)
   }
 }
 
@@ -148,9 +161,11 @@ function sameFootprint(t: Train, before: Road, from: number, road: Road) {
   return true
 }
 
-function remap(t: Train, before: Road, road: Road, elapsed: number, returned: boolean) {
+function remap(t: Train, before: Road, road: Road, state: Railway, returned: boolean) {
   if (before.key === road.key) return
-  const blocked = 'The points are occupied by ' + freight.engines[t.id].name + '. Keep that line until the train clears it.'
+  const name = engineName(state, t.id)
+  if (t.at === 'quay' && road.stops.quay < 0) return 'Keep the quay line until ' + name + ' clears the wharf.'
+  const blocked = 'The points are occupied by ' + name + '. Keep that line until the train clears it.'
   const old = t.distance
   const movedMill = t.at === 'mill' && before.site !== road.site
   if (old === before.stops[t.at] && !movedMill) t.distance = road.stops[t.at]
@@ -168,7 +183,7 @@ function remap(t: Train, before: Road, road: Road, elapsed: number, returned: bo
     t.block = nextBlock(t)
     if (t.activity !== 'moving') {
       t.activity = 'moving'
-      t.since = elapsed
+      t.since = state.elapsed
     }
   }
 }
@@ -236,14 +251,17 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
         if (working && t.order.includes(t.at)) break
         // A loaded consignment keeps its destination. Otherwise honour the
         // chosen first call, including on the first morning at the depot.
-        t.next = t.cargo[0]?.stage === 'lumber' ? 'pine' : t.cargo.length ? 'mill' : t.order[0]!
+        t.next = lumberBuyer(t) ?? (t.cargo.length ? 'mill' : t.order[0]!)
         if (t.activity !== 'moving' && t.at !== t.next && t.activity !== 'traffic') {
           t.activity = 'ready'
           t.since = state.elapsed
         } else if (t.at === t.next && (t.activity === 'ready' || t.activity === 'traffic')) t.activity = 'platform'
         break
       }
-      case 'route': choice = cmd.choice
+      case 'route': choice = cmd.choice; break
+      default:
+        outfit(state, cmd)
+        return { ok: true, revision: { ...rev, state }, affected }
     }
   }
   // Calling orders and wagons cannot alter the track survey. It already
@@ -255,7 +273,20 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
   if (result.ok && rev.service) {
     for (const t of state.trains) {
       if (!rev.state.trains.some(train => train.id === t.id)) continue
-      const reason = remap(t, rev.service.roads[t.id], result.service.roads[t.id], state.elapsed, displaced.has(t.id))
+      const before = rev.service.roads[t.id], after = result.service.roads[t.id]
+      if (before.stops.quay !== after.stops.quay) {
+        // A through service adds the new buyer just before the town. A
+        // loaded train keeps its already-promised destination on the switch.
+        const due = lumberBuyer(t)
+        if (before.stops.quay < 0 && t.order.includes('pine')) t.order.splice(t.order.indexOf('pine'), 0, 'quay')
+        if (after.stops.quay < 0 && t.order.includes('quay')) {
+          t.order = t.order.filter(stop => stop !== 'quay')
+          if (!t.order.includes('pine')) t.order.push('pine')
+          if (t.next === 'quay') t.next = 'pine'
+        }
+        if (due && due !== lumberBuyer(t)) return error('Deliver the consignment at ' + stopNames[due] + ' first.')
+      }
+      const reason = remap(t, before, after, state, displaced.has(t.id))
       if (reason) return error(reason)
     }
   }
@@ -269,7 +300,8 @@ export function routeIssue(rev: Revision) {
   for (const t of rev.state.trains) {
     const reason = orderError(t.order, t)
     if (reason) return reason
-    if (!t.order.includes(t.next)) return 'Choose the next stop for ' + freight.engines[t.id].name + '.'
+    if (t.order.includes('quay') && rev.service.roads[t.id].stops.quay < 0) return 'Choose the Copper Quay route for the wharf call.'
+    if (!t.order.includes(t.next)) return 'Choose the next stop for ' + engineName(rev.state, t.id) + '.'
   }
   const stops = rev.state.trains.flatMap(t => t.order)
   if (!stops.includes('alder')) return 'Give one train a forest stop at Alderbrook to supply the mill.'

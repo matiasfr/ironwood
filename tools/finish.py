@@ -38,7 +38,7 @@ def waiting_room(out, ridge):
 
 
 def detail(name, voxels, scale):
-    if name not in ("station", "ridge", "open", "van", "mill", "market", "camp", "logs", "lumber"):
+    if name not in ("station", "ridge", "open", "van", "mill", "market", "camp", "logs", "lumber", "quay"):
         return voxels
     out = voxels.copy()
     z, y, x = np.indices(out.shape[:3])
@@ -79,6 +79,12 @@ def detail(name, voxels, scale):
         rgb[roof] = np.clip(rgb[roof] * value[roof, None], 0, 255)
         boards = (z < scale * threshold) & (r > 1.45 * g) & (r < 235) & (z % 4 == 0)
         rgb[boards] = rgb[boards] * 0.86
+    if name == "quay":
+        brick = (r > 1.65 * g) & (z > 4)
+        joints = (z % 3 == 0) | ((x + y + 3 * (z // 3 % 2)) % 7 == 0)
+        rgb[brick & joints] = np.clip(rgb[brick & joints] * 1.19, 0, 255)
+        tin = (z > 38) & (b > r * 1.5) & (y % 6 == 0)
+        rgb[tin] = np.clip(rgb[tin] * 0.76, 0, 255)
     if name in ("logs", "lumber"):
         streak = ((x // 6 + y * 13 + z * 5) % 7 == 0) & (r > 1.18 * g)
         rgb[streak] = rgb[streak] * 0.84

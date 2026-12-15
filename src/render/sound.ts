@@ -1,3 +1,4 @@
+import type { Ledger } from '../sim/ledger.ts'
 import { type Cue, type Session } from '../session/session.ts'
 import { clamp } from '../sim/geometry.ts'
 import { score, type Channel, type SoundName } from './cues.ts'
@@ -17,6 +18,9 @@ export class RailwaySound {
   private lastTie = 0
   private lastPulse = 0
   private lastSound = 0
+  private book?: Ledger
+  private charges = 0
+  private uses = 0
 
   unlock() {
     if (!this.available || this.muted) return
@@ -54,7 +58,9 @@ export class RailwaySound {
       const data = this.noise.getChannelData(0)
       for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1
     }
-    if (this.context?.state === 'suspended') void this.context.resume().catch(() => {})
+    // iOS Safari also reports "interrupted" after a call or app switch.
+    const state: string | undefined = this.context?.state
+    if (this.context && (state === 'suspended' || state === 'interrupted')) void this.context.resume().catch(() => {})
   }
 
   mix() {
@@ -144,7 +150,33 @@ export class RailwaySound {
     if (this.unlocked && !this.muted) this.play(name, gain, rate)
   }
 
+  // Layer each struck enamel in slot order on the bells channel. The
+  // cursors follow a single ledger, even across mute, pause and rewind.
+  private strikes(book: Ledger) {
+    if (book !== this.book) {
+      this.book = book
+      this.charges = this.uses = 0
+    }
+    let mask = 0, exceptional = false
+    while (this.charges < book.entries.length) {
+      const e = book.entries[this.charges++]!
+      if (e.kind !== 'freight' || !e.hits) continue
+      for (const hit of e.hits) mask |= 1 << hit.slot
+      if (e.hits.length > 1 || e.factor >= 18) exceptional = true
+    }
+    if (book.operations) while (this.uses < book.operations.length) mask |= 1 << book.operations[this.uses++]!.slot
+    if (!mask || this.muted || !this.unlocked) return
+    if (!this.context) { this.play('bell', .54, exceptional ? 1.74 : 1.45); return }
+    for (const [i, key] of [659, 831, 988].entries()) if (mask & (1 << i)) {
+      this.note('whistle', i * .09, .4, key, key, .126)
+      this.note('whistle', i * .09, .19, key * 2.01, key * 2, .05)
+    }
+    if (exceptional) this.note('whistle', .27, .59, 1319, 1319, .104)
+  }
+
   update(session: Session, scale: number) {
+    if (session.run) this.strikes(session.run.ledger)
+    else this.book = undefined
     if (this.muted || !this.unlocked || session.phase !== 'running') return
     const moving = session.trains.find(t => t.speed > 0)
     if (!moving) return

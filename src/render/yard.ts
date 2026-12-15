@@ -1,5 +1,7 @@
 import type { Scene, Texture, Vector3 } from 'three'
 import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
+import { company } from '../content/company.ts'
+import { processTicks, transferTicks } from '../sim/company.ts'
 import { currentGoods, forestLevel, type Railway, type Train } from '../sim/day.ts'
 import { clamp } from '../sim/geometry.ts'
 import { wheels } from '../sim/motion.ts'
@@ -13,32 +15,39 @@ import page from '../../assets/baked/freight.json'
 const model = (key: keyof typeof page.models) => readStack(page.models[key], page.size)
 const models = {
   mill: model('mill'), camp: model('camp'), market: model('market'), pine: model('pine'), stone: model('stone'),
-  logs: model('logs'), lumber: model('lumber'),
+  logs: model('logs'), lumber: model('lumber'), quay: model('quay'), barge: model('barge'), folly: model('folly'),
 }
 export const kestrel = {
   ...page.vehicle,
   frames: page.poses.map(i => model(String(i) as keyof typeof page.models)),
 }
+export const monarch = {
+  ...page.rebuild,
+  frames: page.poses.map(i => model(('monarch' + i) as keyof typeof page.models)),
+}
 export type Consist = { id: EngineId; train?: Train; cars: Placement[]; mileage: number }
 const camp = { x: -9.57, y: -1.89, z: .015, yaw: .13 }
+const folly = { x: company.vistas[0].x / 1000, y: company.vistas[0].y / 1000, z: 0, yaw: .15 }
+const quay = { x: 18.74, y: -2.95, z: 0, yaw: 0 }
 const market = { x: 9.58, y: 7.14, z: .015, yaw: -.14 }
 const ground = (x: number, y: number, yaw = 0) => ({ x, y, z: 0, yaw })
 export function works(site: Site) {
   return ground(freight.sites[site].x / 1000, freight.sites[site].y / 1000)
 }
 
-type Rack = 'forest' | 'in' | 'out' | 'town'
+type Rack = 'forest' | 'in' | 'out' | 'town' | 'quay'
 type GoodsYard = { x: number; y: number; scale: number; depth: number; goods: Goods }
 const clearing: GoodsYard = { x: -9.52, y: -3.41, scale: .56, depth: 1, goods: 'logs' }
 const square: GoodsYard = { x: 7.70, y: 6.99, scale: .415, depth: 2, goods: 'lumber' }
 function yards(mill: Placement): Record<Rack, GoodsYard> {
   return {
     forest: clearing, town: square,
+    quay: { x: 16.36, y: -3.12, scale: .46, depth: 2, goods: 'lumber' },
     in: { x: mill.x - 2.41, y: mill.y, scale: .51, depth: 1, goods: 'logs' },
     out: { x: mill.x + 2.41, y: mill.y, scale: .51, depth: 1, goods: 'lumber' },
   }
 }
-const rackKeys: Rack[] = ['forest', 'town', 'in', 'out']
+const rackKeys: Rack[] = ['forest', 'town', 'quay', 'in', 'out']
 type Load = Placement & { scale: number }
 function stackSlot(yard: GoodsYard, i: number): Load {
   const { x, y, goods, scale, depth } = yard
@@ -92,9 +101,9 @@ function rack(b: Blocks, yard: GoodsYard) {
 }
 
 function crane(b: Blocks, key: Rack, yard: GoodsYard, parcel?: Load) {
-  const toward = key !== 'forest' && yard.y < 0 ? 1 : -1
+  const toward = key !== 'forest' && key !== 'quay' && yard.y < 0 ? 1 : -1
   const x = yard.x + (key === 'forest' ? .54 : key === 'town' ? -.28 : 0)
-  const y = yard.y + toward * (key === 'town' ? .91 : key === 'forest' ? .66 : 1.16)
+  const y = yard.y + toward * (key === 'town' || key === 'quay' ? .91 : key === 'forest' ? .66 : 1.16)
   b.block(x, y, 0, .34, .34, .27, 0x45392d)
   b.block(x, y, .27, .21, .21, 1.76, 0x814426)
   b.block(x, y, 1.81, .27, .27, .16, 0xe9a43c)
@@ -128,24 +137,29 @@ export class FreightYard {
   private racks = yards(works('meadow'))
 
   constructor(scene: Scene, tint: Vector3, window: TunnelWindow, texture: Texture) {
-    this.scenery = new LayerBatch(texture, 550, tint)
+    this.scenery = new LayerBatch(texture, 850, tint)
     // Keep the cab and the wagons visible through a mill in the foreground.
     this.scenery.tunnel(window)
-    this.freight = new LayerBatch(texture, 1380, tint, true)
+    this.freight = new LayerBatch(texture, 2048, tint, true)
     scene.add(this.scenery.mesh, this.freight.mesh)
   }
 
   get layers() { return this.scenery.count + this.freight.count }
   dispose() { this.scenery.dispose(); this.freight.dispose() }
 
-  private rebuild(site: Site | undefined, level: number) {
-    const key = (site ?? '-') + level
+  private rebuild(site: Site | undefined, level: number, expanded: boolean) {
+    const key = (site ?? '-') + level + expanded
     if (key === this.drawn) return
     this.drawn = key
     const batch = this.scenery
     batch.count = 0
     batch.stack(models.camp, camp, .88)
     batch.stack(models.market, market, .94)
+    batch.stack(models.folly, folly, .78)
+    if (expanded) {
+      batch.stack(models.quay, quay, .89)
+      batch.stack(models.barge, { x: 18.28, y: .16, z: -.31, yaw: -.045 }, .94)
+    }
     batch.stack(models.pine, ground(-8.11, -1.24, .31), .66 + .04 * level)
     batch.stack(models.pine, ground(-10.84, -1.55, 1.9), .56 + .057 * level)
     batch.stack(models.pine, ground(-7.73, -.38, 1.48), .8)
@@ -160,12 +174,18 @@ export class FreightYard {
   }
 
   draw(s: Railway | undefined, trains: Consist[], b: Blocks, fx: Effects, preview: Site | undefined,
-    progress: number, lowMotion: boolean, evening: number, overview: boolean) {
+    progress: number, lowMotion: boolean, evening: number, overview: boolean, expanded: boolean) {
     this.freight.count = 0
     this.scenery.mesh.visible = !!s
     if (!s) { this.freight.upload(); return }
     const site = preview ?? s.mill
-    this.rebuild(site, forestLevel(s))
+    this.rebuild(site, forestLevel(s), expanded)
+    fx.shadow(folly.x, folly.y, 0, 2.42, 2.08, 0, .59)
+    if (expanded) {
+      fx.shadow(quay.x, quay.y, 0, 4.58, 3.41, 0, .62)
+      fx.glow(quay.x - .11, quay.y - .94, 1.21, 2.36, evening * .85)
+      fx.glow(17.54, -.29, .47, 1.7, evening * .7)
+    }
     fx.shadow(camp.x, camp.y, 0, 3.9, 2.57, camp.yaw, .56)
     fx.shadow(market.x, market.y, 0, 4.62, 3.41, market.yaw, .61)
     if (evening > 0) {
@@ -181,7 +201,7 @@ export class FreightYard {
         b.block(p.x + dx * 1.97, p.y + dy * .84, .02, .113, .83, .084, 0xffde6a)
       }
       if (s.logs.length && s.processing > 0) {
-        const feed = (s.processing + progress) / freight.processTicks
+        const feed = (s.processing + progress) / processTicks(s)
         this.freight.stack(models.logs, { ...p, x: p.x + .79, y: p.y + .72 - feed * .71, z: .81, yaw: Math.PI / 2 }, .61)
         fx.glow(p.x + .78, p.y - 1.09, 1.05, 1.01, .42)
         const turn = lowMotion ? 0 : feed * Math.PI * 4
@@ -190,23 +210,25 @@ export class FreightYard {
     }
     const inventory: Record<Rack, number> = {
       forest: quantity(s.forest), in: quantity(s.logs) - Number(s.processing > 0),
-      out: quantity(s.lumber), town: s.town,
+      out: quantity(s.lumber), town: s.town, quay: s.quayStock,
     }
     const lifting: Partial<Record<Rack, Load>> = {}
     for (const { id, train, cars, mileage } of trains) {
       if (!train || overview) continue
-      if (id === 'kestrel') {
-        const i = wheels(mileage, kestrel.wheelRadius * 1000, kestrel.frames.length)
-        this.freight.stack(kestrel.frames[i]!, cars[0]!)
+      const engine = id === 'kestrel' ? kestrel : s.company.rebuilt ? monarch : undefined
+      if (engine) {
+        const i = wheels(mileage, engine.wheelRadius * 1000, engine.frames.length)
+        this.freight.stack(engine.frames[i]!, cars[0]!)
       }
       let count = quantity(train.cargo)
       const unloading = train.activity === 'unloading'
       if (!lowMotion && (unloading || train.activity === 'loading')) {
-        const key = train.at === 'alder' ? 'forest' : train.at === 'pine' ? 'town' : unloading ? 'in' : 'out'
+        const key = train.at === 'alder' ? 'forest' : train.at === 'pine' ? 'town'
+          : train.at === 'quay' ? 'quay' : unloading ? 'in' : 'out'
         const goods = currentGoods(train)
         const bed = wagonSlot(cars, unloading ? --count : count, goods)
         const stack = stackSlot(this.racks[key], unloading ? inventory[key] : --inventory[key])
-        const u = clamp((s.elapsed - train.since + progress) / freight.transferTicks, 0, 1)
+        const u = clamp((s.elapsed - train.since + progress) / transferTicks(s), 0, 1)
         const load = swing(stack, bed, unloading ? 1 - u : u, train.at === 'mill')
         lifting[key] = load
         this.freight.stack(models[goods], load, load.scale)
@@ -219,6 +241,7 @@ export class FreightYard {
       }
     }
     for (const key of rackKeys) {
+      if (!expanded && key === 'quay') continue
       if (!site && (key === 'in' || key === 'out')) continue
       const yard = this.racks[key]
       rack(b, yard)

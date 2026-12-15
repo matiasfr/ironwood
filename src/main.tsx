@@ -6,6 +6,7 @@ import { Interface } from './ui/interface.tsx'
 import './ui/table.css'
 import './ui/freight.css'
 import './ui/enamel.css'
+import './ui/company.css'
 
 function App() {
   const board = useRef<HTMLCanvasElement>(null)

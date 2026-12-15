@@ -31,7 +31,7 @@ type Staging = {
 export const staging: Record<StationId, Staging> = {
   alderbrook: {
     key: 'alder', away: 1,
-    master: { x: -3.95, y: -4.2, z: deck, yaw: trackward },
+    master: { x: -3.77, y: -4, z: deck, yaw: trackward },
     semaphore: { x: -2.74, y: -4.34, z: 0, yaw: 0 },
     props: [
       ['water_column', { x: -8.52, y: -4.34, z: 0, yaw: trackward }],
@@ -40,7 +40,7 @@ export const staging: Record<StationId, Staging> = {
   },
   pineridge: {
     key: 'pine', away: -1,
-    master: { x: 2.86, y: 6.02, z: deck, yaw: trackward },
+    master: { x: 2.86, y: 6.23, z: deck, yaw: trackward },
     semaphore: { x: 1.83, y: 5.96, z: 0, yaw: Math.PI },
     props: [
       ['flower_baskets', { x: 6.22, y: 6.09, z: deck, yaw: 0 }],
@@ -56,6 +56,16 @@ type Part = (u: number, v: number, z: number, w: number, h: number, depth: numbe
 const liveries = {
   alder: { coat: 0x9c3a26, trim: 0xf0c060, cap: 0x2a2f35, band: 0xd9a441, flag: 0x3f8f4c },
   pine: { coat: 0x2c5f54, trim: 0xf3dfa8, cap: 0x2b3a34, band: 0xb9482d, flag: 0x3f8f4c },
+}
+
+export function masterPlacement(id: StationId, pose: Pose): Placement {
+  const at = staging[id].master
+  // Both baked flag arms extend to the model's right. Signal along the
+  // platform when the arm is outstretched, then step up for the salute.
+  const signalling = pose === 'approach' || pose === 'depart'
+  const forward = pose === 'greet' ? .12 : id === 'pineridge' ? 0 : signalling ? .12 : .06
+  return { ...at, yaw: at.yaw - (signalling ? Math.PI / 4 : 0),
+    x: at.x + Math.cos(at.yaw) * forward, y: at.y + Math.sin(at.yaw) * forward }
 }
 
 function master(part: Part, key: 'alder' | 'pine', pose: Pose, away: number) {
@@ -176,12 +186,14 @@ function sketch(b: Blocks, model: LifeModel, p: Placement, away: number) {
 }
 
 type Cast = { pose: Pose; target: Pose; signal: Signal; held: number; dwell: boolean }
+const freshCast = () => stationIds.map<Cast>(() => ({ pose: 'idle', target: 'idle', signal: 'stop', held: hold, dwell: false }))
+
 export class StationLife {
   // Extra warmth for the Alderbrook and Pine Ridge platform lamps, 0 to 1.
   readonly flare = [0, 0]
   private blocks?: Blocks
   private baked?: { batch: LayerBatch; stacks: Map<LifeModel, Stack> }
-  private cast: Cast[] = stationIds.map(() => ({ pose: 'idle', target: 'idle', signal: 'stop', held: hold, dwell: false }))
+  private cast = freshCast()
   private drawn = ''
   private running = false
   private home = 0
@@ -226,6 +238,13 @@ export class StationLife {
     const key = staging[id].key
     return (['idle', 'approach', 'greet', 'depart'] as const).filter(p => all || p === this.cast[stationIds.indexOf(id)]!.pose)
       .map(p => `master_${key}_${p}` as const)
+  }
+
+  reset() {
+    this.cast = freshCast()
+    this.flare.fill(0)
+    this.home = 0
+    this.running = false
   }
 
   ring(id: StationId) {
@@ -278,10 +297,7 @@ export class StationLife {
     batch.count = 0
     stationIds.forEach((id, i) => {
       const stage = staging[id], actor = this.cast[i]!
-      // Step up to the platform edge for a train, and back for a quiet line.
-      const forward = actor.pose === 'idle' ? 0 : .12
-      const master = { ...stage.master, x: stage.master.x + Math.cos(stage.master.yaw) * forward,
-        y: stage.master.y + Math.sin(stage.master.yaw) * forward }
+      const master = masterPlacement(id, actor.pose)
       const scene: (readonly [LifeModel, Placement])[] = [
         [this.models(id)[0]!, master],
         [actor.signal === 'clear' ? 'semaphore_clear' : 'semaphore_stop', stage.semaphore],

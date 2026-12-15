@@ -1,0 +1,353 @@
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { badges, company, eras, events, hires, type Badge, type EventId } from '../content/company.ts'
+
+import type { Controls } from '../input/controls.ts'
+import type { DecisionPhase, Session } from '../session/session.ts'
+import { eligible, scenic, slots } from '../sim/badges.ts'
+import { eraValue, targetMet } from '../sim/company.ts'
+import { planningError, type Manage } from '../sim/planning.ts'
+import { Crest, Icon, type SymbolName } from './icons.tsx'
+import { Equipment } from './orders.tsx'
+import { cashDelta, money, number, rates } from './working.tsx'
+
+const emblem = (id: Badge) => id === 'junction' ? 'crossing' : id
+const eventMark: Record<EventId, SymbolName> = { fair: 'market', canal: 'logs', roof: 'station', steamship: 'quay' }
+const numerals = ['I', 'II', 'III']
+
+export function Enamel({ id }: { id: Badge }) {
+  return <span class={'enamel-pin ' + badges[id].group} aria-hidden="true"><Icon name={emblem(id)}/></span>
+}
+
+function struck(s: Session, slot: number) {
+  const book = s.run?.ledger
+  if (!book || s.completed) return
+  // Only inspect the tail of the ledger. Even a fast dispatch leaves
+  // time to read a delivery and its successive multiplier stamps.
+  const window = Math.max(24, s.speed * 14)
+  for (let i = book.entries.length - 1; i >= 0; i--) {
+    const d = book.entries[i]!
+    if (s.ticks - d.tick > window) break
+    if (d.kind !== 'freight') continue
+    const hit = d.hits?.find(h => h.slot === slot)
+    if (hit) return { id: d.id, text: hit.cash ? cashDelta(hit.cash) : '×' + hit.factor }
+  }
+  const op = book.operations?.findLast(o => o.slot === slot && s.ticks - o.tick <= window)
+  if (op) return { id: op.engine + op.tick, text: 'On' }
+}
+
+export function BadgeTray({ game }: { game: Controls }) {
+  const s = game.session, strip = s.company.badges
+  const titles = strip.map((id, i) => badges[id].name + (eligible(s.state, s.service, i) && !s.issue ? ' ready' : ' inactive'))
+  return <nav class="badge-tray" aria-label="Company desk">
+    <button class="strip" onClick={() => game.togglePanel('badges')} aria-label="Company badges"
+      title={titles.join(' · ') || 'Free company badges after each day'}>
+      <span class="sr">{titles.join(', ') || 'Three empty badge slots'}</span>
+      {numerals.map((roman, i) => {
+        const id = strip[i], pulse = id && struck(s, i)
+        const ready = !s.issue && eligible(s.state, s.service, i)
+        return <span key={roman} class={'well' + (ready ? ' eligible' : '')} style={{ '--strike': (i * 90) + 'ms' }}>
+          {id ? <><Enamel id={id}/><span class="pip" aria-hidden="true">{ready ? '✓' : '–'}</span>
+            {pulse && <b class="fired" key={pulse.id}>{pulse.text}</b>}</> : <i>{roman}</i>}
+        </span>
+      })}
+    </button>
+    <button class="shop-key" aria-label="Equipment catalogue" title="Equipment catalogue" onClick={() => game.togglePanel('catalogue')}>
+      <Icon name="catalogue" size={21}/><span>Catalogue</span>
+    </button>
+  </nav>
+}
+
+function Charter({ game }: { game: Controls }) {
+  const s = game.session
+  return <>
+    <div class="banner">
+      <Crest/>
+      <div><small>Ironwood Railway · Era {numerals[s.company.era]}</small>
+        <h2 id="decision-title">{s.era.name} · {s.era.year}</h2></div>
+    </div>
+    <div class="charter-body">
+      <p class="mandate">Grow valuation by <strong>{number(s.era.target)}</strong> over <strong>3 days</strong>.</p>
+      <p class="brief">Choose an optional day 3 contract. Only valuation decides survival.</p>
+      <div class="tenders">
+        {s.era.events.map(id => {
+          const event = events[id]
+          return <button class="tender" key={id} aria-label={'Choose ' + event.name} aria-describedby={'event-' + id}
+            onClick={() => { if (s.selectEvent(id)) game.beginPlanning() }}>
+            <span class="tender-head"><Icon name={eventMark[id]} size={25}/>{event.name}</span>
+            <span id={'event-' + id} class="offer-copy">
+              <i>{event.headline}</i><span>{event.objective} on day 3.</span>
+              <strong>{cashDelta(event.reward)} cash <Icon name="chevron" size={14}/></strong>
+            </span>
+          </button>
+        })}
+      </div>
+      <div class="funding"><Icon name="cash" size={19}/>{money(s.state.cash)} to invest
+        <span>·</span><Icon name="pocket" size={20}/>One rewind this era</div>
+    </div>
+  </>
+}
+
+function Draft({ game }: { game: Controls }) {
+  const s = game.session, c = s.company
+  const [pick, choose] = useState<Badge>()
+  const take = (id?: Badge, replace?: number) => {
+    if (s.draft(id, replace)) game.beginPlanning()
+  }
+  return <>
+    <div class="banner"><div><small>{s.era.name} · Day {c.day} of 3 · {money(s.state.cash)} on hand</small>
+      <h2 id="decision-title">{pick ? 'Replace a badge' : 'Choose a free badge'}</h2></div></div>
+    <div class="draft-body">
+      {pick ? <>
+        <p class="brief" role="status">Pin <b>{badges[pick].name}</b> in place of one of these badges.</p>
+        <div class="draft-grid">{c.badges.map((id, i) =>
+          <button class="badge-offer" key={id} aria-label={'Replace ' + badges[id].name} onClick={() => take(pick, i)}>
+            <Enamel id={id}/><strong>{badges[id].name}</strong><small>Slot {numerals[i]}</small>
+            <span>{badges[id].rule}</span>
+          </button>)}</div>
+        <button class="ink-link" onClick={() => choose(undefined)}><Icon name="previous" size={15}/>Back to offers</button>
+      </> : <>
+        <div class="draft-grid">{c.draft.map(id => {
+          const badge = badges[id]
+          return <button class="badge-offer" key={id} aria-label={'Take ' + badge.name} aria-describedby={'draft-' + id}
+            onClick={() => c.badges.length === slots ? choose(id) : take(id)}>
+            <Enamel id={id}/><strong>{badge.name}</strong>
+            <small>{badge.group} · {badge.rarity}</small>
+            <span id={'draft-' + id}>{badge.rule}</span>
+          </button>
+        })}</div>
+        <div class="draft-footer"><span>{c.badges.length === slots ? 'All slots filled · choose a replacement' :
+          'Pin in slot ' + numerals[c.badges.length] + ' · rearrange at the table'}</span>
+          <button class="ink-link" onClick={() => take()}>Skip draft<Icon name="chevron" size={15}/></button></div>
+      </>}
+    </div>
+  </>
+}
+
+function Gazette({ game }: { game: Controls }) {
+  const s = game.session, record = s.records.at(-1)!
+  return <article class="newsprint">
+    <div class="press-line"><span>Special edition</span><span>Willowmere · 1870</span><span>One penny</span></div>
+    <h2 id="decision-title">The Willowmere Gazette</h2>
+    <p class="gazette-lead">Railway reaches Copper Quay</p>
+    <div class="press-columns">
+      <div class="engraving"><Icon name="quay" size={72}/><strong>New freight berth</strong></div>
+      <p>The Pioneer line closed at <b>{number(record.growth)}</b> valuation. Its trains and cargo ride on.
+        The new eastern leaf brings <b>{company.quay.orders} orders</b> a day and a {money(company.quay.premium)} lumber premium at the quay.</p>
+      <p>Chestnut can be rebuilt as the <b>Monarch</b> for {money(company.rebuild.price)}.
+        Choose the longer quay line or keep the short bridge crossing in the catalogue.</p>
+    </div>
+    <div class="news-footer"><b>Industrial target · +{number(s.era.target)}</b>
+      <button class="choice" onClick={() => s.readNews()}>Open the eastern leaf<Icon name="chevron" size={16}/></button></div>
+  </article>
+}
+
+function Restructure({ game }: { game: Controls }) {
+  const s = game.session, short = BigInt(s.era.target) - eraValue(s.state)
+  return <>
+    <div class="banner"><Icon name="contract" size={37}/><div><small>Board of directors · {s.era.year}</small>
+      <h2 id="decision-title">Emergency restructuring</h2></div></div>
+    <div class="charter-body">
+      <p class="mandate">The railway is <strong>{number(short.toString())}</strong> short.</p>
+      <p class="brief">Trade one asset for the campaign’s only extra dispatch. No grant, draft or event this time.</p>
+      <div class="sacrifices">{s.sacrifices.map(item => {
+        const option = item.kind === 'badge' ? 'Surrender ' + badges[item.id as Badge].name :
+          item.kind === 'auction' ? 'Auction Kestrel' : 'Mortgage the railway'
+        return <button key={item.id} class="tender" onClick={() => { if (s.restructure(item.id)) game.beginPlanning() }}>
+          {item.kind === 'badge' ? <Enamel id={item.id as Badge}/> : <Icon name={item.kind === 'auction' ? 'train' : 'cash'}/>}
+          <span><strong>{option}</strong><small>{item.kind === 'badge' ? 'Give up this badge for the run.' :
+            item.kind === 'auction' ? 'Proceeds go to creditors.' : 'Pay ' + money(company.rescueCost) + ' now. Debt is allowed.'}</small></span>
+          <Icon name="chevron" size={14}/>
+        </button>
+      })}</div>
+      <p class="brief">{money(s.state.cash)} on hand · Reach {number(s.era.target)} valuation to survive.</p>
+    </div>
+  </>
+}
+
+function Ending({ game }: { game: Controls }) {
+  const s = game.session, won = s.phase === 'victory'
+  return <>
+    <div class="banner"><Icon name={won ? 'cup' : 'stop'} size={44}/>
+      <div><small>Ironwood Railway · Final accounts</small><h2 id="decision-title">{won ? 'Victory' : 'Defeat'}</h2></div>
+    </div>
+    <div class="charter-body">
+      <p class="mandate">{won ? 'Two eras of profitable rail.' : 'The railway missed its ' + s.era.name + ' target.'}</p>
+      <div class="final-book">{eras.map((era, i) => {
+        const record = s.records.findLast(r => r.era === i)
+        const contract = s.records.find(r => r.era === i && r.event)?.event
+        if (!record) return null
+        return <div key={i}>
+          <div><b>{era.name} · {era.year}</b><strong>{number(record.growth)} / {number(era.target)}</strong></div>
+          <small>{record.rescue ? 'Extra dispatch · ' : ''}{contract && events[contract.id].name}
+            {contract && (contract.reward ? ' · ' + cashDelta(contract.reward) : ' · Reward missed')}</small>
+        </div>
+      })}</div>
+      <p class="final-capital"><b>{number(s.state.valuation)}</b> lifetime valuation · <b>{money(s.state.cash)}</b> cash</p>
+      <div class="news-footer"><small>{s.records.length} dispatches · Replay <code>{s.resultHash}</code></small>
+        <button class="choice" onClick={() => game.restart()}><Icon name="reset" size={18}/>Restart</button></div>
+    </div>
+  </>
+}
+
+export function Decision({ game, phase }: { game: Controls; phase: DecisionPhase }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    d.querySelector('button')?.focus({ preventScroll: true })
+    return () => {
+      // The board is inert until the native modal has been dismissed.
+      d.close()
+      if (game.session.planning) game.canvas.focus({ preventScroll: true })
+    }
+  }, [])
+  return <dialog ref={ref} class={'decision ' + phase} aria-labelledby="decision-title" onCancel={e => e.preventDefault()}>
+    <section>{phase === 'event' ? <Charter game={game}/> : phase === 'draft' ? <Draft game={game}/> :
+      phase === 'newspaper' ? <Gazette game={game}/> : phase === 'rescue' ? <Restructure game={game}/> :
+        <Ending game={game}/>}</section>
+  </dialog>
+}
+
+function Arrangement({ game, editing, commit }: {
+  game: Controls; editing: boolean; commit: (cmd: Manage, notice: string) => boolean
+}) {
+  const s = game.session, c = s.company, contract = events[c.event!]
+  return <>
+    <div class="company-target">
+      <b>{s.era.name} · {c.rescue ? 'Rescue' : 'Day ' + c.day + ' of 3'}</b>
+      <strong>{number(eraValue(s.state).toString())} / {number(s.era.target)} valuation</strong>
+      <span>{targetMet(s.state) ? 'Target reached · play on for extra offers.' :
+        'Extra choice at ' + number(s.era.target * 1.5) + ' · premium at ' + number(s.era.target * 2.5)}</span>
+      {!c.rescue && <span>{contract.name} · {contract.objective} on day 3 for {cashDelta(contract.reward)}.</span>}
+      <span>{s.watch ? '1 rewind' : 'Watch spent'} · {s.rescueAvailable ? '1 rescue' : 'Rescue spent'} · {number(s.state.valuation)} lifetime</span>
+    </div>
+    <h3>Badge order</h3>
+    <p class="fine-print">Triggers run from left to right. A tick means the current plan can qualify.</p>
+    <ol class="pin-list">{numerals.map((roman, i) => {
+      const id = c.badges[i]
+      if (!id) return <li class="vacant" key={i}><b>{roman}</b> Empty · draft a badge at sunrise</li>
+      const ready = !s.issue && eligible(s.state, s.service, i)
+      return <li key={i}>
+        <Enamel id={id}/><div><strong>{badges[id].name}</strong>
+          <small class={ready ? 'is-ready' : 'is-idle'}>{ready ? '✓ Eligible' : '– Inactive'} · {badges[id].group}</small>
+          <span>{badges[id].rule}</span>
+        </div>
+        {editing && c.badges.length > 1 && <div class="pin-tools">{[-1, 1].map(step => {
+          const to = i + step, label = 'Move ' + badges[id].name + (step < 0 ? ' left' : ' right')
+          return <button key={step} disabled={!c.badges[to]} aria-label={label} title={label}
+            onClick={() => commit({ kind: 'swap', from: i, to }, badges[id].name + ' in slot ' + numerals[to] + '.')}>
+            <Icon name={step < 0 ? 'previous' : 'chevron'} size={16}/></button>
+        })}</div>}
+      </li>
+    })}</ol>
+  </>
+}
+
+function Lines({ game, commit }: { game: Controls; commit: (cmd: Manage, notice: string) => boolean }) {
+  const s = game.session, c = s.company, road = s.service?.roads.chestnut
+  const edge = game.alignment, site = s.state.mill, rate = site && rates(site)
+  const sights = road && scenic(road)
+  if (!s.routes.length) return null
+  return <>
+    <h3>Survey the line</h3>
+    {c.era === 1 && <>
+      <div class="route-book">{s.routes.map((r, choice) => {
+        const port = r.edges.includes('wharf'), label = port ? 'Copper Quay' : 'Brook bridge'
+        return <button key={choice} aria-pressed={s.choice === choice} class="tender"
+          onClick={() => { if (choice !== s.choice) commit({ kind: 'route', choice }, label + ' selected.') }}>
+          <Icon name={port ? 'quay' : 'bend'} size={19}/><b>{label}</b>
+          <span>{(r.length / 1000).toFixed(1)} m</span>
+          {s.choice === choice && <Icon name="check" size={16}/>}
+        </button>
+      })}</div>
+      <p class="fine-print">{rate && 'Lumber pays ' + money(rate.lumber) + ' in town or ' + money(rate.quay) +
+        ' at the quay. '}The quay line adds a call before Pine Ridge. Cargo already aboard keeps its destination.</p>
+    </>}
+    <p class="fine-print">{sights ? 'Both sights on the line.' : 'The inland curve passes Copper Folly and Willowmere Lake.'}{' '}
+      {c.badges.includes('scenic') ? 'Scenic Route multiplies qualifying profit by 9.' : 'Look for Scenic Route in the draft.'}</p>
+    {edge ? <div class="route-book">
+      <button class="tender" aria-label="Preview direct line" disabled={edge.bend === 0} onClick={() => game.previewLine(false)}>
+        <Icon name="build" size={19}/>Direct line{!edge.bend && <Icon name="check" size={15}/>}</button>
+      <button class="tender" aria-label="Preview scenic curve" disabled={sights} onClick={() => game.previewLine(true)}>
+        <Icon name="scenic" size={19}/>Scenic curve{sights && <Icon name="check" size={15}/>}</button>
+    </div> : <p class="fine-print">Use Adjust on the gap between Alderbrook and the meadow to change the curve.</p>}
+  </>
+}
+
+export function CompanyBook({ game, panel }: { game: Controls; panel: 'catalogue' | 'badges' }) {
+  const s = game.session, c = s.company
+  const [note, say] = useState('')
+  const editing = s.planning && !game.site && !game.editor.pending
+  const shop = panel === 'catalogue'
+  const [page, open] = useState('Stock')
+  const commit = (cmd: Manage, notice: string) => {
+    const error = s.commit(cmd)
+    if (!error) { game.editor.note = ''; game.offer = false }
+    say(error ?? notice)
+    return !error
+  }
+  const rebuild = { kind: 'rebuild', buy: !c.rebuilt } as const
+  const reroll = { kind: 'reroll' } as const
+  const cost = company.rebuild.price
+  return <div class="company-book">
+    <div class="ledger-strip">
+      {shop && <nav class="book-tabs" aria-label="Catalogue pages">
+        {['Stock', 'Hires', ...(editing && s.routes.length ? ['Routes'] : [])].map(key =>
+          <button key={key} aria-pressed={key === page} onClick={() => { open(key); say('') }}>{key}</button>)}
+      </nav>}
+      <span><Icon name="cash" size={19}/><b>{money(s.state.cash)}</b> cash</span>
+      {editing && note && <p class="book-note" role="status">{note}</p>}
+      <button class="ink-link" aria-label={shop ? 'Company badges' : 'Catalogue'} onClick={() => game.togglePanel(shop ? 'badges' : 'catalogue')}>
+        <Icon name={shop ? 'master' : 'catalogue'} size={18}/>{shop ? <span><span class="book-owner">Company </span>badges</span> : 'Catalogue'}<Icon name="chevron" size={13}/>
+      </button>
+    </div>
+    {!editing && <p class="book-note" role="status">{s.planning ?
+      'Confirm or cancel the current edit to make changes.' : 'The books reopen at sunrise.'}</p>}
+    {!shop && <Arrangement game={game} editing={editing} commit={commit}/>}
+    {editing && !shop && c.badges.includes('scenic') && <Lines game={game} commit={commit}/>}
+    {shop && <>
+      <div class="book-pages">
+      <section class={'stock-page' + (page === 'Stock' ? ' current' : '')}>
+      <h3>Rolling stock</h3>
+      {editing && <Equipment game={game} commit={commit} select={id => game.selectTrain(id)}/>}
+      {!editing && <p class="fine-print">View the manifest for the fleet and its cargo.</p>}
+      {c.era === 0 ? <p class="fine-print"><b>Coming in 1870</b> · Keep {money(cost)} for the Monarch rebuild.</p> :
+        <div class="rebuild">
+        <div><Icon name="train"/><b>Monarch rebuild</b></div>
+        <span>Refit Chestnut for the rest of the run · {company.rebuild.speed / 1000} m/s · {money(company.rebuild.costPerM)}/m.</span>
+        {s.revision.owned.rebuilt ? <b>In service</b> : editing &&
+          <button class="choice" disabled={!!planningError(s.revision, rebuild)}
+            onClick={() => commit(rebuild, c.rebuilt ? 'Rebuild refunded.' : 'Monarch in service.')}>
+            {c.rebuilt ? 'Refund rebuild' : 'Rebuild Chestnut'} · {money(cost)}
+          </button>}
+      </div>}
+      </section>
+      <section class={'hires-page' + (page === 'Hires' ? ' current' : '')}>
+      <h3>For hire · one day</h3>
+      <p class="fine-print">One per day. Full refund before dispatch. New stock daily.
+        {c.stretch > 0 && <b> {c.stretch === 2 ? 'Extra choice + patent.' : 'Extra choice unlocked.'}</b>}</p>
+      <div class="hire-stock">{c.offers.map(id => {
+        const offer = hires[id], hired = c.hire === id, cmd = { kind: 'hire', item: id, buy: !hired } as const
+        return <button key={id} class={'tender' + (id === 'patent' ? ' premium' : '')}
+          aria-pressed={hired} disabled={!editing || !!planningError(s.revision, cmd)}
+          onClick={() => commit(cmd, offer.name + (hired ? ' returned.' : ' hired.'))}>
+          <strong>{offer.name}</strong><b>{hired ? 'Return' : 'Hire'} · {money(offer.price)}</b>
+          <span>{offer.rule}</span>
+        </button>
+      })}</div>
+      {editing && <button class="ink-link reroll" disabled={!!planningError(s.revision, reroll)}
+        onClick={() => commit(reroll, 'New stock arrived.')}>
+        <Icon name="reset" size={17}/>Reroll hires · {money(company.reroll)}
+      </button>}
+      </section>
+      {editing && s.routes.length > 0 && <section class={'lines-page' + (page === 'Routes' ? ' current' : '')}>
+        <Lines game={game} commit={commit}/>
+      </section>}
+      </div>
+    </>}
+    <div class="actions">
+      <button class="ink-link" onClick={() => game.togglePanel('orders')}><Icon name="train" size={17}/>{s.planning ? 'Train orders' : 'Manifest'}</button>
+      <button class="choice" onClick={() => game.togglePanel()}>Back to table</button>
+    </div>
+  </div>
+}

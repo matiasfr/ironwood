@@ -91,6 +91,38 @@ def meadow():
     return layers
 
 
+def east_leaf():
+    # Eight metres, same pitch and waterline as the original table. The
+    # brook widens to a paved basin behind the brick exchange.
+    rng = np.random.default_rng(1870)
+    h, w = 296, 128
+    j, i = np.indices((h, w))
+    x, y = (i + .5) / 16, (h / 2 - j - .5) / 16
+    patch, small, speck = [noise(rng, h, w, k) for k in (21, 4, 1)]
+    tone = patch * .78 + small * .29 + speck * .23 - np.maximum(0., abs(y) - 8)
+    grass = palette('577c48', '759651', '98aa5c', 'adba60', 'b9c263')
+    ground = grass[np.digitize(tone, [-1.23, -.5, .26, .85])]
+    quayside = (x < 5.4) & (abs(y) < 4.51)
+    joint = (j % 4 == 0) | ((i + j // 4 % 2 * 3) % 7 == 0)
+    paving = palette('746150', '927860', 'ae9476', 'c7ac85', 'd7bb94')
+    stone = np.digitize(patch * .65 + .4 * small + .23 * speck - joint * .68, [-1.2, -.53, .15, .74])
+    ground[quayside] = paving[stone[quayside]]
+    bank = abs(y - .19) - .72 - np.clip(x * .54, 0, .64) + .036 * small
+    water = palette('286673', '32848c', '479d9c', '6fb7ad', '9cd5bd')
+    surface = water[np.digitize(bank + .13 * patch + .1 * small, [-1.03, -.73, -.41, -.18])]
+    for _ in range(138):
+        row, col = rng.integers([1, 1], [h - 1, w - 6])
+        surface[row, col:col+rng.integers(1, 6)] = rgba(rng.choice(('8dd6c7', '66bfc3', 'e0eccf')))
+    layers = np.zeros((5, h, w, 4), np.uint8)
+    layers[0] = surface
+    layers[0, bank > .58] = 0
+    for z, colour in enumerate(('574538', '895f42', 'ba8854'), start=1):
+        layers[z, (bank >= .04 * (z - 1)) & (bank <= .65)] = rgba(colour)
+    layers[4, bank >= .12] = ground[bank >= .12]
+    layers[4, (bank >= .12) & (bank < .31)] = rgba('deb47e')
+    return layers
+
+
 def wood(output: Path):
     rng = np.random.default_rng(1849)
     h, w = 80, 1024
@@ -108,6 +140,7 @@ def landscape(Page, output):
 
     terrain = Page(1000)
     terrain.add("meadow", meadow(), 16, pivot=[248, 148, 4.75])
+    terrain.add("leaf", east_leaf(), 16, pivot=[64, 148, 4.75])
     terrain.save("terrain")
     wood(output)
     decor = Page(1024)

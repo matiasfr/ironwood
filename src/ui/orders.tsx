@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
-import { freight, order, stopNames, type EngineId, type Stop } from '../content/freight.ts'
+import { performanceFor } from '../sim/company.ts'
+import { engineName, freight, order, stopNames, type EngineId, type Stop } from '../content/freight.ts'
 import type { Controls } from '../input/controls.ts'
 import { trainStatus } from '../session/journey.ts'
 import { capacity, expected, orderError, upkeep } from '../sim/day.ts'
@@ -8,12 +9,43 @@ import { planningError, salePrice, type Manage } from '../sim/planning.ts'
 import { Icon } from './icons.tsx'
 import { money, rates, stopIcon, stopDetails } from './working.tsx'
 
+export function Equipment({ game, commit, select }: {
+  game: Controls; commit: (cmd: Manage, notice: string) => boolean; select: (id: EngineId) => void
+}) {
+  const s = game.session, state = s.state
+  const roster = (kind: 'engine' | 'wagon') => {
+    const wagon = kind === 'wagon', buy = wagon ? state.trains[0]!.wagons === 1 : state.trains.length === 1
+    const value = wagon ? freight.wagonPrice : freight.enginePrice
+    const sale = salePrice(s.revision, kind)
+    const label = (buy ? (wagon ? 'Buy ' : 'Commission ') : sale === value ? 'Refund ' : 'Sell ') + (wagon ? 'wagon' : 'Kestrel')
+    const cmd = { kind, buy } as const
+    const error = planningError(s.revision, cmd)
+    const detail = wagon
+      ? engineName(state, 'chestnut') + ' · +' + freight.wagonCapacity + ' bundles per load · same ' + money(performanceFor(state, state.trains[0]!).costPerM) + '/m'
+      : 'Opposing engine · ' + money(freight.engines.kestrel.costPerM) + '/m · may wait at bridge & tunnel · includes passing tracks'
+    return <div class="equipment">
+      <button class="purchase choice" disabled={!!error} aria-describedby={kind + '-info'}
+        onClick={() => {
+          const action = buy ? ' added.' : sale === value ? ' refunded.' : ' sold.'
+          const result = commit(cmd, (wagon ? 'Wagon' : 'Kestrel') + action)
+          if (result) select(!wagon && buy ? 'kestrel' : 'chestnut')
+        }}>
+        <Icon name={wagon ? 'wagon' : 'train'} size={20}/><span>{label}</span><b>{buy ? money(value) : '+' + money(sale)}</b>
+      </button>
+      <small id={kind + '-info'}>{error ?? (buy ? detail : sale === value ? 'Full planning refund' : freight.resalePercent + '% resale · rounded down')}</small>
+    </div>
+  }
+  return <div class="purchases">{roster('wagon')}{roster('engine')}</div>
+}
+
 export function Orders({ game }: { game: Controls }) {
   const s = game.session, state = s.state
   const [selected, select] = useState<EngineId>(game.selected.id)
   const [message, say] = useState('')
   const t = state.trains.find(t => t.id === selected) ?? state.trains[0]!
-  const engine = freight.engines[t.id], site = state.mill
+  const engine = { name: engineName(state, t.id), ...performanceFor(state, t) }, site = state.mill
+  const quay = t.id === 'chestnut' && s.routes[s.choice]?.edges.includes('wharf')
+  const available: readonly Stop[] = quay ? [...order, 'quay'] : order
   const rate = site && rates(site)
   const editing = s.planning && !game.editor.pending && !game.site
   const commit = (cmd: Manage, notice: string) => {
@@ -32,28 +64,6 @@ export function Orders({ game }: { game: Controls }) {
     stops.splice(i + step, 0, item!)
     reorder(stops)
   }
-  const roster = (kind: 'engine' | 'wagon') => {
-    const wagon = kind === 'wagon', buy = wagon ? state.trains[0]!.wagons === 1 : state.trains.length === 1
-    const value = wagon ? freight.wagonPrice : freight.enginePrice
-    const sale = salePrice(s.revision, kind)
-    const label = (buy ? (wagon ? 'Buy ' : 'Commission ') : sale === value ? 'Refund ' : 'Sell ') + (wagon ? 'wagon' : 'Kestrel')
-    const cmd = { kind, buy } as const
-    const error = planningError(s.revision, cmd)
-    const detail = wagon
-      ? 'Chestnut · +' + freight.wagonCapacity + ' bundles per load · same ' + money(freight.engines.chestnut.costPerM) + '/m'
-      : 'Opposing engine · ' + money(freight.engines.kestrel.costPerM) + '/m · shares bridge & tunnel · includes passing tracks'
-    return <div class="equipment">
-      <button class="purchase choice" disabled={!!error} aria-describedby={kind + '-info'}
-        onClick={() => {
-          const action = buy ? ' added.' : sale === value ? ' refunded.' : ' sold.'
-          const result = commit(cmd, (wagon ? 'Wagon' : 'Kestrel') + action)
-          if (result) select(!wagon && buy ? 'kestrel' : 'chestnut')
-        }}>
-        <Icon name={wagon ? 'wagon' : 'train'} size={20}/><span>{label}</span><b>{buy ? money(value) : '+' + money(sale)}</b>
-      </button>
-      <small id={kind + '-info'}>{error ?? (buy ? detail : sale === value ? 'Full planning refund' : freight.resalePercent + '% resale · rounded down')}</small>
-    </div>
-  }
   return <div class="order-book">
     <div class="ledger-strip">
       <span><Icon name="cash" size={17}/> Cash <b>{money(state.cash)}</b></span>
@@ -62,7 +72,7 @@ export function Orders({ game }: { game: Controls }) {
     <div class="fleet" aria-label="Locomotives">
       {state.trains.map(train => <button key={train.id} class={train.id} aria-pressed={train.id === t.id}
         onClick={() => { select(train.id); say('') }}>
-        <Icon name="train" size={22}/>{freight.engines[train.id].name}
+        <Icon name="train" size={22}/>{engineName(state, train.id)}
       </button>)}
       <button class="follow-engine" title={'Follow ' + engine.name} aria-label={'Follow ' + engine.name + ' on table'}
         onClick={() => {
@@ -99,29 +109,31 @@ export function Orders({ game }: { game: Controls }) {
         </li>
       })}
     </ol>
-    {editing && order.filter(k => !t.order.includes(k)).map(k =>
+    {editing && available.filter(k => !t.order.includes(k)).map(k =>
       <button key={k} class="restore-stop" onClick={() => reorder([...t.order, k])}><Icon name="plus" size={16}/>Add {stopNames[k]}</button>)}
-    <p class="order-help">{t.id === 'chestnut' ? 'Runs toward Brook bridge.' : 'Runs toward Hollow Hill.'}{' '}
+    <p class="order-help">{quay ? 'Runs via Copper Quay.' : t.id === 'chestnut' ? 'Runs toward Brook bridge.' : 'Runs toward Hollow Hill.'}{' '}
       Calls repeat in order. {t.cargo.length ? 'Loaded cargo keeps its destination.' : 'Passing an unscheduled stop leaves cargo aboard.'}</p>
-    {editing && <div class="purchases">{roster('wagon')}{roster('engine')}</div>}
+    {editing && <Equipment game={game} commit={commit} select={select}/>}
     <div class={'order-message' + (s.issue && s.planning ? ' blocked' : '')} role="status">
       <Icon name={s.issue && s.planning ? 'stop' : 'check'} size={17}/>
       <span>{s.planning && !editing ? 'Confirm or cancel the table edit to change orders.' : s.planning
         ? s.issue ?? (message || 'Route ready · Orders take effect at sunrise.')
         : 'Orders are fixed until sunset.'}</span>
     </div>
-    <div class="stocklist">
-      {order.map(k => <span key={k}><Icon name={stopIcon[k]} size={20}/>
+    <div class={'stocklist' + (state.company.era ? ' industrial' : '')}>
+      {order.concat(state.company.era ? ['quay'] : []).map(k => <span key={k}><Icon name={stopIcon[k]} size={20}/>
         <b>{k === 'mill' ? site ? freight.sites[site].name : 'Mill needed' : stopNames[k]}</b>
         <small>{stopDetails(s, k)}</small>
       </span>)}
     </div>
     <p class="order-help">{rate ? 'Mill pays ' + money(rate.logs) + ' per log. Town pays ' + money(rate.lumber) +
       ' per bundle of lumber including the chain bonus.' : 'Place the mill to see the freight rates.'}{' '}
+      {rate && !!state.company.era && 'Copper Quay pays ' + money(rate.quay) + ' per bundle. '}
       {editing ? 'New purchases refund in full until dispatch.' : ''}</p>
     <div class="actions">
       {editing && <button class="ink-link" onClick={() => { game.togglePanel(); game.siteMill() }}>
         <Icon name="mill" size={17}/>{site ? 'Move sawmill' : 'Site the mill'}</button>}
+      {editing && <button class="ink-link" onClick={() => game.togglePanel('catalogue')}><Icon name="catalogue" size={17}/>Catalogue</button>}
       <button class="choice" onClick={() => game.togglePanel()}>{editing ? 'Done' : 'Back to table'}</button>
     </div>
   </div>

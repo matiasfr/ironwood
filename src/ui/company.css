@@ -1,0 +1,402 @@
+/* Three recessed pin wells and the quarter-bound catalogue share a short
+   walnut bar. The whole strip is one generous hit target at every scale. */
+.badge-tray {
+  position: absolute; z-index: 1; top: calc(var(--top) + 67px); right: calc(var(--right) + 4px);
+  display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 10px;
+  border: 1px solid #38210f; color: #ffe4aa; font-size: min(1em, 15px);
+  background: linear-gradient(#af642216, #391a0d40), url('../../assets/baked/walnut.png') center / auto 100%;
+  box-shadow: inset 0 1px #ffde9a9e, inset 0 -3px #502913, inset 0 0 0 2px #a96e36, 0 3px 0 #2c1c11, 0 6px 14px #200e0690
+}
+.strip, .shop-key { min-height: 44px; min-width: 44px; gap: 5px; border-radius: 7px; padding: 2px }
+.well, .enamel-pin {
+  display: inline-grid; place-items: center; flex: none; position: relative; width: 40px; height: 40px; border-radius: 50%;
+  color: #e2be89; background: #3e2214b8; box-shadow: inset 0 2px 5px #1a0e06, 0 1px #ffdd9480, 0 -1px #2b100a
+}
+.well i { font: bold 14px Georgia,serif; opacity: .68; text-shadow: 0 1px #1c1109 }
+.enamel-pin {
+  --glaze: linear-gradient(145deg,#b14d31,#812f1d 55%,#54231e);
+  width: 36px; height: 36px; color: #ffe6ae; border: 2px solid transparent;
+  background: var(--sheen) padding-box, var(--glaze) padding-box, var(--brass) border-box;
+  box-shadow: inset 0 0 0 1px #382215, inset 0 -3px 4px #34190938, 0 2px 2px #281204a8
+}
+.enamel-pin.Engineering { --glaze: linear-gradient(145deg,#397181,#1c4b61 55%,#102c43) }
+.enamel-pin.Economic { --glaze: linear-gradient(145deg,#3c785e,#215541 55%,#0d3429) }
+.enamel-pin svg { width: 64%; height: 64%; filter: drop-shadow(0 1px #32180ba3) }
+.enamel-pin::after { content: ''; position: absolute; inset: 2px; border: 1px solid #ffdf8e69; border-radius: 50% }
+.pip {
+  display: grid; place-items: center; position: absolute; bottom: -1px; right: -2px; background: #4a2718;
+  color: #ffcf84; border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; font: bold 12px/1 Arial,sans-serif
+}
+.eligible .pip { color: #fff2c3; background: #176341 }
+.well:has(.enamel-pin):not(.eligible) .enamel-pin { filter: saturate(.35) brightness(.79) }
+.shop-key { padding: 0 9px; color: #ffe3a8; font-weight: bold; font-family: Georgia,serif;
+  background: var(--sheen),var(--enamel); border: 1px solid #311b0e; box-shadow: inset 0 0 0 1px #bd8a4f, 0 2px #241207 }
+.shop-key:active, .strip:active { transform: translateY(1px) }
+.shop-key:hover, .strip:hover { filter: brightness(1.18) }
+.fired { position: absolute; top: calc(100% + 5px); min-width: 32px; font-size: 13px; line-height: 1.65;
+  background: var(--brass); color: #381e0e; padding: 0 4px; border-radius: 4px; box-shadow: 0 1px 0 1px #4b2a15;
+  pointer-events: none; animation: strike .42s var(--strike) both }
+.well:has(.fired) .enamel-pin { box-shadow: 0 0 9px 3px #ffd96b, inset 0 0 0 1px #fff3bf }
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduced) .well:has(.fired) .enamel-pin { animation: pin-light .52s var(--strike) backwards }
+}
+@keyframes pin-light {
+  0% { box-shadow: none }
+  40% { box-shadow: 0 0 11px 4px #ffeeaa, inset 0 0 12px #fff0ac; transform: translateY(-2px) }
+}
+@keyframes strike {
+  0% { transform: translateY(-6px) scale(.84); opacity: 0 }
+  50% { transform: translateY(1px) scale(1.1); opacity: 1 }
+}
+.accounts .worth { position: relative; min-width: 99px; padding-bottom: 4px }
+.accounts .worth small { white-space: nowrap; font-variant-numeric: tabular-nums }
+.accounts .worth.passed b { color: #95ebbd }
+.meter { display: block; position: absolute; height: 4px; bottom: -2px; left: 0; right: 0; border-radius: 4px; overflow: hidden;
+  background: #101c18; box-shadow: 0 1px #c8ac693d }
+.meter span { display: block; height: 100%; background: var(--brass); transition: width .25s ease-out }
+.passed .meter span { background: linear-gradient(#a6f1ac,#539560) }
+.landmark { position: absolute; display: inline-flex; gap: 5px; align-items: center; color: #4d2d14;
+  background: #ffefbd; border-radius: 4px; border: 1px solid #935226; box-shadow: 0 2px 3px #130d0b6b;
+  padding: 3px 6px; text-transform: uppercase; font: bold 10px Georgia,serif; letter-spacing: .06em; pointer-events: none }
+.landmark.quay { background: #264b56; color: #fff1c7; border-color: #eab761 }
+.payment b { color: #ffe18e; white-space: nowrap }
+
+/* Letterpress company papers. No controls depend on hover or on motion. */
+dialog.decision { width: min(684px,94vw); max-height: 94dvh; max-width: 96vw; text-align: center;
+  color: #3e2b1c; border-radius: 10px; overflow-y: auto; scrollbar-width: thin; font-size: min(1em, 19px) }
+.decision::backdrop { background: radial-gradient(ellipse,#30180845,#221008a1); backdrop-filter: blur(2px) }
+.decision > section {
+  background: radial-gradient(100% 70% at 25% 9%, #fffaeddb, transparent),
+    repeating-linear-gradient(1deg,#8f56220a 0 1px,transparent 1px 4px),linear-gradient(113deg,#efdbab,#fff2cc 48%,#f1daaa);
+  box-shadow: inset 0 0 0 6px #fff1c74d, inset 0 0 0 7px #b28749, inset 0 0 0 9px #fff5ce,inset 0 0 0 10px #c69e65
+}
+.banner {
+  position: relative; display: flex; justify-content: center; align-items: center; gap: 18px; padding: 22px 24px 25px;
+  color: #ebc277; text-shadow: 0 2px #061b16;
+  background: var(--rivet) 6px center/22px 22px no-repeat, var(--rivet) calc(100% - 6px) center/22px 22px no-repeat,
+    var(--sheen),var(--enamel);
+  box-shadow: inset 0 -3px #e3b96d,inset 0 -6px #142f2c,inset 0 -7px #ac7f3b,0 3px 5px #2a1a0e42
+}
+.banner .crest { width: 68px }
+.banner h2 { font: bold 2.12em/1.14 Georgia,serif; margin-top: 4px; letter-spacing: .012em }
+.banner small, .badge-offer small, .press-line { font: bold .72em/1.23 'Trebuchet MS',sans-serif;
+  text-transform: uppercase; letter-spacing: .14em }
+.charter-body, .draft-body { padding: 23px 29px 25px }
+.mandate { font: 1.36em/1.29 Georgia,serif; margin: 0; color: #2e4031 }
+.mandate strong { color: #86361f }
+.brief { margin: .52em 0 1.18em; line-height: 1.35; font-size: .97em; color: #694b2e }
+.tenders, .draft-grid, .route-book, .hire-stock { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px }
+.tender, .badge-offer {
+  display: flex; flex-direction: column; justify-content: start; min-width: 44px; min-height: 44px;
+  background: linear-gradient(128deg,#fffae9,#f5e4bc); border: 1px solid #936e36; border-radius: 7px;
+  box-shadow: inset 0 0 0 3px #fff3d1, inset 0 0 0 4px #caa771, 0 2px #8d5c32, 0 4px 5px #8e5a3233;
+  color: #442b15; padding: 16px 14px; gap: .6em
+}
+.tender:hover:not(:disabled), .badge-offer:hover, .pin-tools button:hover { background: #fff6d8; border-color: #64401f }
+.tender:active:not(:disabled), .badge-offer:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px #e1bd76 }
+.decision button:focus-visible, .pin-tools button:focus-visible { outline: 3px solid #1f6a67; outline-offset: 2px }
+.tender-head, .offer-copy strong, .funding, .news-footer, .draft-footer { display: flex; align-items: center; gap: .5em }
+.tender-head { width: 100%; font: bold 1.2em/1.16 Georgia,serif; justify-content: center; color: #244739;
+  padding-bottom: .55em; border-bottom: 3px double #ae8958 }
+.offer-copy { display: flex; flex-direction: column; gap: .5em; flex: 1; align-items: center }
+.offer-copy i { font: italic .98em/1.3 Georgia,serif; color: #724d2b }
+.offer-copy strong { margin-top: auto; color: #85371f; font-weight: bold }
+.funding { margin-top: 1.25em; justify-content: center; font-size: .93em; font-weight: bold; color: #623d20 }
+.funding span { margin: 0 .6em }
+.decision.draft { width: min(868px,96vw) }
+.draft-grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+.badge-offer { padding: 22px 15px 20px; font-size: .99em; line-height: 1.42 }
+.badge-offer .enamel-pin { width: 74px; height: 74px; border-width: 4px;
+  box-shadow: 0 0 0 1px #784616, 0 4px 0 #82552d,0 8px 10px #70472854,inset 0 0 0 2px #371d11 }
+.badge-offer strong { margin-top: 7px; font: bold 1.28em/1.17 Georgia,serif; color: #203d33 }
+.badge-offer small { letter-spacing: .045em; color: #874425 }
+.badge-offer > span:last-child { padding-top: .64em; border-top: 3px double #c7a572; width: 100% }
+.draft-footer, .news-footer { margin-top: 1.1em; justify-content: space-between; gap: 1em; font-weight: bold; color: #553d25 }
+.draft-footer { font-size: .95em }
+.draft-footer button { flex-shrink: 0; color: #295848 }
+.news-footer .choice { margin-top: 0; gap: .5em }
+.decision.newspaper { width: min(824px,95vw); border-radius: 2px }
+.newsprint { padding: 28px 32px 30px; color: #352c1c }
+.press-line { display: flex; justify-content: space-between; padding: 0 0 9px; border-bottom: 4px double }
+.newsprint h2 { color: inherit; font: 900 2.72em/1 Georgia,serif; padding: 11px 0 12px;
+  border-bottom: 5px double; letter-spacing: -.04em }
+.gazette-lead { margin: .56em 0; text-transform: uppercase; font: bold 1.68em/1.12 Georgia,serif; letter-spacing: .023em }
+.press-columns { display: grid; grid-template-columns: .78fr 1fr 1fr; border-block: 1px solid; padding: .82em 0; gap: 1em }
+.press-columns p { font: 1.05em/1.38 Georgia,serif; margin: 0; text-align: left; padding-left: 1em; border-left: 1px solid #927955 }
+.engraving { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .55em;
+  background: repeating-linear-gradient(120deg,#50351713 0 1px,#0000 1px 4px); color: #423524; border: 3px double #6f593b }
+.engraving strong { font: bold italic 1em Georgia,serif }
+.rescue .banner, .defeat .banner { background: var(--sheen),linear-gradient(145deg,#813b26,#4e2115) }
+.sacrifices { display: grid; gap: 9px }
+.sacrifices .tender { flex-direction: row; text-align: left; padding: 10px 16px; gap: 14px }
+.sacrifices .tender > span:not(.enamel-pin) { display: grid; margin-right: auto }
+.sacrifices + p { margin: 1em 0 0 }
+.final-book { margin: 1.25em 0; border-block: 3px double #91693c; text-align: left }
+.final-book > div { padding: .9em .5em; display: grid; gap: .32em }
+.final-book > div + div { border-top: 1px dashed #906838 }
+.final-book div div { display: flex; justify-content: space-between; color: #224538; font: bold 1.13em Georgia,serif }
+.final-book small { color: #63431f }
+.final-capital { font-size: 1.09em }
+.final-capital b { color: #803720 }
+.news-footer code { font-size: .98em }
+
+/* Catalogue, pin index and the larger settlement book. */
+dialog.catalogue, dialog.badges { width: min(630px,96vw); max-height: calc(100dvh - 26px) }
+.company-book { font-size: min(1em, 18px); font-variant-numeric: tabular-nums }
+.company-book .ledger-strip { padding: 0 0 4px; font-size: .98em; flex-wrap: wrap; column-gap: .5em }
+.company-book .ledger-strip .book-note { font-size: .88em; margin: 0; padding: .44em .7em }
+.company-book .ink-link { color: #294c3d }
+.company-book h3 { margin: .8em 0 .5em; font-size: 1.18em }
+.company-book .fine-print, .book-note { line-height: 1.32; font-size: .92em; margin: .6em 0; color: #633d20 }
+.book-note { padding: .6em; background-color: #34684e18; border-left: 3px solid #99633c }
+.company-target { display: grid; gap: .27em; padding: .9em 0; border-bottom: 1px solid var(--rule) }
+.company-target strong { font: bold 1.23em Georgia,serif }
+.company-target span { font-size: .94em }
+.pin-list { margin: 0; padding: 0; list-style: none }
+.pin-list li { display: flex; align-items: center; padding: 10px 1px; border-bottom: 1px dotted var(--rule); gap: 14px }
+.pin-list .enamel-pin, .pin-list .vacant b { width: 48px; height: 48px; text-align: center; flex-shrink: 0 }
+.pin-list .vacant { color: #725739 }
+.pin-list .vacant b { display: grid; place-items: center; border: 3px double #bf9d64; border-radius: 50%; font-family: Georgia,serif }
+.pin-list li > div:first-of-type { display: grid; gap: 3px; line-height: 1.32; margin-right: auto; font-size: .95em }
+.pin-list strong { font: bold 1.16em Georgia,serif }
+.pin-list small { font-weight: bold; font-size: .84em }
+.is-ready { color: #28612e }
+.is-idle { color: #923f26 }
+.pin-tools { display: flex; gap: 5px }
+.pin-tools button { width: 44px; height: 44px; border-radius: 5px; border: 1px solid #987447; background: #fff6de70 }
+.company-book .actions { padding-top: 1em }
+.company-book .tender { flex-direction: row; align-items: center; justify-content: center; gap: .45em; padding: .68em; font-weight: bold }
+.company-book .tender[aria-pressed=true] { background: var(--sheen), var(--enamel); color: #ffeac1; box-shadow: inset 0 0 0 2px #d7ad68,0 2px #4f3018 }
+.company-book .tender:disabled { opacity: .69 }
+.route-book,.hire-stock { gap: .76em }
+.route-book .tender { font-size: .95em }
+.route-book span { font-family: Georgia,serif }
+.hire-stock .tender { display: grid; grid-template-columns: 1fr auto; text-align: left; padding: 13px; align-content: start }
+.hire-stock strong { font: bold 1.06em Georgia,serif }
+.hire-stock b { font-size: .88em }
+.hire-stock span { grid-column: 1/-1; font-weight: normal; font-size: .9em }
+.hire-stock .premium { outline: 2px solid #cc8533 }
+.reroll { margin-top: 8px }
+.rebuild { display: grid; grid-template-columns: 1fr auto; margin-top: 14px; padding: .76em; gap: .38em 1em;
+  border-block: 3px double var(--rule); background-color: #94612713; align-items: center }
+.rebuild div { display: flex; align-items: center; gap: .47em; font: bold 1.04em Georgia,serif }
+.rebuild span { font-size: .9em; grid-column: 1; color: #633d20 }
+.rebuild > :last-child { grid-column: 2; grid-row: 1/3; margin: 0 }
+.stocklist.industrial { grid-template-columns: repeat(4,minmax(0,1fr)) }
+.stocklist.industrial b { line-height: 1.15 }
+.era-account { display: grid; gap: 3px; margin-top: .43em; text-align: center;
+  font: .88em/1.3 'Trebuchet MS',sans-serif; color: #7b3c21 }
+.era-account.met b,.stamped { color: #1e5939 }
+.pin-report { background: #e3c58842; padding-inline: .55em }
+.rewind { gap: 4px; font: bold .96em 'Trebuchet MS',sans-serif; color: #69431f; min-height: 44px; min-width: 44px;
+  border-radius: 6px; padding: 0 5px }
+.rewind svg { color: #9a5a1e; filter: drop-shadow(0 1px #fffcdb) }
+.rewind:hover:not(:disabled) { background-color: #84632b18 }
+.payment b { display: inline-flex; gap: 4px; align-items: center; color: #bdf1d3;
+  border-left: 1px solid #c6a15e; padding-left: 6px; margin-left: 2px }
+.payment b svg { color: inherit }
+.payment.exceptional > span { border: 2px solid #ffe49d;
+  box-shadow: 0 2px 0 1px #522910, 0 0 15px 3px #ffc342bb, inset 0 0 0 1px #8c5922 }
+.receipt-actions .choice { padding-inline: .78em }
+.receipt-actions .ink-link { padding-inline: 2px }
+dialog.receipt { width: min(524px,94vw) }
+.reduced :is(.meter span, .fired) { animation: none; transition: none }
+@media (prefers-reduced-motion: reduce) {
+  .meter span, .fired { animation: none; transition: none }
+}
+@media (max-width: 999px), (max-height: 550px) {
+  .badge-tray { left: var(--left); right: auto; top: calc(var(--top) + 56px); gap: 3px; padding: 1px 3px }
+  .shop-key { padding: 0 }
+  .shop-key span { display: none }
+  .strip { gap: 4px }
+  .well { width: 34px; height: 34px }
+  .well .enamel-pin { width: 32px; height: 32px }
+  .pip { font-size: 11px; width: 14px; height: 14px }
+  .accounts .worth { min-width: 85px }
+  .accounts .worth small { font-size: 9px; letter-spacing: 0 }
+  .accounts .meter { height: 3px; bottom: -1px }
+  dialog.catalogue, dialog.badges { max-height: calc(100dvh - 14px) }
+}
+@media (min-width: 1000px) and (max-height: 600px) {
+  .badge-tray { right: calc(var(--right) + 75px) }
+}
+@media (max-width: 690px), (max-height: 450px) {
+  .accounts .worth { min-width: 77px; grid-template-columns: auto !important }
+  .accounts .worth svg { display: none }
+  .accounts .worth small { font-size: 8px }
+  .accounts .day-no b { font-size: 12px }
+  .shop-key { width: 44px }
+  .decision { line-height: 1.24 }
+  .banner { padding: 12px 20px 15px; gap: 10px }
+  .banner .crest, .banner > svg { width: 42px; height: auto }
+  .banner h2 { font-size: 1.6em; margin-top: 2px }
+  .charter-body, .draft-body, .newsprint { padding: 13px 18px 16px }
+  .tenders,.draft-grid { gap: 9px }
+  .draft-grid .badge-offer { font-size: .9em; padding: 11px 9px; gap: 5px; line-height: 1.23 }
+  .badge-offer .enamel-pin { width: 44px; height: 44px; border-width: 3px }
+  .badge-offer strong { font-size: 1.13em; margin-top: 3px }
+  .badge-offer > span:last-child { padding-top: 5px }
+  .badge-offer small { font-size: .77em; letter-spacing: 0 }
+  .draft-footer, .news-footer { margin-top: .36em }
+  .draft-footer { font-size: .88em }
+  .decision .tender { padding: 10px; gap: 6px }
+  .tender-head { font-size: 1.14em; padding-bottom: .36em }
+  .mandate { font-size: 1.18em }
+  .offer-copy { gap: 5px; font-size: .95em }
+  .brief { margin: 5px 0 10px; font-size: .94em }
+  .funding { margin-top: 11px; font-size: .86em }
+  .newsprint h2 { font-size: 2.15em; padding-block: 6px }
+  .press-line { padding-bottom: 5px }
+  .gazette-lead { font-size: 1.19em; margin: .36em 0 }
+  .press-columns { padding-block: 9px; gap: 9px; grid-template-columns: .59fr 1fr 1fr }
+  .press-columns p { font-size: .96em; line-height: 1.27; padding-left: 9px }
+  .engraving svg { width: 50px; height: auto }
+  .engraving strong { font-size: .91em }
+  .final-book { margin: .6em 0 }
+  .final-book > div { padding: .55em .32em; gap: .2em }
+  .final-book div div { font-size: 1.02em }
+  .final-capital { margin: .4em 0 }
+  .company-book { font-size: min(1em,16px) }
+}
+@media (max-height: 450px) {
+  dialog.decision { font-size: min(1em,16px); max-height: calc(100dvh - 16px); width: min(740px,96vw) }
+  .decision.draft { width: min(840px,96vw) }
+  .decision.draft .banner { padding-block: 9px 13px }
+  .decision.draft h2 { font-size: 1.4em }
+  .draft-body { padding-top: 10px; padding-bottom: 10px }
+  .draft-grid .badge-offer { font-size: min(.92em,14px) }
+  .decision.draft .brief { margin-top: 0; margin-bottom: 5px }
+  .sacrifices { gap: 6px; grid-template-columns: repeat(2,1fr) }
+  .sacrifices .tender:only-child { grid-column: 1/-1 }
+}
+@media (min-width: 595px) and (max-height: 550px) {
+  dialog.receipt { width: min(880px, calc(100vw - var(--left) - var(--right))) }
+  .receipt .slip { font-size: min(1em, 2.34vw); padding: .38em .65em; column-gap: 2%; row-gap: .34em }
+  .receipt-actions .choice { padding-inline: .5em }
+  .receipt-actions .ink-link { font-size: .9em }
+  .receipt-actions .rewind { padding: 0 2px; font-size: .91em }
+  .era-account { font-size: .825em; line-height: 1.19; gap: 2px; margin-top: .2em }
+  .charges { gap: .22em }
+}
+@media (max-width: 630px) {
+  .badge-tray { top: calc(var(--top) + 110px) }
+}
+@media (max-width: 550px) {
+  .banner h2 { font-size: 1.34em }
+  .banner .crest { display: none }
+  .tenders,.draft-grid,.press-columns,.hire-stock,.route-book,.sacrifices { grid-template-columns: 1fr }
+  .draft-grid .badge-offer { display: grid; grid-template-columns: auto 1fr; column-gap: .68em; text-align: left }
+  .draft-grid .enamel-pin { grid-row: 1 / 4 }
+  .badge-offer strong { margin-top: 0 }
+  .draft-footer, .news-footer { flex-wrap: wrap; gap: .46em }
+  .draft-footer button,.news-footer button { margin-left: auto }
+  .funding { flex-wrap: wrap; font-size: .8em }
+  .rebuild { grid-template-columns: 1fr }
+  .rebuild > :last-child { grid-column: 1; grid-row: auto }
+  .pin-tools { flex-direction: column }
+  .company-book .purchases { grid-template-columns: 1fr }
+  .charter-body, .draft-body { padding: 18px }
+  .newsprint .engraving { display: none }
+  .press-line { letter-spacing: .04em; font-size: .65em }
+  .receipt-actions { flex-wrap: wrap }
+}
+
+/* The open catalogue is a two-page spread. Landscape phones turn one
+   page at a time so the purchases never sit below a full screen of copy. */
+dialog.catalogue { width: min(967px,96vw) }
+.book-tabs, .accounts .short { display: none }
+.book-pages { display: grid; grid-template-columns: 1.22fr 1fr; gap: 0 24px; align-items: start }
+.book-pages > section { min-width: 0 }
+.book-pages .hires-page { grid-column: 2; grid-row: 1 / 3; border-left: 1px solid #b59964; padding-left: 20px }
+.book-pages .lines-page { grid-column: 1 }
+.book-pages .hire-stock { grid-template-columns: 1fr; gap: 9px }
+.book-pages .hire-stock .tender { padding: 10px 13px; gap: .19em .8em }
+.book-pages .rebuild { font-size: .91em; gap: .32em .53em }
+.book-pages .purchases { gap: 8px }
+.book-pages .purchase { padding: .34em .5em }
+.book-pages .route-book .tender { padding-inline: 8px }
+.book-pages .ink-link { margin-top: 0 }
+.book-pages + .actions { padding-top: .4em; border-top: 1px solid #c5a46d; margin-top: .82em }
+.company-book .tender b { white-space: nowrap }
+@media (min-width: 1000px) {
+  .catalogue .company-book { font-size: min(1em, 16px) }
+  .book-pages .purchases { grid-template-columns: 1fr 1.2fr }
+}
+@media (min-height: 551px) and (max-height: 850px) {
+  .receipt .slip { padding: 12px 20px 10px; font-size: min(1em,17.5px) }
+  .receipt .masthead { padding-bottom: 7px }
+  .receipt .accounts-heading { padding: .35em 0 .24em }
+  .receipt .charges { margin: .25em 0 .45em; gap: .24em }
+  .receipt-totals { padding: .42em 0 }
+  .consignments { margin-top: .29em }
+  .receipt-actions { padding: .6em 0 .38em }
+  .receipt .aboard { margin-top: .34em; padding: .32em .45em }
+  .receipt .observation { margin-top: .28em }
+  .receipt .grant { margin-top: .12em }
+}
+@media (max-width: 885px), (max-height: 550px) {
+  .catalogue .company-book { font-size: min(1em,16px) }
+  .book-tabs { display: flex; gap: 7px; padding: 6px 0 2px }
+  .book-tabs button { flex: 1; min-height: 44px; border: 1px solid #ac8954; border-radius: 5px; font-weight: bold }
+  .book-tabs button[aria-pressed=true] { background: var(--enamel); color: #fff1c9; box-shadow: inset 0 0 0 2px #dbb46e }
+  .book-pages { display: block }
+  .book-pages > section:not(.current) { display: none }
+  .book-pages .hires-page { padding-left: 0; border-left: none }
+  .book-pages .hire-stock { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+  .book-pages h3 { margin: .4em 0 }
+  .company-book .book-note { margin: .18em 0 .42em }
+  .company-book .ledger-strip .book-note { order: 3; width: 100%; margin-bottom: .3em }
+  .badges .company-book { display: flex; flex-direction: column }
+  .badges .company-target { order: 1; margin-top: .76em; border-top: 3px double var(--rule); font-size: .93em }
+  .badges .company-book .actions { order: 2 }
+  .badges .pin-list li { padding: 6px 1px; gap: 9px }
+  .badges .company-book h3 { margin-top: .35em }
+  .badges .company-book .fine-print { margin: .16em 0 .3em }
+  .badges .pin-list .enamel-pin, .badges .pin-list .vacant b { width: 38px; height: 38px }
+  .accounts .short { display: inline }
+  .accounts .long { display: none }
+  .accounts .worth small { font-size: 9px }
+  .accounts .worth { min-width: 59px; padding-bottom: 3px }
+  .accounts .worth b { letter-spacing: -.025em }
+  .accounts .meter { left: 1px; right: 1px }
+  .landmark { font-size: 9px }
+  .map-layer .switch { width: 35px }
+  .map-layer .switch svg { width: 23px; height: 23px }
+}
+@media (max-height: 450px) and (min-width: 595px) {
+  .catalogue header, .badges header { padding-block: 4px 8px }
+  .company-book .ledger-strip { border-bottom: none; padding-bottom: 0 }
+  .catalogue .company-book .ledger-strip { gap: 0 .4em; min-height: 50px; justify-content: end }
+  .catalogue .book-owner, .catalogue .company-book .actions { display: none }
+  .catalogue .ledger-strip .ink-link > span { text-transform: capitalize }
+  .catalogue .paper { padding-block: 2px 8px }
+  .catalogue .hires-page .reroll { min-height: 44px; padding-block: 0 }
+  .catalogue .company-book .ledger-strip .ink-link { padding: 0 4px; font-size: .88em }
+  .book-tabs { margin-right: auto; width: 50%; padding: 3px 0; gap: 4px }
+  .book-pages .rebuild { padding-block: 6px; margin-top: 6px }
+  .book-pages .stock-page h3 { display: none }
+  .book-pages .hire-stock .tender { padding-inline: 10px; font-size: .91em }
+  .book-pages .route-book { gap: 8px }
+  .book-pages .lines-page h3 { display: none }
+  .book-pages .fine-print { margin: .4em 0; font-size: .89em }
+  .book-pages .purchases small { font-size: .84em }
+  .book-pages .hires-page h3 { font-size: 1em; margin: 0; padding: 0; border: 0 }
+  .badges .pin-list li > div:first-of-type { grid-template-columns: 1fr auto; width: 100%; gap: .22em .5em }
+  .badges .pin-list li > div > span { grid-column: 1/-1 }
+  .badges .pin-list li small { align-self: center }
+  .badges .pin-list li { padding: 7px 0 }
+  .badges .company-book h3 { font-size: 1.08em; margin-top: 0; margin-bottom: 4px }
+  .badges .company-book .fine-print { font-size: .88em }
+  .tenders .offer-copy { text-wrap: balance }
+  .decision .mandate { font-size: 1.13em }
+  .decision .brief { margin-top: 4px }
+}
+@media (max-width: 690px) {
+  .accounts { min-width: 162px; max-width: 171px; padding-inline: 6px }
+  .accounts .cash svg { width: 12px }
+  .accounts .worth b { font-size: 12px }
+  .accounts .day-no { padding-right: 2px }
+}
+@media (max-width: 550px) {
+  .book-pages .hire-stock { grid-template-columns: 1fr }
+}

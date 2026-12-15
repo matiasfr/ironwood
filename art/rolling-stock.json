@@ -29,6 +29,18 @@
     "lamp": [0.989, 0, 0.981],
     "chimney": [0.693, 0, 1.737]
   },
+  "monarch": {
+    "id": "monarch",
+    "sourceOriginX": 0,
+    "sourceDuration": 1.2,
+    "wheelRadius": 0.24,
+    "axles": [-0.38, 0.38],
+    "bounds": [[-1.08, -0.494, 0], [1.08, 0.494, 1.8245]],
+    "rear": [-1.08, 0, 0.28],
+    "front": [1.08, 0, 0.28],
+    "lamp": [1.03, 0, 1.039],
+    "chimney": [0.748, 0, 1.8245]
+  },
   "open": {
     "id": "open",
     "sourceOriginX": 0,

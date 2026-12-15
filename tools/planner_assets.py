@@ -45,6 +45,7 @@ def products():
 
     wagon = source(ART / "wagon.sculta")
     timber = ART / "freight"
+    industrial = ART / "industrial"
     return {
         "engine": cad("engine", source(PROTOTYPE / "train.sculta")),
         "wheels": {"engine": "bonedry", "kind": "animation", "requires": {"engine": "assembly"},
@@ -58,6 +59,10 @@ def products():
         "saddle": {"engine": "bonedry", "kind": "animation", "requires": {"kestrel": "assembly"},
                    "code": source(timber / "kestrel.bd").replace('"kestrel.glb"', '"${kestrel:file}"'),
                    "output": {"file": "kestrel_anim.glb", "preview": "kestrel_cycle.png"}, "png_size": [1280, 480]},
+        **{k: cad(k, source(industrial / (k + ".sculta"))) for k in ("monarch", "quay", "folly", "barge")},
+        "rebuild": {"engine": "bonedry", "kind": "animation", "requires": {"monarch": "assembly"},
+                    "code": source(industrial / "monarch.bd").replace('"monarch.glb"', '"${monarch:file}"'),
+                    "output": {"file": "monarch_anim.glb", "preview": "monarch_cycle.png"}, "png_size": [1280, 480]},
         "pine": {"engine": "rootcause", "code": source(timber / "pine.rc"), "output": "pine.glb"},
         "outcrop": {"engine": "rootcause", "code": source(timber / "outcrop.rc"), "output": "outcrop.glb"},
         "stone": {"engine": "hullyeah", "code": source(timber / "stone.hull"), "output": "stone.glb"},

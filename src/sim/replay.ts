@@ -9,7 +9,7 @@ import { hz } from './motion.ts'
 
 export function hashRun(run: Run) {
   const { state, ledger, service, ...day } = run
-  return fingerprint([buildId, rulesHash, state.trains.map(t => service.roads[t.id].key), state, ledger.entries, day])
+  return fingerprint([buildId, rulesHash, state.trains.map(t => service.roads[t.id].key), state, ledger.entries, ledger.operations, day])
 }
 
 export const baseline: Command[] = [gap, { kind: 'mill', site: 'meadow' }]
@@ -17,6 +17,7 @@ export const improved: Command[] = [...baseline, { kind: 'wagon', buy: true }]
 export const opposing: Command[] = [...baseline, { kind: 'engine', buy: true }]
 export function replay(seed = 1830, edits: Command[] = baseline, choice?: number) {
   let rev = beginPlan(seed)
+  rev.state.company.event = 'fair'
   const commands: Command[] = choice === undefined ? edits : [...edits, { kind: 'route', choice }]
   for (const edit of commands) {
     const result = changePlan(rev, edit)

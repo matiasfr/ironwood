@@ -1,6 +1,7 @@
+import { company } from '../content/company.ts'
 import { useRef, useState } from 'preact/hooks'
 import { type StationId, stationOf, table } from '../content/table.ts'
-import { type EngineId, freight } from '../content/freight.ts'
+import { type EngineId, engineName, freight } from '../content/freight.ts'
 import { routePreview, stopDetails } from './working.tsx'
 import { trainStatus } from '../session/journey.ts'
 import type { Controls } from '../input/controls.ts'
@@ -25,7 +26,7 @@ export function Directory({ game }: { game: Controls }) {
     })) },
     { heading: 'Trains', icon: 'train', places: state.trains.map(t => {
       const p = game.world.engines[t.id] ?? game.world.locomotive
-      return { id: t.id, train: t.id, name: freight.engines[t.id].name,
+      return { id: t.id, train: t.id, name: engineName(state, t.id),
         detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true),
         at: { x: p.x * 1000, y: p.y * 1000 } }
     }) },
@@ -33,8 +34,13 @@ export function Directory({ game }: { game: Controls }) {
       { id: 'camp', name: 'Alderbrook forest', detail: stopDetails(s, 'alder'), at: { x: -9510, y: -2950 } },
       ...(state.mill ? [{ id: 'mill', name: 'Sawmill · ' + freight.sites[state.mill].name,
         detail: stopDetails(s, 'mill'), mill: true, at: freight.sites[state.mill] }] : []),
+      ...(s.company.era ? [{ id: 'quay', name: 'Copper Quay', detail: stopDetails(s, 'quay', true),
+        at: { x: 18500, y: -3020 } }] : []),
       { id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
     ] },
+    { heading: 'Scenery', icon: 'scenic', places: company.vistas.map((place, i) => ({
+      id: 'view' + i, name: place.name, at: place, detail: 'Scenic Route · sight ' + (i + 1) + ' of 2',
+    })) },
     { heading: 'Junctions', icon: 'junction', places: s.plan.anchors.filter(a => incident(s.plan, a.id).length > 2)
       .map((a, i) => ({ id: a.id, name: 'Junction ' + (i + 1),
         detail: a.id === 'west' ? 'Alderbrook side' : a.id === 'east' ? 'Meadow side' : ed.describe(a.id), at: a })) },
@@ -112,7 +118,7 @@ export function Directory({ game }: { game: Controls }) {
         </li>)}</ul>
         {group.icon === 'train' && !terms.length && <section class="service">
           <h3>Dispatch route</h3>
-          {route ? state.trains.map(t => <p key={t.id}>{freight.engines[t.id].name} · {routePreview(s, t)}</p>) :
+          {route ? state.trains.map(t => <p key={t.id}>{engineName(state, t.id)} · {routePreview(s, t)}</p>) :
             <p>Join the open ends to complete the circuit.</p>}
           <div>{s.routes.map((r, i) => <button key={i} disabled={!s.planning || ed.pending || !!game.site} aria-pressed={i === s.choice}
             onClick={() => game.chooseRoute(i)}>Route {i + 1} · {(r.length / 1000).toFixed(1)} m

@@ -1,38 +1,46 @@
+import { company, eras, type Badge, type EventId } from '../content/company.ts'
+import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
+import { slots } from '../sim/badges.ts'
+import { fingerprint } from '../sim/seed.ts'
 import { freight, rulesHash, type EngineId } from '../content/freight.ts'
 import { type Edit, dock, propose } from '../sim/network.ts'
-import { type Train, type Run, tick, nextDay, startDay } from '../sim/day.ts'
+import { type Train, type Railway, type Run, tick, demandLimit, nextDay, startDay } from '../sim/day.ts'
 import { tickMs } from '../sim/motion.ts'
 import { hashRun } from '../sim/replay.ts'
 import { type Revision, type Command, beginPlan, changePlan, routeIssue, quoteTrack } from '../sim/planning.ts'
 import { receipt, type Receipt } from '../sim/receipt.ts'
 
 export type Speed = 1 | 2 | 4
-export type Phase = 'planning' | 'running' | 'paused' | 'receipt'
-export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset' | 'switch' | 'delivery' | 'load'
-type Action = { command: Command; previous?: Action }
-type PlanStep = Revision & { latest?: Action }
-export type Snapshot = { seed: number; content: string; days: Command[][]; edits: Command[]; tick: number }
-
-function commands(step: PlanStep) {
-  const edits: Command[] = []
-  for (let action = step.latest; action; action = action.previous) edits.push(structuredClone(action.command))
-  return edits.reverse()
-}
+export type DecisionPhase = 'newspaper' | 'event' | 'draft' | 'rescue' | 'victory' | 'defeat'
+export type Phase = 'planning' | 'running' | 'paused' | 'receipt' | DecisionPhase
+export type Cue = 'lever' | 'track' | 'stop' | 'finish' | 'pause' | 'resume' | 'reset' | 'switch' | 'delivery' | 'load' | 'award'
+type Decision =
+  | { kind: 'event'; id: EventId }
+  | { kind: 'draft'; id?: Badge; replace?: number }
+  | { kind: 'rescue'; sacrifice: string }
+  | { kind: 'dispatch'; speed: Speed }
+  | { kind: 'accept' | 'rewind' | 'newspaper' | 'undo' | 'redo' | 'reset' }
+export type Snapshot = { seed: number; content: string; edits: (Decision | Command)[]; tick: number; phase: Phase; speed: Speed }
+type RecordDay = Pick<Receipt, 'day' | 'era' | 'eraDay' | 'growth' | 'rescue' | 'event' | 'net' | 'valuation'> &
+  { cash: number; badges: Badge[]; hash: string; grant: number }
 
 export class Session {
   readonly seed: number
-  initial: PlanStep
-  private active: PlanStep
-  private undoStack: PlanStep[] = []
-  private redoStack: PlanStep[] = []
-  private departure?: PlanStep
-  private days: Command[][] = []
+  initial: Revision
+  private active: Revision
+  private undoStack: Revision[] = []
+  private redoStack: Revision[] = []
+  private departure?: { revision: Revision; paper?: Receipt; hash: string; speed: Speed }
+  private actions: Snapshot['edits'] = []
+  readonly records: RecordDay[] = []
+  watch = true
+  rescueAvailable = true
   private accumulator = 0
   private previous = new Map<EngineId, number>()
   private resting = dock(beginPlan(0).plan)
   run?: Run
   paper?: Receipt
-  phase: Phase = 'planning'
+  phase: Phase = 'event'
   speed: Speed = 1
   lastHash = ''
   onChange: (cue?: Cue) => void = () => {}
@@ -42,6 +50,12 @@ export class Session {
     this.active = this.initial = beginPlan(seed)
   }
 
+  get decision(): DecisionPhase | undefined {
+    const phase = this.phase
+    if (phase !== 'planning' && phase !== 'running' && phase !== 'paused' && phase !== 'receipt') return phase
+  }
+  get company() { return this.state.company }
+  get era() { return eras[this.company.era] }
   get revision() { return this.active }
   get plan() { return this.active.plan }
   get choice() { return this.active.choice }
@@ -82,7 +96,7 @@ export class Session {
     return { ...result, ...quote }
   }
 
-  private switchTo(revision: PlanStep, cue: Cue) {
+  private switchTo(revision: Revision, cue: Cue) {
     this.active = revision
     this.onChange(cue)
   }
@@ -94,24 +108,27 @@ export class Session {
     if (!result.ok) return result.reason
     this.undoStack.push(this.active)
     this.redoStack = []
-    const latest = { command: structuredClone(command), previous: this.active.latest }
-    this.switchTo({ ...result.revision, latest }, command.kind === 'route' ? 'switch' : 'track')
+    this.actions.push(structuredClone(command))
+    this.switchTo(result.revision, command.kind === 'route' ? 'switch' : 'track')
   }
 
   undo() {
     if (!this.canUndo) return
+    this.actions.push({ kind: 'undo' })
     this.redoStack.push(this.active)
     this.switchTo(this.undoStack.pop()!, 'track')
   }
 
   redo() {
     if (!this.canRedo) return
+    this.actions.push({ kind: 'redo' })
     this.undoStack.push(this.active)
     this.switchTo(this.redoStack.pop()!, 'track')
   }
 
   reset() {
     if (!this.planning || this.active === this.initial) return
+    this.actions.push({ kind: 'reset' })
     this.undoStack.push(this.active)
     this.redoStack = []
     this.switchTo(this.initial, 'reset')
@@ -123,7 +140,8 @@ export class Session {
 
   dispatch() {
     if (!this.planning || this.issue || !this.active.service) return false
-    this.departure = this.active
+    this.actions.push({ kind: 'dispatch', speed: this.speed })
+    this.departure = { revision: this.active, paper: this.paper, hash: this.lastHash, speed: this.speed }
     this.run = startDay(this.state, this.active.service)
     this.accumulator = 0
     this.previous.clear()
@@ -149,18 +167,164 @@ export class Session {
     this.onChange()
   }
 
-  accept() {
-    if (!this.completed || !this.run?.done || !this.departure) return false
-    this.days.push(commands(this.departure))
-    this.initial = this.active = beginPlan(this.seed, this.departure, nextDay(this.run))
-    this.undoStack = []
-    this.redoStack = []
-    this.previous.clear()
-    this.departure = this.run = undefined
-    this.phase = 'planning'
-    this.speed = 1
+  // The book rolls back, the watch does not. The planning stacks stay
+  // untouched while an immutable departure is running.
+  rewind() {
+    if (!this.completed || !this.departure || !this.watch) return false
+    this.actions.push({ kind: 'rewind' })
+    this.watch = false
+    this.active = this.departure.revision
+    this.paper = this.departure.paper
+    this.lastHash = this.departure.hash
+    this.clearRun('planning', this.departure.speed)
     this.onChange('reset')
     return true
+  }
+
+  private clearRun(phase: Phase, speed: Speed = 1) {
+    this.run = this.departure = undefined
+    this.previous.clear()
+    this.accumulator = 0
+    this.phase = phase
+    this.speed = speed
+  }
+
+  protected openDay(state: Railway, phase: Phase) {
+    this.initial = this.active = beginPlan(this.seed, this.active, state)
+    this.undoStack = []
+    this.redoStack = []
+    this.clearRun(phase)
+    this.onChange('reset')
+  }
+
+  accept() {
+    const { run, paper } = this
+    if (!this.completed || !run?.done || !this.departure || !paper) return false
+    const c = run.state.company
+    const event = eventResult(c, paper)
+    const reward = event?.reward ?? 0
+    const due = c.day === 3
+    const passed = targetMet(run.state)
+    const closing = due && (!passed || c.era === 1)
+    const grant = closing ? 0 : freight.dailyGrant
+    this.actions.push({ kind: 'accept' })
+    this.records.push({ day: paper.day, era: c.era, eraDay: c.day, rescue: c.rescue, event,
+      net: paper.net, growth: paper.growth, valuation: paper.valuation, badges: [...c.badges],
+      cash: paper.closingCash + reward, hash: this.lastHash, grant })
+    if (closing) {
+      const state = structuredClone(run.state)
+      state.cash += reward
+      this.openDay(state, passed ? 'victory' : this.rescueAvailable && !c.rescue ? 'rescue' : 'defeat')
+      return true
+    }
+
+    const state = nextDay(run, grant), next = state.company
+    state.cash += reward
+    next.stretch = Math.max(c.era === 1 && c.day === 1 ? 0 : c.stretch, stretch(run.state))
+    if (due) {
+      next.era = 1
+      next.base = state.valuation
+      next.day = 1
+      next.rescue = false
+      delete next.event
+      state.quayOrders = company.quay.orders
+      for (const t of state.trains) t.veteran = t.travelled > 0
+      this.watch = true
+    } else next.day++
+    rotate(next)
+    draw(state)
+    this.openDay(state, due ? 'newspaper' : 'draft')
+    return true
+  }
+
+  readNews() {
+    if (this.phase !== 'newspaper') return false
+    this.actions.push({ kind: 'newspaper' })
+    this.phase = 'event'
+    this.onChange('award')
+    return true
+  }
+
+  selectEvent(id: EventId) {
+    if (this.phase !== 'event' || !this.era.events.includes(id)) return false
+    this.actions.push({ kind: 'event', id })
+    this.company.event = id
+    this.phase = this.company.draft.length ? 'draft' : 'planning'
+    this.onChange('award')
+    return true
+  }
+
+  draft(id?: Badge, replace?: number) {
+    if (this.phase !== 'draft') return false
+    const c = this.company
+    if (id !== undefined) {
+      if (!c.draft.includes(id) || c.badges.includes(id)) return false
+      if (c.badges.length === slots) {
+        if (replace === undefined || !Number.isInteger(replace) || !c.badges[replace]) return false
+        c.badges[replace] = id
+      } else c.badges.push(id)
+    }
+    this.actions.push({ kind: 'draft', id, replace })
+    c.draft = []
+    this.phase = 'planning'
+    this.onChange('award')
+    return true
+  }
+
+  get sacrifices() {
+    if (this.phase !== 'rescue' || !this.rescueAvailable) return []
+    const options = this.company.badges.map(id => ({ id: String(id), kind: 'badge' as const }))
+    const engine = { kind: 'engine', buy: false } as const
+    const auction = changePlan(this.active, engine)
+    const canSell = auction.ok && !routeIssue(auction.revision)
+    // The mortgage is an unconditional liability. Negative cash restricts
+    // new purchases but never blocks operation of the already valid line.
+    return [...options, ...(canSell ? [{ id: 'auction', kind: 'auction' as const }] : []),
+      { id: 'mortgage', kind: 'mortgage' as const }]
+  }
+
+  restructure(sacrifice: string) {
+    const option = this.sacrifices.find(o => o.id === sacrifice)
+    if (!option) return false
+    const state = structuredClone(this.state), c = state.company
+    if (option.kind === 'auction') {
+      const sale = changePlan(this.active, { kind: 'engine', buy: false })
+      if (!sale.ok || routeIssue(sale.revision)) return false
+      this.active = sale.revision
+      state.trains = sale.revision.state.trains
+    } else if (option.kind === 'badge') {
+      c.surrendered = c.badges.find(id => id === sacrifice)
+      c.badges = c.badges.filter(id => id !== sacrifice)
+    } else state.cash -= company.rescueCost
+    state.day++
+    state.demand = demandLimit(state)
+    if (c.era) state.quayOrders = company.quay.orders
+    c.rescue = true
+    delete c.hire
+    this.rescueAvailable = false
+    this.actions.push({ kind: 'rescue', sacrifice })
+    this.openDay(state, 'planning')
+    return true
+  }
+
+  restart() {
+    if (this.phase !== 'victory' && this.phase !== 'defeat') return false
+    this.initial = this.active = beginPlan(this.seed)
+    this.records.length = 0
+    this.actions = []
+    this.undoStack = []
+    this.redoStack = []
+    this.paper = undefined
+    this.watch = this.rescueAvailable = true
+    this.lastHash = ''
+    this.clearRun('event')
+    this.onChange('reset')
+    return true
+  }
+
+  get resultHash() {
+    return fingerprint([rulesHash, this.seed, this.phase, this.records, this.state,
+      this.trains.map(t => this.service?.roads[t.id].key)])
   }
 
   advance(elapsedMs: number) {
@@ -201,25 +365,44 @@ export class Session {
   }
 
   snapshot(): Snapshot {
-    return { seed: this.seed, content: rulesHash, days: structuredClone(this.days),
-      edits: commands(this.departure ?? this.active), tick: this.ticks }
+    return { seed: this.seed, content: rulesHash, edits: structuredClone(this.actions), tick: this.ticks, phase: this.phase, speed: this.speed }
   }
 
+  // In-memory recovery replays decisions, not gestures or frames. A rewind
+  // and its consumed allowance remain in this journal. No GPU or clock needed.
   static recover(snapshot: Snapshot) {
-    if (snapshot.content !== rulesHash || !Number.isSafeInteger(snapshot.tick) || snapshot.tick < 0 ||
-      snapshot.tick > freight.dayTicks) throw new Error('Invalid departure')
-    const session = new Session(snapshot.seed)
-    for (const edits of [...snapshot.days, snapshot.edits]) {
-      for (const edit of edits) {
-        const issue = session.commit(edit)
-        if (issue) throw new Error(issue)
-      }
-      if (!session.dispatch()) throw new Error('Invalid departure')
-      const last = edits === snapshot.edits
-      for (let i = 0; i < (last ? snapshot.tick : freight.dayTicks); i++) session.advance(tickMs)
-      if (!last) session.accept()
+    if (snapshot.content !== rulesHash || ![1, 2, 4].includes(snapshot.speed) || !Number.isSafeInteger(snapshot.tick) || snapshot.tick < 0 ||
+      snapshot.tick > freight.dayTicks || !Number.isSafeInteger(snapshot.seed)) throw new Error('Invalid departure')
+    const s = new Session(snapshot.seed)
+    const until = (tick: number) => {
+      while (s.phase === 'running' && s.ticks < tick) s.advance(tickMs / s.speed)
     }
-    session.pause()
-    return session
+    for (const cmd of snapshot.edits) {
+      let ok: boolean
+      switch (cmd.kind) {
+        case 'event': ok = s.selectEvent(cmd.id); break
+        case 'draft': ok = s.draft(cmd.id, cmd.replace); break
+        case 'rescue': ok = s.restructure(cmd.sacrifice); break
+        case 'newspaper': ok = s.readNews(); break
+        case 'dispatch':
+          if (![1, 2, 4].includes(cmd.speed)) throw new Error('Invalid departure speed')
+          s.speed = cmd.speed
+          ok = s.dispatch()
+          break
+        case 'accept': until(freight.dayTicks); ok = s.accept(); break
+        case 'rewind': until(freight.dayTicks); ok = s.rewind(); break
+        case 'undo': ok = s.canUndo; s.undo(); break
+        case 'redo': ok = s.canRedo; s.redo(); break
+        case 'reset': ok = s.planning && s.active !== s.initial; s.reset(); break
+        default: ok = !s.commit(cmd as Command)
+      }
+      if (!ok) throw new Error('Invalid departure decision')
+    }
+    until(snapshot.tick)
+    s.speed = snapshot.speed
+    if (snapshot.phase === 'paused') s.pause()
+    if (s.ticks !== snapshot.tick || s.phase !== snapshot.phase) throw new Error('Invalid dispatch cursor')
+    s.pause()
+    return s
   }
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
+import { engineName } from '../content/freight.ts'
+import { CompanyBook } from './company.tsx'
 import { Orders } from './orders.tsx'
 import { ReceiptSlip } from './receipt.tsx'
 import { Directory } from './directory.tsx'
@@ -74,7 +76,8 @@ function Settings({ game }: { game: Controls }) {
     <p>Choose an action and press a new key. Assigning a used key swaps the two actions.</p>
     {(Object.keys(defaults) as Binding[]).map(key =>
       <button key={key} class="row" onClick={() => { game.rebinding = key; game.updateUI() }}>
-        {actionNames[key]}<kbd>{game.rebinding === key ? 'Press a key' : keyName(game.bindings[key])}</kbd>
+        {key === 'follow' ? 'Follow ' + engineName(game.session.state, game.selected.id) : actionNames[key]}
+        <kbd>{game.rebinding === key ? 'Press a key' : keyName(game.bindings[key])}</kbd>
       </button>)}
     <button class="choice" onClick={() => { game.bindings = { ...defaults }; game.updateUI() }}>Reset keys</button>
     <h3>Device diagnostics</h3>
@@ -105,6 +108,14 @@ function Help({ game }: { game: Controls }) {
     <p>Use <b>Orders</b> or {key('orders')} to set each engine’s repeating calls and compare costs.
       Buy a wagon to carry more at a time, or commission Kestrel to work the opposite way.
       The station roads let trains pass. Both trains share Brook bridge and the tunnel.</p>
+    <h3>Grow the railway</h3>
+    <p>Meet each era’s valuation target over three days. Cash buys rolling stock and a day’s hire in the
+      <b> Catalogue</b> {key('catalogue')}. The optional event pays extra cash for meeting its objective on day three.</p>
+    <p>Choose a free badge between days. Open the wooden strip {key('badges')} to change their order.
+      A tick means the railway can earn the effect. A dash means a condition is missing.
+      Badges light from left to right. Put Station Master just after the Prestige badge you want repeated.</p>
+    <p>For Scenic Route, preview the inland curve in the catalogue. A loaded train must pass both
+      the folly and the lake. In 1870 the quay route pays more for lumber but takes longer.</p>
     <h3>Watch the working day</h3>
     <p>Pull the brass lever or press {key('dispatch')}. The trains run themselves from six to six.
       Speed up with {key('double')} or {key('fast')}. Pause to inspect the table. Orders and construction resume after sunset.</p>
@@ -114,6 +125,8 @@ function Help({ game }: { game: Controls }) {
       and shared upkeep comes off once at sunset. New purchases refund in full during planning. Older equipment sells for 75%.</p>
     <p>{key('follow')} follows the selected engine. Rotate with {key('left')} and {key('right')}, Shift-drag or twist two fingers.
       Pinch or scroll to zoom. Pan with the hand tool, middle mouse or arrows in Pan mode. Use {key('home')} to fit the table.</p>
+    <p>Before accepting a receipt you can rewind to the same plan once per era. A missed target allows
+      one emergency dispatch per campaign in exchange for a sacrifice. Rescue has no new grant, draft or event.</p>
     <h3>Visit a station</h3>
     <p>Tap a station, its platform or its nameplate to open its plaque. <b>Watch platform</b> frames the arrival,
       <b> Peek inside</b> lifts the roof and <b>Ring bell</b> does what it says. Tap an engine for a whistle, and again to follow.
@@ -163,10 +176,11 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
         <ReceiptSlip game={game}/>
       </> : <>
       <header><h2 id="drawer-title">{panel === 'orders' && <Icon name="train" size={24}/>} {panel === 'network' && <Icon name="network" size={24}/>}
-        {{ network: 'Find on map', settings: 'Settings', help: 'How to play', orders: game.session.planning ? 'Train orders' : 'Manifest' }[panel]}</h2>
+        {{ catalogue: 'Equipment catalogue', badges: 'Company badges', network: 'Find on map', settings: 'Settings', help: 'How to play', orders: game.session.planning ? 'Train orders' : 'Manifest' }[panel]}</h2>
         <button aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close"/></button></header>
       <div class="paper">
-        {panel === 'network' ? <Directory game={game}/> : panel === 'orders' ? <Orders game={game}/> :
+        {panel === 'catalogue' || panel === 'badges' ? <CompanyBook game={game} panel={panel}/> :
+          panel === 'network' ? <Directory game={game}/> : panel === 'orders' ? <Orders game={game}/> :
           panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
       </div>
       </>}

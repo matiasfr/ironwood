@@ -1,0 +1,470 @@
+{
+  "commands": [
+    "npm run benchmark -- --browser webkit --passes 4 --frames 120",
+    "npm run benchmark -- --browser chromium --passes 4 --frames 120"
+  ],
+  "notes": "Isolated 1920 × 1080 renderer. Last pass for each mode, times in milliseconds. The full production runs with the interface are in production-c-webkit.json and production-c-chromium.json.",
+  "reports": [
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "host": {
+        "os": "darwin 27.3.0 arm64",
+        "cpu": "Apple M1 Max"
+      },
+      "build": "1a5a4b840e6def5c2492a01968bd5974784c99adbf63acda35fa3ff1e4009838",
+      "args": [],
+      "info": {
+        "buildId": "ironwood-c/0.3.0",
+        "contentHash": "cd497f38",
+        "seed": 1830,
+        "replay": "640be824",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+        "gpu": "Apple GPU",
+        "viewport": [
+          1920,
+          1080
+        ],
+        "resolution": [
+          960,
+          540
+        ],
+        "pixelRatio": 1,
+        "firstFrameSubmitMs": 317,
+        "engineBytes": 1441440,
+        "tableBytes": 35697824,
+        "timer": "requestAnimationFrame timestamps, CPU via performance.now"
+      },
+      "passes": 4,
+      "frames": 120,
+      "edits": {
+        "before": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "after": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "cpu": {
+          "n": 40,
+          "mean": 20.675,
+          "p50": 21,
+          "p95": 21,
+          "p99": 22,
+          "max": 22
+        },
+        "maxDirty": 4,
+        "maxDirtyUndo": 4
+      },
+      "errors": [],
+      "over50AllPasses": 1,
+      "originalOrbit": {
+        "fps": 59.999,
+        "p95": 18
+      },
+      "last": [
+        {
+          "mode": "orbit",
+          "fps": 60.031,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 19,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "follow",
+          "fps": 59.999,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 19,
+          "cpuP95": 1,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 7045,
+          "maxDraws": 26,
+          "over50": 0
+        },
+        {
+          "mode": "grade",
+          "fps": 59.97,
+          "p50": 17,
+          "p95": 18,
+          "p99": 18,
+          "max": 19,
+          "cpuP95": 1,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 8666,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "overview",
+          "fps": 60.089,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 19,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "snap",
+          "fps": 59.97,
+          "p50": 17,
+          "p95": 18,
+          "p99": 18,
+          "max": 19,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 7117,
+          "maxDraws": 27,
+          "over50": 0
+        },
+        {
+          "mode": "no effects",
+          "fps": 59.495,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 45,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "no scenery",
+          "fps": 59.97,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 22,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": null,
+          "peakLayers": 3367,
+          "maxDraws": 13,
+          "over50": 0
+        },
+        {
+          "mode": "freight 1x",
+          "fps": 60.394,
+          "p50": 17,
+          "p95": 18,
+          "p99": 18,
+          "max": 18,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": 0,
+          "peakLayers": 7318,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "freight 4x",
+          "fps": 60.15,
+          "p50": 17,
+          "p95": 18,
+          "p99": 19,
+          "max": 26,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": 0.5,
+          "peakLayers": 7291,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "50 trains",
+          "fps": 60.031,
+          "p50": 17,
+          "p95": 18,
+          "p99": 18,
+          "max": 18,
+          "cpuP95": 4,
+          "gpuP95": null,
+          "tickP95": 1,
+          "peakLayers": 11302,
+          "maxDraws": 30,
+          "over50": 0
+        },
+        {
+          "mode": "100 trains",
+          "fps": 59.999,
+          "p50": 17,
+          "p95": 18,
+          "p99": 18,
+          "max": 19,
+          "cpuP95": 4,
+          "gpuP95": null,
+          "tickP95": 1,
+          "peakLayers": 13399,
+          "maxDraws": 25,
+          "over50": 0
+        },
+        {
+          "mode": "100 markers",
+          "fps": 60.728,
+          "p50": 17,
+          "p95": 17,
+          "p99": 18,
+          "max": 18,
+          "cpuP95": 2,
+          "gpuP95": null,
+          "tickP95": 0,
+          "peakLayers": 4895,
+          "maxDraws": 28,
+          "over50": 0
+        }
+      ]
+    },
+    {
+      "name": "chromium",
+      "version": "160.0.8195.19",
+      "host": {
+        "os": "darwin 27.3.0 arm64",
+        "cpu": "Apple M1 Max"
+      },
+      "build": "1a5a4b840e6def5c2492a01968bd5974784c99adbf63acda35fa3ff1e4009838",
+      "args": [
+        "--use-gl=angle",
+        "--use-angle=metal"
+      ],
+      "info": {
+        "buildId": "ironwood-c/0.3.0",
+        "contentHash": "cd497f38",
+        "seed": 1830,
+        "replay": "640be824",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36",
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)",
+        "viewport": [
+          1920,
+          1080
+        ],
+        "resolution": [
+          960,
+          540
+        ],
+        "pixelRatio": 1,
+        "firstFrameSubmitMs": 271.7,
+        "engineBytes": 1441440,
+        "tableBytes": 35697824,
+        "timer": "requestAnimationFrame timestamps, CPU via performance.now"
+      },
+      "passes": 4,
+      "frames": 120,
+      "edits": {
+        "before": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "after": {
+          "geometries": 38,
+          "textures": 14
+        },
+        "cpu": {
+          "n": 40,
+          "mean": 21.288,
+          "p50": 21.3,
+          "p95": 22.5,
+          "p99": 23.1,
+          "max": 23.1
+        },
+        "maxDirty": 4,
+        "maxDirtyUndo": 4
+      },
+      "errors": [],
+      "over50AllPasses": 0,
+      "originalOrbit": {
+        "fps": 60.002,
+        "p95": 16.8
+      },
+      "last": [
+        {
+          "mode": "orbit",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1.7,
+          "gpuP95": 0.925,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "follow",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1,
+          "gpuP95": 1.112,
+          "tickP95": null,
+          "peakLayers": 7045,
+          "maxDraws": 26,
+          "over50": 0
+        },
+        {
+          "mode": "grade",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1.2,
+          "gpuP95": 0.945,
+          "tickP95": null,
+          "peakLayers": 8666,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "overview",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1.6,
+          "gpuP95": 0.802,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 29,
+          "over50": 0
+        },
+        {
+          "mode": "snap",
+          "fps": 59.999,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 0.9,
+          "gpuP95": 0.774,
+          "tickP95": null,
+          "peakLayers": 7117,
+          "maxDraws": 27,
+          "over50": 0
+        },
+        {
+          "mode": "no effects",
+          "fps": 59.999,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1.2,
+          "gpuP95": 0.8,
+          "tickP95": null,
+          "peakLayers": 8053,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "no scenery",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 0.9,
+          "gpuP95": 0.67,
+          "tickP95": null,
+          "peakLayers": 3367,
+          "maxDraws": 13,
+          "over50": 0
+        },
+        {
+          "mode": "freight 1x",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 1.7,
+          "gpuP95": 1.16,
+          "tickP95": 0.3,
+          "peakLayers": 7318,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "freight 4x",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 2.1,
+          "gpuP95": 1.056,
+          "tickP95": 0.2,
+          "peakLayers": 7291,
+          "maxDraws": 28,
+          "over50": 0
+        },
+        {
+          "mode": "50 trains",
+          "fps": 59.999,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 3.6,
+          "gpuP95": 1.518,
+          "tickP95": 0.1,
+          "peakLayers": 11302,
+          "maxDraws": 30,
+          "over50": 0
+        },
+        {
+          "mode": "100 trains",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 4,
+          "gpuP95": 1.266,
+          "tickP95": 0.1,
+          "peakLayers": 13399,
+          "maxDraws": 25,
+          "over50": 0
+        },
+        {
+          "mode": "100 markers",
+          "fps": 60.002,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "cpuP95": 0.7,
+          "gpuP95": 1.149,
+          "tickP95": 0.1,
+          "peakLayers": 4895,
+          "maxDraws": 28,
+          "over50": 0
+        }
+      ]
+    }
+  ]
+}

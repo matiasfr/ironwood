@@ -1,5 +1,5 @@
 import { type StationId, stationInfo } from '../content/table.ts'
-import { freight, stopNames, type EngineId } from '../content/freight.ts'
+import { engineName, stopNames, type EngineId } from '../content/freight.ts'
 import { type Railway, type Train, type Run, delay, currentGoods, nextBlock, waypoint } from '../sim/day.ts'
 import { blockNames, type Service } from '../sim/traffic.ts'
 import { seconds } from '../sim/receipt.ts'
@@ -21,7 +21,7 @@ const state = (pose: Pose, signal: Signal, text: string, present = false): Stati
 
 export function trainStatus(t: Train, s: Railway, duration = false) {
   const wait = duration && delay(t, s)
-  const time = wait ? ' · ' + seconds(wait.ticks) + (wait.behind ? ' behind ' + freight.engines[wait.behind].name : '') : ''
+  const time = wait ? ' · ' + seconds(wait.ticks) + (wait.behind ? ' behind ' + engineName(s, wait.behind) : '') : ''
   switch (t.activity) {
     case 'loading': return 'Loading ' + currentGoods(t)
     case 'unloading': return 'Unloading ' + currentGoods(t)
@@ -38,18 +38,19 @@ export function stationState(id: StationId, journey: Journey): StationState {
   const stop = stationInfo[id].stop, s = journey.state, service = journey.service
   if (!s || !service) {
     if (!journey.routes?.length) return state('idle', 'stop', 'Circuit incomplete', stop === 'alder')
-    return state('idle', 'stop', stop === 'alder' ? 'Chestnut at platform' : 'Chestnut calls here', stop === 'alder')
+    const name = s ? engineName(s, 'chestnut') : 'Chestnut'
+    return state('idle', 'stop', name + (stop === 'alder' ? ' at platform' : ' calls here'), stop === 'alder')
   }
   const present = s.trains.find(t => t.at === stop && t.activity !== 'moving' && t.activity !== 'queued')
   if (present) {
-    const name = freight.engines[present.id].name
+    const name = engineName(s, present.id)
     if (!journey.run && present.activity === 'platform') return state('idle', 'stop', name + ' at platform', true)
     const busy = present.activity === 'loading' || present.activity === 'unloading'
     return state(busy ? 'greet' : 'idle', busy ? 'clear' : 'stop', name + ' · ' + trainStatus(present, s), true)
   }
   for (const t of s.trains) {
     if (t.activity !== 'moving') continue
-    const road = service.roads[t.id], target = waypoint(t, road), name = freight.engines[t.id].name
+    const road = service.roads[t.id], target = waypoint(t, road), name = engineName(s, t.id)
     if (target.stop === stop && target.at - t.distance <= approachMm) {
       return state(target.at - t.distance <= brakingMm ? 'greet' : 'approach', 'clear', name + ' approaching')
     }
@@ -58,12 +59,12 @@ export function stationState(id: StationId, journey: Journey): StationState {
     }
   }
   const caller = s.trains.find(t => t.order.includes(stop))
-  return state('idle', 'stop', caller ? freight.engines[caller.id].name + ' calls here' : 'No scheduled calls')
+  return state('idle', 'stop', caller ? engineName(s, caller.id) + ' calls here' : 'No scheduled calls')
 }
 
 export function journeyText(journey: Journey, selected: EngineId = 'chestnut') {
   const s = journey.state
   if (!s) return 'Working day'
   const t = s.trains.find(t => t.id === selected) ?? s.trains[0]!
-  return (journey.phase === 'paused' ? 'Paused · ' : '') + freight.engines[t.id].name + ' · ' + trainStatus(t, s)
+  return (journey.phase === 'paused' ? 'Paused · ' : '') + engineName(s, t.id) + ' · ' + trainStatus(t, s)
 }

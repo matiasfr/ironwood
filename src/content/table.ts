@@ -55,14 +55,16 @@ export const table = schema.parse({
 })
 
 export const contentHash = fingerprint(table)
-export const buildId = 'ironwood-b/0.2.0'
+export const buildId = 'ironwood-c/0.3.0'
 export const halfWidth = 15500
 export const halfHeight = 9250
 
 // Track centres must leave room for the running boards. Low scenery moves
 // out of the construction corridor, permanent landmarks stay on the table.
-export function obstruction(x: number, y: number): string | undefined {
-  if (Math.abs(x) > halfWidth - 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
+export function obstruction(x: number, y: number, expanded = false): string | undefined {
+  if (x > halfWidth + (expanded ? 8000 : 0) - 900 || x < -halfWidth + 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
+  if (x > 15300 && x < 20900 && y > -4670 && y < -1140) return 'Leave room for Copper Quay.'
+  if ((x - 350) ** 2 + (y + 2190) ** 2 < 1200 ** 2) return 'Leave space around Copper Folly.'
   const approach = Math.abs(x - 12400) <= 670 && (y <= -850 || y >= 1000)
   if (((x - 4750) / 3930) ** 2 + (y / 2820) ** 2 < 1 ||
       (x > 6900 && Math.abs(y) < 1210 && !approach)) return 'Keep clear of the water. Use the bridge.'

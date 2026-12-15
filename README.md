@@ -6,9 +6,17 @@ Build a railway through the ages.
 
 [Game design document](design/README.md) · [Prototype and playtests](design/prototype.md)
 
-## Play Milestone B
+## Play Milestone C
 
-Use Node 26 and a WebGL 2 browser. To match the tested Windows x64 toolchain, run these commands in PowerShell from the repository root. The optional first two lines download Node 26.15.0 and npm 12.2.3 for this project and select them in this shell.
+Use Node 26 or newer and a WebGL 2 browser. Run these commands from the project root. On macOS the first line selects the project runtime if installed.
+
+```sh
+export PATH="$PWD/.local/runtime:$PATH"
+npm ci
+npm run dev
+```
+
+On Windows, use PowerShell. The optional first two lines install Node 26.15.0 and npm 12.2.3 locally and select them in this shell.
 
 ```powershell
 npm.cmd run runtime:win
@@ -17,18 +25,24 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the local address Vite prints. On the Willowmere table, tap the two brass pins or drag between them. Adjust the bend if you like, confirm the track, then choose **Sawmill**. Try **Brook Meadow** first and confirm the plot. Pull **Dispatch** and press F to follow Chestnut. Watch the crane move logs into the wagon at Alderbrook and collect cut lumber for Pine Ridge.
+Open the address Vite prints. Choose a Pioneer contract. Its cash reward depends on day 3 alone. Grow valuation by **7,400** over the three days to keep your charter. Cash buys equipment and pays running costs. Valuation comes from profitable deliveries, the cargo carried and your badges.
 
-A working day takes 44 seconds. Use 1, 2 or 3 for 1×, 2× or 4×. Space dispatches, pauses or resumes. Use the hand tool to pan, the wheel to zoom, Q and E to rotate and H to fit the table. The question mark opens the controls. From a fresh table, N, Enter, N, Enter, Enter, M, Enter, Space starts the timber line entirely by keyboard.
+1. Join the two brass pins by tapping both ends or dragging between them. Confirm the line. Choose **Sawmill**, try **Brook Meadow** and confirm the plot. With $473 left, you can afford a second wagon or another engine. Watch for empty trips and waits at Brook bridge.
+2. Pull **Dispatch**. F follows the selected train. Each day lasts 44 seconds at 1×. Use 1, 2 or 3 for 1×, 2× or 4×. Space dispatches, pauses or resumes. At sunset, expand the **Consignment book** for costs, badge effects and missed triggers. A pocket watch rewinds one unaccepted day per era.
+3. Accept the receipt and choose a free badge. Open the wooden strip with U to check eligibility and rearrange badges. They trigger from left to right. For **Scenic Route**, preview the inland curve in **Catalogue** (C), then confirm the bend on the table. The same book sells rolling stock and offers rotating one-day hires. **Orders** (O) sets calls. Ctrl+Z and Ctrl+Y undo and redo planning changes. P reopens the receipt.
+4. After the newspaper, grow valuation by **40,000 more** in Industrial. Rebuild Chestnut as Monarch or keep the old engine. Try a new call at **Copper Quay**. Clearing a target early unlocks stretch goals while you play out the era. One emergency restructuring can buy an extra dispatch. **Restart** begins a new company after Victory or Defeat. Reloading starts fresh too.
 
-At sunset, inspect the receipt and the load still aboard. Choose **Plan day 2**, then **Orders** or O. Try a second open wagon, change the stops or commission Kestrel to run the other way. Both engines share Brook bridge. During planning use Ctrl+Z and Ctrl+Y to undo and redo. P reopens the last receipt. Reloading starts a fresh session.
-
-Tap **Find** (the magnifying glass) to see both stations first, or press L to type a search. Choose **Show on map** or press Enter for the first match. Escape clears a search, then closes the list.
+For a keyboard start, choose a contract with Tab and Enter, then press N, Enter, N, Enter, Enter, M, Enter, Space. Use Option+Tab to visit buttons on macOS WebKit if Full Keyboard Access is off. L opens **Find**. Q and E rotate, H fits the table, and the question mark opens help. Settings includes key remapping, text scale, reduced motion and separate audio levels.
 
 On a touch screen, pinch or twist on the railway to zoom or rotate it. If a restored tab has the whole page magnified, pinch inward on the table to return the page to normal size. The next pinch controls the railway again.
 
-Run `npm.cmd run check` for strict types, unit tests, replay and a production build. Compare the three seeded plans with `npm.cmd run replay -- --seed 1830 --compare`. The [implementation log](design/implementation-progress.md) covers the local checks, results and playtest boundary. The [art workflow](tools/ART.md) is optional. The game includes baked pages and has no running asset service.
+## Verify locally
 
-For browser checks, install the three Playwright engines once with `npx.cmd playwright install chromium firefox webkit`. Use `npm.cmd run snap` for a WebKit contact sheet in `.local/snap/latest`, or `npm.cmd run snap -- --views desktop-loading,desktop-traffic,phone-receipt` for a closer look at three moments. `npm.cmd run test:e2e` covers all three browsers. `npm.cmd run benchmark:day` checks five real-time runs of the production build against the headless rules.
+- `npm run check` runs strict types, unit tests, the campaign replay and a production build. `npm run test:traffic` checks longer traffic, track and inventory trials.
+- `npm run replay -- --seed 1830` compares both companies at 1×, 4× and after unchanged rewinds. For the three single-day equipment comparisons use `npm run replay -- --plan baseline --compare`.
+- With Playwright WebKit and Chromium installed, run `npm run test:e2e:webkit` and `npm run test:e2e:chromium`. `npm run snap` writes the WebKit contact sheet and layout report under `.local/snap/latest/`. For a focused pass, add `-- --views ipad-triggers,ipad-unfolding,phone-quay`.
+- `npm run benchmark:campaign` plays two full production runs on the ordinary clock, checks receipts and replay hashes, and records frame timings in `.local/measurements/`. Use `npm run benchmark:day -- --browser webkit` or `--browser chromium` for the opening-day comparison. The all-browser defaults of `npm run test:e2e` and `npm run benchmark:day` also require Firefox.
+
+The [implementation log](design/implementation-progress.md) records results and limits. The [art workflow](tools/ART.md) is optional. The game ships with baked pages and needs no running asset service.
 
 Created in [T3 Code](https://t3.codes).

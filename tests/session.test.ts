@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { TimberSession, Endurance } from './timber.ts'
 import { Session, type Speed, type Cue } from '../src/session/session.ts'
 import { hz, tickMs } from '../src/sim/motion.ts'
 import { gap } from '../src/sim/network.ts'
@@ -9,8 +10,8 @@ import { freight, resale } from '../src/content/freight.ts'
 import { expected, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
 import { quantity } from '../src/sim/ledger.ts'
 
-function ready(edits: Command[] = baseline) {
-  const game = new Session(1830)
+function ready(edits: Command[] = baseline, long = false) {
+  const game = long ? new Endurance(1830, 1000) : new TimberSession(1830)
   for (const edit of edits) expect(game.commit(edit)).toBeUndefined()
   return game
 }
@@ -23,7 +24,7 @@ function finish(game: Session) {
 
 describe('Planning and the committed working day', () => {
   it('rejects a disconnected departure and invalid edits without changing history', () => {
-    const game = new Session()
+    const game = new TimberSession()
     expect(game.dispatch()).toBe(false)
     expect(game.commit({ ...gap, bend: 4000 })).toBeTruthy()
     expect(game.canUndo).toBe(false)
@@ -130,7 +131,7 @@ describe('Planning and the committed working day', () => {
 
   it('executes every tick in uneven 4× frames, including requests and transfers across sunset', () => {
     const commands: Command[] = [...opposing, { kind: 'wagon', buy: true }]
-    const normal = ready(commands), fast = ready(commands)
+    const normal = ready(commands, true), fast = ready(commands, true)
     const durations = [16, 31, 7, 243, 91, 23, 12, 190, 42, 6]
     for (let day = 0; day < 3; ++day) {
       expect(normal.dispatch()).toBe(true)
@@ -156,7 +157,7 @@ describe('Planning and the committed working day', () => {
   })
 
   it('keeps the departure independent of mutable edit requests and discarded snapshots', () => {
-    const game = new Session()
+    const game = new TimberSession()
     const edit = { ...gap, bend: 700 }
     game.commit(edit)
     const before = fingerprint(game.snapshot())
@@ -220,12 +221,14 @@ describe('D12, D13, D15 • investment and routing', () => {
     game.redo()
     expect(game.state.mill).toBe('hollow')
     game.commit({ kind: 'wagon', buy: true })
-    game.commit({ kind: 'engine', buy: true })
-    expect(game.state.cash).toBe(cash - freight.wagonPrice - freight.enginePrice)
+    expect(game.commit({ kind: 'engine', buy: true })).toMatch(/cash/)
+    expect(game.state.cash).toBe(cash - freight.wagonPrice)
     expect(game.commit({ kind: 'wagon', buy: true })).toMatch(/points/)
+    game.commit({ kind: 'wagon', buy: false })
+    expect(game.commit({ kind: 'engine', buy: true })).toBeUndefined()
+    expect(game.commit({ kind: 'wagon', buy: true })).toMatch(/cash/)
     expect(game.commit({ kind: 'engine', buy: true })).toMatch(/already/)
     game.commit({ kind: 'engine', buy: false })
-    game.commit({ kind: 'wagon', buy: false })
     expect(game.state.cash).toBe(cash)
     game.commit({ kind: 'remove', id: 's1' })
     expect(game.state.cash).toBe(grant - freight.millPrice)
@@ -323,7 +326,7 @@ describe('D12, D13, D15 • investment and routing', () => {
   })
 
   it('protects the tail at a turnout even after the cab has cleared it', () => {
-    const game = ready([...baseline, { ...gap, bend: -1400 }, { kind: 'route', choice: 0 }])
+    const game = ready([...baseline, { ...gap, bend: -1400 }, { kind: 'route', choice: 0 }], true)
     for (let day = 0; day < 3; day++) { game.dispatch(); finish(game); game.accept() }
     const road = game.service!.roads.chestnut
     const end = road.spans.find(p => p.id === 's1')!.end
@@ -373,7 +376,7 @@ describe('D12, D13, D15 • investment and routing', () => {
 
   it('leaves a way to collect lumber when all racks have filled, with one train or two', () => {
     for (const commands of [baseline, opposing]) {
-      const game = ready(commands)
+      const game = ready(commands, true)
       for (const { id } of game.trains) {
         expect(game.commit({ kind: 'order', engine: id, stops: ['alder', 'mill'] })).toBeUndefined()
       }

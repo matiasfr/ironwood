@@ -4,10 +4,13 @@ import { MapLayer } from './map.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Drawer } from './panels.tsx'
 import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
-import { freight } from '../content/freight.ts'
+import { BadgeTray, Decision } from './company.tsx'
+import { engineName, freight } from '../content/freight.ts'
 import { stationInfo } from '../content/table.ts'
 import { stationState } from '../session/journey.ts'
 import { quantity } from '../sim/ledger.ts'
+import { sightLines, scenic } from '../sim/badges.ts'
+import { badges } from '../content/company.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   icon: SymbolName; label: string; run: () => void; text?: string; active?: boolean; disabled?: boolean; extra?: string
@@ -96,13 +99,16 @@ function status(game: Controls) {
   if (e.preview?.ok && e.preview.affected.length) return e.preview.affected.join(' · ')
   if (e.edit?.kind === 'remove') return 'Remove this section?'
   if (e.edit && e.handle !== 'bend') return e.handle === 'from' ? 'Move the starting point' : 'Move the end point'
+  if (e.curve && s.company.badges.includes('scenic') && scenic({ sights: sightLines(e.curve) })) {
+    return 'Both sights · ×' + badges.scenic.value + ' valuation'
+  }
   if (e.edit) return 'Adjust the bend, then confirm'
   if (e.start !== undefined) return e.open.some(n => n.id === e.start) ? 'Choose the other track end' : 'Choose the end of your track'
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
   if (s.routes.length && !s.state.mill) return 'Place a sawmill · ' + money(freight.millPrice)
-  if (s.routes.length) return s.issue ?? 'Circuit ready · Pull the lever'
+  if (s.routes.length) return s.issue ?? (s.routes.length > 1 && game.offer ? 'Circuit ready' : 'Circuit ready · Pull the lever')
   return 'Connect the two track ends'
 }
 
@@ -142,7 +148,7 @@ function StationPlaque({ game }: { game: Controls }) {
       <Tool icon="peek" label="Peek inside" text="Peek" active={game.world.peek[id]} run={() => game.peek(id)}/>
       <Tool icon="bell" label="Ring bell" text="Bell" run={() => game.ring(id)}/>
       {s.routes.length
-        ? <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} text="Follow" active={game.view.follow} run={() => game.follow()}/>
+        ? <Tool icon="follow" label={'Follow ' + engineName(s.state, game.selected.id)} text="Follow" active={game.view.follow} run={() => game.follow()}/>
         : <Tool icon="build" label="Show gap" text="Show gap" run={() => game.showGap()}/>}
     </div>
   </section>
@@ -176,7 +182,7 @@ function MillPlaque({ game }: { game: Controls }) {
       {s.planning && <Tool icon="mill" label="Move sawmill" text="Move" run={() => game.siteMill(site)}/>}
       <Tool icon="train" label={s.planning ? 'Train orders' : 'Manifest'} text={s.planning ? 'Orders' : 'Manifest'}
         run={() => game.togglePanel('orders')}/>
-      <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} text="Follow"
+      <Tool icon="follow" label={'Follow ' + engineName(s.state, game.selected.id)} text="Follow"
         active={game.view.follow} run={() => game.follow()}/>
     </div>
   </section>
@@ -184,6 +190,7 @@ function MillPlaque({ game }: { game: Controls }) {
 
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
+  if (s.decision) return <Decision key={s.decision} game={game} phase={s.decision}/>
   const warning = (e.preview && !e.preview.ok) || game.siteError
   const active = !s.planning && !s.completed
   const siteStep = s.planning && !game.site && !e.pending && !!s.routes.length && !s.state.mill && e.mode === 'view'
@@ -195,8 +202,9 @@ export function Interface({ game }: { game: Controls }) {
       {keyName(game.bindings.mill)} previews a mill. Use the arrows and Enter to place it.{' '}
       {keyName(game.bindings.orders)} edits train orders. {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
     <MapLayer game={game}/>
-    <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>Willowmere · 1830</small></div></header>
+    <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>{s.era.name} · {s.era.year}</small></div></header>
     <Accounts session={s}/>
+    <BadgeTray game={game}/>
     <nav class="menus plaque" aria-label="Table menu">
       {s.paper && !s.completed && <Tool icon="receipt" label="Last receipt" run={() => game.togglePanel('receipt')}/>}
       <Tool icon="search" label="Find on map" text="Find" extra="find" run={() => game.togglePanel('network')}/>
@@ -218,12 +226,17 @@ export function Interface({ game }: { game: Controls }) {
         <button class="route-choice" onClick={() => game.chooseRoute((s.choice + 1) % s.routes.length)}>
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}
-      {game.offer && !game.site && !s.issue && !e.pending && e.mode === 'view' && <>
-        <button class="route-choice another review-orders" onClick={() => { game.offer = false; game.togglePanel('orders') }}>
+      {game.offer && !game.site && !s.issue && !e.pending && e.mode === 'view' && s.planning && <>
+        {s.routes.length === 1 && <button class="route-choice another review-orders" onClick={() => { game.offer = false; game.togglePanel('orders') }}>
           <span class="long">Review orders</span><span class="short">Orders</span><Icon name="chevron" size={15}/>
-        </button>
-        <button class="route-choice another" onClick={() => game.another()}>
-          <span class="long">Try another line</span><span class="short">New line</span><Icon name="chevron" size={15}/>
+        </button>}
+        <button class="route-choice another" onClick={() => {
+          if (s.company.badges.includes('scenic') && game.alignment && !game.alignment.bend) game.previewLine(true)
+          else if (s.company.era) game.togglePanel('catalogue')
+          else game.another()
+        }}>
+          {s.company.badges.includes('scenic') && game.alignment && !game.alignment.bend ? 'Scenic curve' :
+            s.company.era ? 'Catalogue' : <><span class="long">Try another line</span><span class="short">New line</span></>}<Icon name="chevron" size={15}/>
         </button>
         <button class="dismiss-offer" aria-label="Dismiss suggestion" title="Dismiss"
           onClick={() => { game.offer = false; game.updateUI() }}><Icon name="close" size={14}/></button>
@@ -234,7 +247,7 @@ export function Interface({ game }: { game: Controls }) {
     <button class="camera-toggle plaque" aria-label="Camera tools" aria-expanded={game.cameraOpen}
       onClick={() => { game.cameraOpen = !game.cameraOpen; game.updateUI() }}><Icon name={game.cameraOpen ? 'close' : 'fit'}/></button>
     <nav class={'camera plaque' + (game.cameraOpen ? ' expanded' : '')} aria-label="Camera controls">
-      <Tool icon="follow" label={'Follow ' + freight.engines[game.selected.id].name} active={v.follow} run={() => game.follow()}/>
+      <Tool icon="follow" label={'Follow ' + engineName(s.state, game.selected.id)} active={v.follow} run={() => game.follow()}/>
       <Tool icon="fit" label="Fit table" run={() => game.home()}/>
       <Tool icon="lantern" label="Dusk lamps" active={game.world.dusk} run={() => game.dusk()}/>
       <i/>

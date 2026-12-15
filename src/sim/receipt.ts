@@ -1,5 +1,7 @@
-import { capacity, type Run } from './day.ts'
-import { freight, type Goods, type Site } from '../content/freight.ts'
+import { badges } from '../content/company.ts'
+import { eraValue, eventResult, stretch } from './company.ts'
+import { capacity, lumberBuyer, type Run } from './day.ts'
+import { engineName, freight, type Goods, type Site } from '../content/freight.ts'
 import { blockNames } from './traffic.ts'
 import { type Delivery, type Settlement, quantity, totals } from './ledger.ts'
 import { hz } from './motion.ts'
@@ -14,15 +16,16 @@ export const goodsLabel = (goods: Goods, count: number) => goods === 'logs'
 
 function observation(run: Run, previous?: Comparison) {
   const s = run.state, train = s.trains[0]!, stats = run.stats.chestnut
+  const lead = engineName(s, train.id)
   const waits = s.trains.flatMap(t => (['bridge', 'tunnel'] as const).map(key =>
-    ({ name: freight.engines[t.id].name, key, ticks: run.stats[t.id][key] }))).sort((a, b) => b.ticks - a.ticks)
+    ({ name: engineName(s, t.id), key, ticks: run.stats[t.id][key] }))).sort((a, b) => b.ticks - a.ticks)
   const worst = waits[0]!
   const lumber = totals(run.ledger.entries).units.lumber
   const more = previous && lumber > previous.units.lumber
-  const sales = 'Pine Ridge received ' + goodsLabel('lumber', lumber)
+  const sales = (run.state.company.era ? 'Buyers received ' : 'Pine Ridge received ') + goodsLabel('lumber', lumber)
   const increase = more ? ', up from ' + previous.units.lumber : ''
   if (more && previous.capacity < capacity(train) && stats.fullLoads) {
-    return 'Chestnut hauled ' + capacity(train) + ' bundles per full load, up from ' + previous.capacity +
+    return lead + ' hauled ' + capacity(train) + ' bundles per full load, up from ' + previous.capacity +
       '. ' + sales + increase + '.'
   }
   if (more && previous.site !== s.mill && stats.logs && train.order.includes('alder') &&
@@ -30,8 +33,8 @@ function observation(run: Run, previous?: Comparison) {
     // Some finished lumber may date from yesterday. Compare the measured
     // route and the inbound work, without attributing carryover to the move.
     const saved = previous.forestToMill - run.service.roads.chestnut.stops.mill
-    if (saved > 0) return 'Moving the mill shortened Chestnut’s run from Alderbrook by ' + (saved / 1000).toFixed(1) +
-      ' m. Chestnut brought ' + goodsLabel('logs', stats.logs) + ' to ' + freight.sites[s.mill!].name + '.'
+    if (saved > 0) return 'Moving the mill shortened ' + lead + '’s run from Alderbrook by ' + (saved / 1000).toFixed(1) +
+      ' m. ' + lead + ' brought ' + goodsLabel('logs', stats.logs) + ' to ' + freight.sites[s.mill!].name + '.'
   }
   if (run.fullYard > Math.max(hz * 2, worst.ticks)) {
     return 'The sawmill yard stood full for ' + seconds(run.fullYard) + '. Send lumber to Pine Ridge to free space for cutting.'
@@ -46,13 +49,13 @@ function observation(run: Run, previous?: Comparison) {
     if (train.wagons > 1 && lumber) {
       return 'Two open wagons carried ' + load + ' bundles per full load. ' + sales + '.'
     }
-    return 'Chestnut left Alderbrook full ' + (stats.fullLoads === 1 ? 'once' : stats.fullLoads === 2 ? 'twice' : stats.fullLoads + ' times') +
+    return lead + ' left Alderbrook full ' + (stats.fullLoads === 1 ? 'once' : stats.fullLoads === 2 ? 'twice' : stats.fullLoads + ' times') +
       '. The last load held ' + load + ' bundles and left ' + goodsLabel('logs', stats.leftBehind) + ' waiting.'
   }
   const idle = s.trains.toSorted((a, b) => run.stats[b.id].supply - run.stats[a.id].supply)[0]!
-  if (run.stats[idle.id].supply) return freight.engines[idle.id].name + ' waited ' + seconds(run.stats[idle.id].supply) +
+  if (run.stats[idle.id].supply) return engineName(s, idle.id) + ' waited ' + seconds(run.stats[idle.id].supply) +
     ' for fresh stock at the loading platform.'
-  return 'Chestnut covered ' + (stats.distance / 1000).toFixed(1) + ' m and delivered ' + goodsLabel('lumber', stats.lumber) +
+  return lead + ' covered ' + (stats.distance / 1000).toFixed(1) + ' m and delivered ' + goodsLabel('lumber', stats.lumber) +
     '. Pine Ridge still needs ' + s.demand + ' more.'
 }
 
@@ -64,22 +67,32 @@ export function receipt(run: Run, previous?: Comparison) {
   const deliveries = ledger.entries.filter((e): e is Delivery => e.kind === 'freight')
   const takings = (stage: Delivery['lot']['stage']) =>
     deliveries.reduce((n, e) => n + (e.lot.stage === stage ? e.amount : 0), 0)
+  const c = state.company
+  const badgeReport = c.badges.map((id, slot) => {
+    const activations = deliveries.flatMap(d => d.hits?.filter(hit => hit.slot === slot) ?? [])
+    const uses = ledger.operations?.filter(op => op.slot === slot).length ?? 0
+    const hit = activations[0]
+    return { id, slot, uses, count: activations.length + uses, cash: activations.reduce((n, h) => n + h.cash, 0),
+      factor: hit?.factor ?? 1, repeated: hit?.repeat, reason: !hit && !uses ? badges[id].miss : undefined }
+  })
   return {
+    era: c.era, eraDay: c.day, rescue: c.rescue, growth: eraValue(state).toString(), stretch: stretch(state),
+    badgeReport, event: eventResult(c, { units: summary.units, deliveries }),
     ...summary, day: state.day, site: state.mill!, forestToMill: run.service.roads.chestnut.stops.mill,
     observation: observation(run, previous),
     capacity: capacity(state.trains[0]!), openingCash: run.openingCash, closingCash: state.cash,
     openingValue: run.openingValue, closingValue: state.valuation,
     freight: { logs: takings('logs'), lumber: takings('lumber') },
     engines: state.trains.map(t => ({
-      id: t.id, name: freight.engines[t.id].name, ...run.stats[t.id],
+      id: t.id, name: engineName(state, t.id), ...run.stats[t.id],
       running: ledger.entries.reduce((n, e) => n + (e.kind === 'running' && e.engine === t.id ? e.amount : 0), 0),
       net: summary.earned[t.id],
     })).sort((a, b) => b.net - a.net),
     deliveries, entries: ledger.entries, trace,
     aboard: state.trains.filter(t => t.cargo.length > 0).map(t => ({
-      id: t.id, name: freight.engines[t.id].name,
+      id: t.id, name: engineName(state, t.id),
       stage: t.cargo[0]!.stage, count: quantity(t.cargo),
-      next: t.cargo[0]!.stage === 'lumber' ? 'pine' as const : 'mill' as const,
+      next: lumberBuyer(t) ?? 'mill' as const,
     })),
     unallocated: summary.running - trace.reduce((sum, line) => sum + line.running, 0),
   }

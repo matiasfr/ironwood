@@ -3,12 +3,13 @@ import { type Controls } from '../input/controls.ts'
 import { marker } from '../input/editor.ts'
 import { type Point, dist2 } from '../sim/geometry.ts'
 import { anchor, incident, location, section } from '../sim/network.ts'
-import { freight, millSites } from '../content/freight.ts'
-import { type Delivery } from '../sim/ledger.ts'
+import { company } from '../content/company.ts'
+import { engineName, freight, millSites } from '../content/freight.ts'
+import { totals, type Delivery, type Settlement } from '../sim/ledger.ts'
 import { trainStatus } from '../session/journey.ts'
 import { delay, nextBlock } from '../sim/day.ts'
 import { seconds } from '../sim/receipt.ts'
-import { cashDelta, serviceIcon, stopDetails } from './working.tsx'
+import { cashDelta, serviceIcon, signed, stopDetails } from './working.tsx'
 import { stationOf, table } from '../content/table.ts'
 import { stationPoint } from '../render/landmarks.ts'
 import { Icon } from './icons.tsx'
@@ -33,11 +34,15 @@ export function MapLayer({ game }: { game: Controls }) {
   const mill = s.state.mill && freight.sites[s.state.mill]
   // Keep one recent payment per receiving yard. Both can settle on the
   // same tick. Only the ledger decides what was received and how much.
-  const payments = s.run && !s.completed ? (['mill', 'pine'] as const).flatMap(to => {
+  const payments = s.run && !s.completed ? (['mill', 'pine', 'quay'] as const).flatMap(to => {
     const payment = s.run!.ledger.entries.findLast((e): e is Delivery =>
-      e.kind === 'freight' && e.to === to && s.ticks - e.tick <= 23)
+      e.kind === 'freight' && e.to === to && s.ticks - e.tick <= Math.max(23, s.speed * 14))
     return payment ? [payment] : []
   }) : []
+  // Quote the after-cost valuation from the same trace as the receipt.
+  // A factor alongside gross cash would imply it multiplies the whole fare.
+  const trace: Settlement[] = []
+  if (s.run && payments.some(d => d.hits?.some(h => h.factor > 1))) totals(s.run.ledger.entries, trace)
   const waiting = s.run && !s.completed ? s.trains.filter(t =>
     t.activity === 'supply' || t.activity === 'traffic' || t.activity === 'queued') : []
   const pins = s.planning && !game.site && !ed.edit && ed.mode !== 'adjust' && ed.mode !== 'remove' ? ed.open : []
@@ -63,6 +68,7 @@ export function MapLayer({ game }: { game: Controls }) {
     const labels = r.querySelectorAll<HTMLElement>('.station-target')
     const plotsEl = r.querySelectorAll<HTMLElement>('.plot-pin')
     const millEl = r.querySelector<HTMLElement>('.mill-label')
+    const labelsEast = r.querySelectorAll<HTMLElement>('.landmark')
     const paymentEls = r.querySelectorAll<HTMLElement>('.payment')
     const waitEls = r.querySelectorAll<HTMLElement>('.wait-sign')
     const ends = r.querySelectorAll<HTMLElement>('.end-pin')
@@ -88,7 +94,7 @@ export function MapLayer({ game }: { game: Controls }) {
       if (r.hidden !== hide) r.hidden = hide
       if (hide) { last = ''; return }
       const moving = game.world.locomotive, engines = game.world.engines
-      const state = [v.width, v.height, v.x, v.y, v.zoom, v.scale, v.yaw, v.follow, game.world.overview, moving.x, moving.y,
+      const state = [v.width, v.height, v.x, v.y, v.zoom, v.scale, v.yaw, v.follow, game.world.overview, game.world.quayVisible, moving.x, moving.y,
         moving.yaw, engines.chestnut?.x, engines.chestnut?.y, engines.kestrel?.x, engines.kestrel?.y, JSON.stringify(ed.hover)].join(',')
       if (state === last) return
       last = state
@@ -102,11 +108,16 @@ export function MapLayer({ game }: { game: Controls }) {
         const located = v.x === a.x / 1000 && v.y === a.y / 1000
         el.firstElementChild!.classList.toggle('located', located)
         const at = { x: p.x, y: p.y - (overview ? 13 : 21) }
+        const compact = v.height <= 550 || v.width < 1000
+        // Keep compact plates beside the tray. Moving a plate down
+        // would steal taps meant for the station roof beneath its pin.
+        if (compact && at.y < 137 && at.x > 224 && at.x < 250) at.x = 250
+        const floor = compact ? at.x < 250 ? 137 : 83 : 94
+        if (compact && at.x >= 250 && at.y > 66) at.y = Math.max(at.y, floor)
         const collides = Math.abs(train.x - at.x) < 88 && Math.abs(train.y - at.y) < 42
         const obscures = handles.some(h => dist2(marker(v, h.at), at) < 78 ** 2) ||
           pins.some(pin => dist2(marker(v, pin), at) < 76 ** 2)
-        const compact = v.height <= 550 || v.width < 1000
-        const room = at.y > (compact ? 66 : 94) && at.y < v.height - (compact ? 70 : 102) &&
+        const room = at.y >= floor && at.y < v.height - (compact ? 70 : 102) &&
           at.x > 68 && at.x < v.width - 68
         // A selected station keeps its plate beside a waiting train and in a close view.
         const chosen = game.station === stationOf(stop.id)
@@ -142,12 +153,24 @@ export function MapLayer({ game }: { game: Controls }) {
         place(millEl, roomFor(p, 80) && !blocks && !v.follow && (chosen || (!collides && v.zoom < 2.4)) && !ed.pending &&
           (chosen || !s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')) ? p : undefined)
       }
+      labelsEast.forEach(el => {
+        const key = el.dataset.landmark!
+        const sight = company.vistas[Number(key)]
+        const p = key === 'quay' ? v.project(18.4, -2.8, 4.03) :
+          key === '0' ? v.project(.35, -2.19, 2.43) : v.project(4.52, .13, .33)
+        const width = key === '1' ? 65 : 52
+        const show = !v.follow && roomFor(p, width) && (sight ? v.scale >= 23 : game.world.quayVisible) &&
+          !handles.some(h => dist2(marker(v, h.at), p) < 60 ** 2)
+        place(el, show ? p : undefined)
+      })
       const notices: Point[] = []
       paymentEls.forEach((el, i) => {
         const payment = payments[i]!
-        const p = payment.to === 'pine' ? v.project(7.68, 6.98, 2.68) : v.project(mill!.x / 1000, mill!.y / 1000, 3.26)
-        if (roomFor(p, 48)) notices.push(p)
-        place(el, roomFor(p, 48) ? p : undefined)
+        const p = payment.to === 'quay' ? v.project(17.82, -2.88, 3.6) :
+          payment.to === 'pine' ? v.project(7.68, 6.98, 2.68) : v.project(mill!.x / 1000, mill!.y / 1000, 3.26)
+        const show = roomFor(p, payment.hits?.length ? 88 : 48)
+        if (show) notices.push(p)
+        place(el, show ? p : undefined)
       })
       waitEls.forEach((el, i) => {
         const train = waiting[i]!, p = engines[train.id]
@@ -218,7 +241,7 @@ export function MapLayer({ game }: { game: Controls }) {
     {mill && !game.site && <button class="mill-label" aria-label="Visit sawmill" title={mill.name + ' · ' + stopDetails(s, 'mill')}
       onClick={() => game.showMill()}><span class={game.millSelected ? 'selected' : ''}><Icon name="mill" size={15}/>Sawmill</span></button>}
     {s.trains.map(t => <button key={t.id} class={'train-marker ' + t.id}
-      aria-label={'Follow ' + freight.engines[t.id].name + ' on the map'} onClick={() => game.follow(t.id)}>
+      aria-label={'Follow ' + engineName(s.state, t.id) + ' on the map'} onClick={() => game.follow(t.id)}>
       <span><Icon name="pointer"/></span>
     </button>)}
     {waiting.map(t => <span key={'wait-' + t.id} class={'wait-sign ' + t.activity + (game.world.overview ? ' tiny' : '')}
@@ -228,8 +251,18 @@ export function MapLayer({ game }: { game: Controls }) {
         t.activity === 'supply' ? 'Stock' : t.activity === 'queued' ? 'Crew' : nextBlock(t) === 'bridge' ? 'Bridge' : 'Tunnel'}
       {!game.world.overview && s.phase === 'paused' && ' · ' + seconds(s.state.elapsed - t.since)}
     </span>)}
-    {payments.map(payment => <span class="payment" key={payment.id} aria-hidden="true"><span>
-      <Icon name={payment.lot.stage} size={16}/>{cashDelta(payment.amount)}</span></span>)}
+    {s.planning && !game.site && !ed.pending && s.company.era === 1 &&
+      <span class="landmark quay" data-landmark="quay"><Icon name="quay" size={15}/>Copper Quay</span>}
+    {s.planning && !game.site && ed.edit && s.company.badges.includes('scenic') &&
+      company.vistas.map((place, i) => <span class="landmark" key={i} data-landmark={i}>{place.name}</span>)}
+    {payments.map(payment => {
+      const growth = payment.hits?.some(h => h.factor > 1) && trace.find(t => t.delivery === payment)?.valuation
+      const exceptional = (payment.hits?.length ?? 0) > 1 || payment.factor >= 18
+      return <span class={'payment' + (exceptional ? ' exceptional' : '')} key={payment.id} aria-hidden="true"><span>
+        <Icon name={payment.lot.stage} size={16}/>{cashDelta(payment.amount)}
+        {growth && <b><Icon name="valuation" size={16}/>{signed(growth)}</b>}
+      </span></span>
+    })}
     <div aria-hidden="true" class="map-cursor"/>
     {junctions.map(n => <span key={n.id} aria-hidden="true" class="switch"><Icon name="junction" size={24}/></span>)}
     {pins.map(n => <span key={n.id} aria-hidden="true" class={'end-pin' + (ed.start === n.id ? ' selected' : '')}>

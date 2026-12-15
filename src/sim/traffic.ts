@@ -1,3 +1,4 @@
+import { sightLines, type Sight } from './badges.ts'
 import { type EngineId, type Site, type Stop, freight } from '../content/freight.ts'
 import { type Path, type Point, pathFrom, dist2 } from './geometry.ts'
 import { type Circuit, type Plan, type Edge, anchor, section, startingPlan } from './network.ts'
@@ -33,6 +34,7 @@ export type Road = Path & {
   id: EngineId
   site: Site
   stops: Record<Stop, number>
+  sights: Sight[]
   // Each interval starts and ends in its own full-length station road.
   blocks: Record<Block, { start: number; end: number; clearAt: number; resources: string[] }>
   spans: { id: string; start: number; end: number }[]
@@ -66,7 +68,7 @@ const approaches = startingPlan().edges.filter(e => e.id === 'upper' || e.id ===
 
 // Match the two approaches by their actual rails. A rebuilt section can have
 // a new ID, a reversed drawing direction, or be split at a turnout.
-function follows(route: Circuit, reference: Edge) {
+function follows(route: Path, reference: Edge) {
   const start = reference.samples[0]!
   const i = route.samples.findIndex(p => p.x === start.x && p.y === start.y)
   return i >= 0 && reference.samples.every((p, n) => {
@@ -96,7 +98,13 @@ function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean): Ro
   // Start a reverse circuit at the same physical point on every revision.
   // Rotate the samples, never refit the player's curves.
   const slice = (from: string, to: string) => sections.slice(route.edges.indexOf(from), route.edges.indexOf(to) + 1)
-  const edges = reverse ? [south, ...slice('departure', 'trestle').slice(1), north,
+  const quay = route.edges.includes('wharf')
+  // Kestrel runs through its own passing road over the original Brook bridge.
+  // The same reservation covers both eastern routes until the trains berth.
+  const across = reverse && quay
+    ? [...slice('departure', 'wharf').slice(1, -1), section(plan, 'shore'), section(plan, 'trestle')]
+    : slice('departure', 'trestle').slice(1)
+  const edges = reverse ? [south, ...across, north,
     ...slice('tunnel', 'walk')].reverse() : sections
   let length = 0
   const points = edges.flatMap(e => {
@@ -128,9 +136,9 @@ function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean): Ro
   }
   const blocks = reverse
     ? { tunnel: block('tunnel', 0, pine, 'cut'), bridge: block('bridge', pine, length, 'west') }
-    : { bridge: block('bridge', 0, pine, 'head'), tunnel: block('tunnel', pine, length, 'grove') }
-  const stops = { alder: 0, mill, pine }
-  return { ...path, id, site, stops, blocks, spans, key: fingerprint([path.samples, spans, stops]) }
+    : { bridge: block('bridge', 0, pine, quay ? 'bend' : 'head'), tunnel: block('tunnel', pine, length, 'grove') }
+  const stops = { alder: 0, mill, pine, quay: quay && !reverse ? at(anchor(plan, 'quay')) : -1 }
+  return { ...path, id, site, stops, blocks, spans, sights: sightLines(path), key: fingerprint([path.samples, spans, stops]) }
 }
 
 export function survey(plan: Plan, route: Circuit | undefined, site: Site | undefined, paired: boolean): Survey {
@@ -139,7 +147,9 @@ export function survey(plan: Plan, route: Circuit | undefined, site: Site | unde
   const issue = millConflict(plan, site)
   if (issue) return { ok: false, reason: issue }
   const ids = route.edges
-  if (!permanent.every((id, i) => ids.indexOf(id) > (i ? ids.indexOf(permanent[i - 1]!) : -1))) {
+  const quay = ids.includes('wharf')
+  const required = quay ? ['departure', 'wharf', 'viaduct', ...permanent.slice(2)] : permanent
+  if (!required.every((id, i) => ids.indexOf(id) > (i ? ids.indexOf(required[i - 1]!) : -1))) {
     return { ok: false, reason: 'Choose a through route over Brook bridge and through Hollow Hill.' }
   }
   const siteAt = anchor(plan, freight.sites[site].anchor)
@@ -147,14 +157,21 @@ export function survey(plan: Plan, route: Circuit | undefined, site: Site | unde
     return { ok: false, reason: 'This route bypasses the mill. Choose another line or move the mill.' }
   }
   if (paired) {
-    if (!approaches.every(edge => follows(route, edge))) {
+    const bypass = section(plan, 'shore')
+    if (quay && (!bypass || bypass.a !== 'bend' || bypass.b !== 'foot')) {
+      return { ok: false, reason: 'Kestrel needs Lakeside bend to pass the quay train at Brook bridge.' }
+    }
+    if (!approaches.every(edge => (quay && edge.id === 'upper') || follows(route, edge))) {
       return { ok: false, reason: 'Kestrel needs the original East curve and Ridge straight for safe passing at Pine Ridge.' }
     }
     for (const edge of plan.edges) {
       // Include every nonessential branch in the clearance check, even if
       // the player has selected the other line.
+      // The original east curve remains alongside the private road even
+      // when Chestnut takes the viaduct. Its shared throat is surveyed.
+      if (quay && approaches.some(e => e.id === 'upper' && follows(edge, e))) continue
       if (ids.includes(edge.id) && (['departure', 'platform', 'approach', 'depot'].includes(edge.id) ||
-        ids.indexOf(edge.id) > ids.indexOf('trestle') && ids.indexOf(edge.id) < ids.indexOf('tunnel'))) continue
+        ids.indexOf(edge.id) > ids.indexOf(quay ? 'viaduct' : 'trestle') && ids.indexOf(edge.id) < ids.indexOf('tunnel'))) continue
       for (const road of sidingEdges) {
         const joins = [road.a, road.b].filter(key => edge.a === key || edge.b === key)
         if (edge.samples.some(p => !joins.some(key => dist2(p, anchor(plan, key)) < 1600 ** 2) &&

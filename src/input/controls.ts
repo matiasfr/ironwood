@@ -1,3 +1,4 @@
+import { company } from '../content/company.ts'
 import { anchor, incident, location, type Target } from '../sim/network.ts'
 import { clamp, dist2, point, type Point } from '../sim/geometry.ts'
 import { type World } from '../render/world.ts'
@@ -15,16 +16,17 @@ export const defaults = {
   left: 'KeyQ', right: 'KeyE', follow: 'KeyF', home: 'KeyH', in: 'Equal', out: 'Minus',
   dispatch: 'Space', normal: 'Digit1', double: 'Digit2', fast: 'Digit3',
   view: 'KeyV', build: 'KeyB', adjust: 'KeyA', remove: 'KeyR', junction: 'KeyJ',
-  mill: 'KeyM', orders: 'KeyO', receipt: 'KeyP',
+  mill: 'KeyM', orders: 'KeyO', receipt: 'KeyP', catalogue: 'KeyC', badges: 'KeyU',
   snap: 'KeyN', handle: 'KeyG', network: 'KeyL', settings: 'Comma',
 }
 export type Binding = keyof typeof defaults
-export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt'
+export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt' | 'catalogue' | 'badges'
 export const actionNames: Record<Binding, string> = {
-  left: 'Rotate left', right: 'Rotate right', follow: 'Follow Chestnut', home: 'Fit table',
+  left: 'Rotate left', right: 'Rotate right', follow: 'Follow train', home: 'Fit table',
   in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
   double: 'Double speed', fast: 'Fast speed', view: 'Pan', build: 'Lay track', adjust: 'Adjust track',
   remove: 'Remove track', junction: 'Add junction', snap: 'Next snap point', handle: 'Next handle',
+  catalogue: 'Equipment catalogue', badges: 'Company badges',
   network: 'Find on map', settings: 'Settings', mill: 'Site the sawmill', orders: 'Train orders', receipt: 'Day receipt',
 }
 export const keyName = (code: string) => code.replace(/^Key|^Digit/, '').replace('Equal', '+').replace('Minus', '−').replace('Comma', ',')
@@ -90,7 +92,7 @@ export class Controls {
       if (cue) this.sound.cue(cue)
       const connected = this.session.routes.length > 0
       if (connected && !this.connected && this.session.planning) this.celebrate('complete')
-      else if (cue === 'switch') this.celebrate('switch')
+      else if (cue === 'switch' && this.session.planning && connected) this.celebrate('switch')
       this.connected = connected
       if (cue === 'finish') {
         this.panel = 'receipt'
@@ -349,11 +351,63 @@ export class Controls {
 
   nextDay() {
     if (!this.session.accept()) return
-    this.panel = undefined
-    this.editor.select('view')
-    this.offer = true
+    this.panel = this.station = this.watch = this.glide = undefined
+    this.cameraOpen = this.millSelected = this.offer = false
+    this.interrupt()
+    this.updateUI()
+  }
+
+  rewind() {
+    if (!this.session.rewind()) return
+    this.world.resetEffects()
+    this.panel = this.station = this.watch = this.glide = undefined
+    this.cameraOpen = this.millSelected = false
+    this.beginPlanning()
+  }
+
+  beginPlanning() {
+    const s = this.session
+    if (!s.planning) return
+    this.editor.select(s.routes.length ? 'view' : 'build')
+    const firstView = !this.view.expanded && !!s.plan.expanded
+    if (firstView) {
+      this.view.expanded = true
+      this.home()
+    }
+    this.offer = !!s.records.length && !s.company.rescue
     this.canvas.focus({ preventScroll: true })
     this.updateUI()
+  }
+
+  restart() {
+    if (!this.session.restart()) return
+    clearTimeout(this.flourishTimer)
+    this.flourish = this.station = this.watch = this.world.previewSite = this.lastHail = undefined
+    this.world.selected = 'chestnut'
+    this.view.expanded = this.world.peek.alderbrook = this.world.peek.pineridge = this.world.dusk = false
+    this.world.resetEffects()
+    this.hailed = -Infinity
+    this.editor = new Editor(this.session, this.updateUI)
+    this.home()
+  }
+
+  get alignment() {
+    const route = this.session.routes[this.session.choice]
+    return this.session.plan.edges.find(e => !e.fixed && route?.edges.includes(e.id) &&
+      ((e.a === 'west' && e.b === 'east') || (e.b === 'west' && e.a === 'east')))
+  }
+
+  previewLine(inland: boolean) {
+    const edge = this.alignment
+    if (!this.session.planning || !edge || this.site || this.editor.pending) return
+    this.togglePanel()
+    this.home()
+    this.station = undefined
+    this.offer = this.millSelected = false
+    this.editor.select('adjust')
+    this.editor.prepare({ kind: 'reshape', id: edge.id, bend: inland ? (edge.a === 'west' ? 1 : -1) * company.scenicBend : 0 })
+    this.frameEdit()
+    this.canvas.focus({ preventScroll: true })
   }
 
   chooseRoute(choice: number) {
@@ -682,6 +736,7 @@ export class Controls {
   }
 
   private key = (e: KeyboardEvent) => {
+    if (this.session.decision) return
     if (this.rebinding) {
       e.preventDefault()
       if (e.code !== 'Escape' && /^(Key[A-Z]|Digit[0-9]|Space|Minus|Equal|Comma|Period|Slash|BracketLeft|BracketRight)$/.test(e.code)) {
@@ -725,7 +780,7 @@ export class Controls {
         const at = ed.cursor ?? anchor(ed.plan, 'west')
         const delta = e.shiftKey ? 100 : 500
         const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
-        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, 15500),
+        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, ed.plan.expanded ? 23500 : 15500),
           clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
         ed.hover = ed.cursor
         this.keepVisible(ed.cursor)
@@ -756,7 +811,7 @@ export class Controls {
       else if (key === 'in' || key === 'out') this.zoom(key === 'in' ? 1.25 : 0.8)
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()
-      else if (key === 'settings' || key === 'network' || key === 'orders') this.togglePanel(key, true)
+      else if (key === 'settings' || key === 'network' || key === 'orders' || key === 'catalogue' || key === 'badges') this.togglePanel(key, true)
       else if (key === 'mill') this.siteMill()
       else if (key === 'receipt') { if (this.session.paper) this.togglePanel('receipt') }
       else if (key === 'dispatch') this.dispatch()

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { DataTexture, Scene, Vector3 } from 'three'
+import { Camera, DataTexture, type InstancedBufferGeometry, type Mesh, Scene, Vector3 } from 'three'
+import { Effects } from '../src/render/effects.ts'
+import { engine } from '../src/render/engine.ts'
+import { TunnelWindow } from '../src/render/tunnel.ts'
 import { contentHash, stationIds, stationInfo, stationOf, table } from '../src/content/table.ts'
 import { stationAt, watchFraming } from '../src/input/stations.ts'
 import { View } from '../src/render/camera.ts'
 import { stationPoint } from '../src/render/landmarks.ts'
 import { lifeModels, staging, StationLife, type StationLifeManifest } from '../src/render/stationLife.ts'
 import { journeyText, stationState, approachMm, brakingMm, clearMm } from '../src/session/journey.ts'
-import { Session, type Cue } from '../src/session/session.ts'
+import { TimberSession as Session } from './timber.ts'
+import { type Cue } from '../src/session/session.ts'
 import { tickMs } from '../src/sim/motion.ts'
 import { anchor, gap, startingPlan } from '../src/sim/network.ts'
 import { baseline, replay } from '../src/sim/replay.ts'
@@ -169,6 +173,36 @@ describe('A trip as the platforms see it', () => {
 
 describe('Station life', () => {
   const stage = () => new StationLife(new Scene(), new Vector3(1, 1, 1), new Vector3())
+
+  it('clears the old company’s steam, exhaust cadence and station signals before a new plan', () => {
+    const scene = new Scene(), fx = new Effects(scene, new TunnelWindow()), camera = new Camera()
+    const geometry = (scene.children[0]! as Mesh<InstancedBufferGeometry>).geometry
+    const frame = (x: number) => {
+      fx.steam({ x, y: 0, z: 0, yaw: 0 }, 1 / 60, 0, false, false, engine)
+      fx.drift(camera, 1 / 60, false)
+      fx.finish()
+      return Array.from(geometry.getAttribute('at').array.slice(0, 4 * geometry.instanceCount))
+    }
+    const first = frame(-5)
+    expect(first).toHaveLength(8)
+    fx.burst('departure', { x: 19, y: 0, z: 0, yaw: 0 }, false)
+    expect(frame(19).length).toBeGreaterThan(first.length)
+    fx.reset()
+    expect(frame(-5)).toEqual(first)
+    fx.dispose()
+
+    const life = stage(), s = ready()
+    s.dispatch()
+    s.advance(50)
+    life.update(s, .016, true)
+    life.ring('pineridge')
+    expect(life.flare[1]).toBe(1)
+    life.reset()
+    life.update(new Session(), .016, false)
+    expect(life.flare).toEqual([0, 0])
+    for (const id of stationIds) expect(life.pose(id)).toEqual({ pose: 'idle', signal: 'stop' })
+    life.dispose()
+  })
 
   it('draws block miniatures until a bake arrives, then needs all fourteen models', () => {
     const life = stage()

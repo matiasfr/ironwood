@@ -30,6 +30,7 @@ test('local PCM cues play, respect all three channels, and mute without Web Audi
     }
   })
   await page.goto('/')
+  await controls(page).choose('Choose Pioneer fair')
   const { build, button, tomorrow } = controls(page)
   // Windows WebKit can deliver ended without playing for a short PCM
   // sample. Check the actual playhead and require the full lever cue.
@@ -85,6 +86,7 @@ test('lever bus reaches the output with train and whistle turned down, then mute
     })
   })
   await page.goto('/')
+  await controls(page).choose('Choose Pioneer fair')
   const { build, button, tomorrow } = controls(page)
   await build()
   await button('Settings').click()
@@ -116,6 +118,7 @@ test('no audio output is reported and does not block a trip', async ({ page }) =
     HTMLMediaElement.prototype.canPlayType = () => ''
   })
   await page.goto('/')
+  await controls(page).choose('Choose Pioneer fair')
   const { button, build } = controls(page)
   await expect(button('Sound unavailable')).toBeDisabled()
   await button('Settings').click()
@@ -124,4 +127,67 @@ test('no audio output is reported and does not block a trip', async ({ page }) =
   await build()
   await button('Dispatch').click()
   await expect(button('Pause')).toBeVisible()
+})
+
+declare global {
+  interface Window {
+    soundProbe: {
+      forced: string; resumes: string[]; strikes: [number, number][]
+    }
+  }
+}
+
+test('Safari interruption and suspension resume on input, then the enamel bells strike in slot order', async ({ page }) => {
+  test.skip(!await page.evaluate(() => typeof AudioContext === 'function'), 'No Web Audio in this browser build')
+  await page.addInitScript(() => {
+    // Only the reported state is forced. Resume, synthesis, routing and
+    // scheduling still use the browser's real Web Audio graph.
+    const probe = window.soundProbe = {
+      forced: 'interrupted', resumes: [] as string[], strikes: [] as [number, number][],
+    }
+    const resume = AudioContext.prototype.resume
+    Object.defineProperty(AudioContext.prototype, 'state', {
+      configurable: true, get() { return probe.forced },
+    })
+    AudioContext.prototype.resume = function () {
+      probe.resumes.push(probe.forced)
+      probe.forced = 'running'
+      return resume.call(this)
+    }
+    const set = AudioParam.prototype.setValueAtTime
+    AudioParam.prototype.setValueAtTime = function (value, time) {
+      if (value === 659 || value === 831 || value === 1319) probe.strikes.push([value, time])
+      return set.call(this, value, time)
+    }
+  })
+  await page.goto('/')
+  const { build, choose, hold, press } = controls(page)
+  await choose('Choose Pioneer fair')
+  await page.evaluate(() => { window.soundProbe.forced = 'suspended' })
+  await press('KeyH')
+  await expect.poll(() => page.evaluate(() => window.soundProbe.resumes)).toEqual(['interrupted', 'suspended'])
+  await build()
+  for (const day of [2, 3]) {
+    await hold(880)
+    await choose('Dispatch')
+    await choose('4×')
+    await choose('Plan day ' + day)
+    await choose(day === 2 ? 'Take Scenic Route' : 'Take Station Master')
+    if (day === 2) {
+      await choose('Scenic curve')
+      await choose('Confirm track')
+      await choose('Train orders')
+      await choose('Buy wagon $175')
+      await choose('Done')
+    }
+  }
+  await page.evaluate(() => { window.soundProbe.strikes.length = 0 })
+  await hold(398)
+  await choose('Dispatch')
+  await choose('4×')
+  await expect(page.locator('.strip .fired')).toHaveText(['×9', '×9'])
+  const notes = await page.evaluate(() => window.soundProbe.strikes.slice(0, 3))
+  expect(notes.map(n => n[0])).toEqual([659, 831, 1319])
+  expect(notes[1]![1] - notes[0]![1]).toBeCloseTo(.09, 1)
+  expect(notes[2]![1] - notes[0]![1]).toBeCloseTo(.27, 1)
 })

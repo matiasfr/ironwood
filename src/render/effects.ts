@@ -180,7 +180,11 @@ export class Effects {
     this.count = 0
   }
 
-  reset() { this.puffs.length = 0 }
+  reset() {
+    this.puffs.length = this.phase = this.count = 0
+    this.timers.clear()
+    this.mesh.geometry.instanceCount = 0
+  }
   dispose() {
     this.mesh.removeFromParent()
     this.mesh.geometry.dispose()

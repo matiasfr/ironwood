@@ -24,6 +24,7 @@ export function fleet(world: World) {
   const scene = new Scene(), view = world.view, tint = world.daylight
   scene.background = world.scene.background
   const game = new Session()
+  game.selectEvent('fair')
   game.commit(gap)
   game.commit({ ...gap, bend: -1400 })
   const templates = [depart(game.plan, 1830, 0), depart(game.plan, 1830, 1)]

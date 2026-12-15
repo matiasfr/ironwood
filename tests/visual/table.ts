@@ -26,6 +26,7 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
   const resize = () => world.resize(innerWidth, innerHeight, 76, 96)
   resize()
   const session = new Session()
+  session.selectEvent('fair')
   session.commit({ ...gap, bend: 1000 })
   const main = session.plan
   const path = session.routes[0]!
@@ -90,6 +91,7 @@ export async function tableScene(canvas: HTMLCanvasElement, unmodified = false) 
   // session and renderer, with both engines and every intervening tick.
   function startService(paired = true) {
     const day = new Session(1830)
+    day.selectEvent('fair')
     for (const cmd of paired ? opposing : baseline) {
       const issue = day.commit(cmd)
       if (issue) throw new Error(issue)

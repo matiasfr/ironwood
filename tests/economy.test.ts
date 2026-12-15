@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { cost, storeLot, take, totals, settle, stationPoint, type Lot, type Ledger, type Delivery } from '../src/sim/ledger.ts'
 import { baseline, improved, replay } from '../src/sim/replay.ts'
 import { gap } from '../src/sim/network.ts'
-import { Session } from '../src/session/session.ts'
+import { TimberSession as Session, Endurance } from './timber.ts'
 import { freight } from '../src/content/freight.ts'
 
 const logs = (n: number): Lot => ({ first: 1, count: n, origin: stationPoint('alder'), stage: 'logs', paid: [] })
@@ -95,7 +95,7 @@ describe('D18, D20, D22, D45 • freight ledger', () => {
     expect(game.paper!.observation).toMatch(/shortened .* by 3.4 m.*brought 2 logs to Orchard Bank/)
   })
   it('charges empty mileage, settles each stage once, and balances all entries at sunset', () => {
-    const game = new Session()
+    const game = new Endurance()
     for (const cmd of improved) game.commit(cmd)
     const ids = new Set<string>()
     for (let i = 0; i < 8; ++i) {

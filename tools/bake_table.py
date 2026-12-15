@@ -218,8 +218,9 @@ def main():
         stock.save("railway", coordinates=COORDS, vehicles={k: METADATA[k] for k in ("open", "van")})
         _record_page(page_cache, "railway", railway_key, railway_files)
 
-    freight = {"logs": 26, "lumber": 26, "mill": 20, "market": 20, "camp": 20, "pine": 20, "stone": 20}
-    freight_key = _page_key(([digest(models[k]) for k in ["saddle", *freight]], freight, SLICER,
+    freight = {"logs": 26, "lumber": 26, "mill": 20, "market": 20, "camp": 20, "pine": 20, "stone": 20,
+               "quay": 20, "folly": 20, "barge": 20}
+    freight_key = _page_key(([digest(models[k]) for k in ["saddle", "rebuild", *freight]], freight, SLICER,
                              finish_hash, baker_hash, stock_hash, *env))
     freight_files = ("freight.png", "freight.json")
     if not args.verify and _page_hit(page_cache, "freight", freight_key, freight_files):
@@ -235,7 +236,13 @@ def main():
             layers = detail(name, bake_model(name, models[name], scale, force=args.verify)[0], scale)
             works.add(name, layers, scale)
             build_check_sheet(layers, CACHE / (name + "-angles.png"))
-        works.save("freight", coordinates=COORDS, vehicle=METADATA["kestrel"], poses=list(range(len(frames))))
+        monarch = bake_model("monarch", models["rebuild"], 26, 12, args.verify)
+        assert all(not np.array_equal(pose, monarch[i-1]) for i, pose in enumerate(monarch))
+        for i, layers in enumerate(monarch):
+            works.add("monarch" + str(i), layers, 26)
+        build_check_sheet(monarch[0], CACHE / "monarch-angles.png")
+        works.save("freight", coordinates=COORDS, vehicle=METADATA["kestrel"], poses=list(range(len(frames))),
+                   rebuild=METADATA["monarch"])
         _record_page(page_cache, "freight", freight_key, freight_files)
 
     landscape_key = _page_key((landscape_hash, props_hash, baker_hash, *env))
@@ -251,7 +258,7 @@ def main():
               "pillow": PIL.__version__, "slicer": SLICER, "corrections": finish_hash,
               "metadata": stock_hash, "landscape": landscape_hash,
               "props": props_hash, "baker": baker_hash,
-              "texelsPerMetre": {"engine": 26, "kestrel": 26, "wagons": 26, "station": 20, "meadow": 16, **freight},
+              "texelsPerMetre": {"engine": 26, "kestrel": 26, "monarch": 26, "wagons": 26, "station": 20, "meadow": 16, **freight},
               "pages": {p.name: digest(p) for p in sorted(OUTPUT.glob("*.png"))}}
     prov_path = OUTPUT / "provenance.json"
     prov_text = json.dumps(record, indent=2) + "\n"

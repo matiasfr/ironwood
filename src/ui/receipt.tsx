@@ -1,3 +1,4 @@
+import { badges, eras, events } from '../content/company.ts'
 import { freight, stopNames } from '../content/freight.ts'
 import type { Controls } from '../input/controls.ts'
 import { goodsLabel, seconds, type Receipt } from '../sim/receipt.ts'
@@ -9,7 +10,15 @@ function Consignments({ paper }: { paper: Receipt }) {
   return <details class="consignments">
     <summary><Icon name="receipt" size={18}/> Consignment book <span>{paper.trace.length}<span class="unit"> {paper.trace.length === 1 ? 'delivery' : 'deliveries'}</span></span></summary>
     <p>Each delivery pays once. Subtract that engine’s costs since its previous payment, then multiply a positive margin
-      by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber. Losses count once.</p>
+      by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber. Prestige multiplies that result.
+      Cash bonuses stay in the till. Losses count once.</p>
+    {paper.badgeReport.map(line => <div class="engine-entry pin-report" key={line.slot}>
+      <b>{line.slot + 1} · {badges[line.id].name}</b>
+      <span>{line.reason ?? (line.uses ? 'In use on ' + line.uses + (line.uses === 1 ? ' engine' : ' engines') :
+        line.count + (line.count === 1 ? ' delivery' : ' deliveries') + ' · ' +
+        (line.cash ? cashDelta(line.cash) + ' cash' : '×' + line.factor + ' valuation' +
+          (line.repeated ? ' · Repeated ' + badges[line.repeated].name : '')))}</span>
+    </div>)}
     {paper.engines.map(t => <div key={t.id} class="engine-entry">
       <b>{t.name} · {(t.distance / 1000).toFixed(1)} m</b>
       <span>{money(t.running)} running · {cashDelta(t.net)} before upkeep</span>
@@ -21,10 +30,13 @@ function Consignments({ paper }: { paper: Receipt }) {
       const carried = d.lot.stage === 'lumber' && !!d.lot.paid[0] && !todayLogs.has(d.lot.paid[0])
       const lineage = d.lot.stage === 'lumber' ? 'Logs → Lumber' : 'Logs from Alderbrook'
       return <div class="consignment" key={d.id}>
-        <strong>{clockTime(d.tick)} · {freight.engines[d.engine].name} → {stopNames[d.to]}</strong>
+        <strong>{clockTime(d.tick)} · {paper.engines.find(t => t.id === d.engine)!.name} → {stopNames[d.to]}</strong>
         <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
         <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
           {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
+        {d.hits?.map(hit => <small class="stamped" key={hit.slot}>{badges[hit.badge].name}
+          {hit.repeat && ' repeats ' + badges[hit.repeat].name} · {hit.cash ? cashDelta(hit.cash) + ' cash' : '×' + hit.factor + ' valuation'}
+        </small>)}
         <small>{ref} · {lineage}{carried && ' · From earlier day'}</small>
       </div>
     })}
@@ -34,10 +46,13 @@ function Consignments({ paper }: { paper: Receipt }) {
 
 export function ReceiptSlip({ game }: { game: Controls }) {
   const s = game.session, paper = s.paper!
+  const era = eras[paper.era], due = paper.eraDay === 3, met = BigInt(paper.growth) >= era.target
+  const ending = due && (!met || paper.era === 1)
+  const event = paper.event, unlocked = paper.stretch === 2 ? 'Extra offer + patent' : paper.stretch ? 'Extra offer' : ''
   return <div class="slip">
     <div class="masthead">
       <Crest/>
-      <div><strong>Ironwood Railway</strong><small>Willowmere division · 1830</small></div>
+      <div><strong>Ironwood Railway</strong><small>{era.name} · {era.year}{paper.rescue && ' · Rescue'}</small></div>
       <span aria-hidden="true" class="postmark">Day<b>{paper.day}</b></span>
     </div>
     <div class="bill">
@@ -46,7 +61,7 @@ export function ReceiptSlip({ game }: { game: Controls }) {
       </div>
       <dl class="charges">
         <div><dt><Icon name="logs" size={17}/> Logs to sawmill × {paper.units.logs}</dt><dd>{money(paper.freight.logs)}</dd></div>
-        <div><dt><Icon name="lumber" size={17}/> Lumber to town × {paper.units.lumber}</dt><dd>{money(paper.freight.lumber)}</dd></div>
+        <div><dt><Icon name="lumber" size={17}/> {paper.era ? 'Lumber sold' : 'Lumber to town'} × {paper.units.lumber}</dt><dd>{money(paper.freight.lumber)}</dd></div>
         <div class="sum"><dt>Freight receipts</dt><dd>{money(paper.revenue)}</dd></div>
         <div><dt>Running expenses</dt><dd>{money(-paper.running)}</dd></div>
         <div><dt>Shared upkeep</dt><dd>{money(-paper.upkeep)}</dd></div>
@@ -58,6 +73,12 @@ export function ReceiptSlip({ game }: { game: Controls }) {
           <small>{money(paper.closingCash)} on hand</small></div>
         <div><span><Icon name="valuation" size={19}/><span>Valuation<span class="unit"> change</span></span></span><b>{signed(paper.valuation)}</b>
           <small>{number(paper.closingValue)} cumulative</small></div>
+      </div>
+      <div class={'era-account' + (met ? ' met' : '')}>
+        <b>{number(paper.growth)} / {number(era.target)} · {met ? 'Target met' : due ? 'Target missed' : era.name + ' valuation'}</b>
+        {unlocked && !ending && <span>{unlocked} at sunrise</span>}
+        {event && <span>{events[event.id].name} · {event.count}/{events[event.id].goal} · {event.reward ?
+          cashDelta(event.reward) + (s.completed ? ' on acceptance' : ' awarded') : 'Reward missed'}</span>}
       </div>
       {paper.aboard.length > 0 && <p class="aboard">
         <b>Still aboard · </b>
@@ -74,8 +95,13 @@ export function ReceiptSlip({ game }: { game: Controls }) {
     <Consignments paper={paper}/>
     <div class="receipt-actions">
       <button class="ink-link" onClick={() => game.togglePanel()}>{s.completed ? 'Inspect table' : 'Close receipt'}</button>
-      {s.completed && <button class="choice" onClick={() => game.nextDay()}>Plan day {paper.day + 1}<Icon name="chevron" size={15}/></button>}
+      {s.completed && <>
+        <button class="rewind" aria-label={s.watch ? 'Rewind day' : 'Rewind spent'} disabled={!s.watch}
+          title={s.watch ? 'Restore the pre-dispatch plan · once per era' : 'Watch spent for this era'}
+          onClick={() => game.rewind()}><Icon name="pocket" size={25}/>{s.watch ? 'Rewind' : 'Spent'}</button>
+        <button class="choice" onClick={() => game.nextDay()}>{due ? 'Accept day' : 'Plan day ' + (paper.day + 1)}<Icon name="chevron" size={15}/></button>
+      </>}
     </div>
-    {s.completed && <small class="grant">Trains stay in place · {money(freight.dailyGrant)} grant at sunrise</small>}
+    {s.completed && <small class="grant">{ending ? 'Accept to close the era' : 'Trains stay in place · ' + money(freight.dailyGrant) + ' grant at sunrise'}</small>}
   </div>
 }
