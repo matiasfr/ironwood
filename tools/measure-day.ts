@@ -51,7 +51,13 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 4290 } })
 try {
   const url = server.resolvedUrls!.local[0]!
   for (const [engine, width, height, dpr, speed, plan] of cases) {
-    const args = engine === chromium && process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
+    const args = engine === chromium
+      ? process.platform === 'win32'
+        ? ['--enable-gpu', '--use-angle=d3d11']
+        : process.platform === 'darwin'
+          ? ['--use-gl=angle', '--use-angle=metal']
+          : []
+      : []
     const browser = await engine.launch({ args })
     try {
       const touch = dpr > 1, errors: string[] = []

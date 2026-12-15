@@ -6,5 +6,5 @@ playwright-report/
 __pycache__/
 *.tsbuildinfo
 .local/
-tools/bin/*.exe
+tools/bin/
 

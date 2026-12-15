@@ -19,8 +19,9 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const flag = process.argv.indexOf('--clipen')
+const clipenBin = process.platform === 'win32' ? 'clipen.exe' : 'clipen'
 const clipen = flag > 0 ? process.argv[flag + 1]
-  : process.env.CLIPEN ?? join(root, 'tools/bin/clipen.exe')
+  : process.env.CLIPEN ?? join(root, 'tools/bin', clipenBin)
 const withAudit = process.argv.includes('--audit')
 const force = process.argv.includes('--force') || withAudit
 const audit = join(here, '.audit')

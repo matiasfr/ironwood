@@ -25,7 +25,13 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' } },
     { name: 'chromium', use: {
       browserName: 'chromium',
-      launchOptions: { args: process.platform === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : [] },
+      launchOptions: {
+        args: process.platform === 'win32'
+          ? ['--enable-gpu', '--use-angle=d3d11']
+          : process.platform === 'darwin'
+            ? ['--use-gl=angle', '--use-angle=metal']
+            : [],
+      },
     } },
     { name: 'firefox', use: { browserName: 'firefox' } },
   ],

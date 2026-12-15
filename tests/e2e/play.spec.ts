@@ -86,8 +86,10 @@ test('draw, reshape, reject, split, dispatch, watch and rebuild', async ({ page,
   await expect(button('Dispatch')).toBeEnabled()
 })
 
-test('keyboard alone builds and runs a circuit, changes handles, shortcuts and route', async ({ page, board }) => {
+test('keyboard alone builds and runs a circuit, changes handles, shortcuts and route', async ({ browserName, page, board }) => {
   const { press, button, status } = board
+  // macOS WebKit only tabs into buttons with Option+Tab unless Full Keyboard Access is enabled.
+  const tabKey = process.platform === 'darwin' && browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
   await press('KeyN', 'Enter', 'KeyN', 'Enter')
   await press('KeyG')
   await expect(status).toContainText('starting')
@@ -103,7 +105,7 @@ test('keyboard alone builds and runs a circuit, changes handles, shortcuts and r
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('searchbox')).toBeFocused()
   for (const name of [/^Alderbrook Station/, /^Pine Ridge Station/, /^Chestnut/, /^Route 1 ·/]) {
-    await press('Tab')
+    await press(tabKey)
     await expect(page.getByRole('dialog').getByRole('button', { name })).toBeFocused()
   }
   await press('Enter', 'Escape')

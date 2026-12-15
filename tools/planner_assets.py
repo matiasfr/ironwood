@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import sys
 import time
 
@@ -19,12 +20,13 @@ PROTOTYPE = ROOT / "prototypes/train-stack-test"
 ART = ROOT / "art"
 CACHE = LOCAL / "asset-cache"
 CACHE.mkdir(parents=True, exist_ok=True)
+EXT = ".exe" if sys.platform == "win32" else ""
 BINARIES = {
-    "SCULTA_MCP_BIN": ROOT / "tools/bin/sculta-mcp.exe",
-    "BONEDRY_MCP_BIN": ROOT / "tools/bin/bonedry.exe",
-    "ROOTCAUSE_MCP_BIN": ROOT / "tools/bin/rootcause.exe",
-    "HULLYEAH_MCP_BIN": ROOT / "tools/bin/hullyeah-mcp.exe",
-    "JOLTEON_MCP_BIN": ROOT / "tools/bin/jolteon-mcp.exe",
+    "SCULTA_MCP_BIN": ROOT / f"tools/bin/sculta-mcp{EXT}",
+    "BONEDRY_MCP_BIN": ROOT / f"tools/bin/bonedry{EXT}",
+    "ROOTCAUSE_MCP_BIN": ROOT / f"tools/bin/rootcause{EXT}",
+    "HULLYEAH_MCP_BIN": ROOT / f"tools/bin/hullyeah-mcp{EXT}",
+    "JOLTEON_MCP_BIN": ROOT / f"tools/bin/jolteon-mcp{EXT}",
 }
 for key, path in BINARIES.items():
     os.environ[key] = str(path)
@@ -141,9 +143,28 @@ def build_models(verify, check_paint):
         (CACHE / "latest.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
         models = {key: Path(value["files"]["file"]) for key, value in base.items()}
         # Source reference identity protects against a drifting native bake.
+        # Across CPU architectures (x64 vs arm64), trig tie-breaking can permute
+        # vertex order at identical geometry; verify exact JSON structure, part
+        # counts, and sub-10um part bounds before reusing the frozen prototype GLB.
+        from glb_to_slices import load_glb
+        import numpy as np
         for name, file in [("engine", "train.glb"), ("wheels", "train_anim.glb")]:
-            if digest(models[name]) != digest(PROTOTYPE / file):
-                raise ValueError(f"Reference {file} changed. Review its source and rig before rebaking.")
+            ref = PROTOTYPE / file
+            if digest(models[name]) != digest(ref):
+                a_bytes, b_bytes = models[name].read_bytes(), ref.read_bytes()
+                a_json = json.loads(a_bytes[20:20 + struct.unpack_from("<I", a_bytes, 12)[0]])
+                b_json = json.loads(b_bytes[20:20 + struct.unpack_from("<I", b_bytes, 12)[0]])
+                ev_a, _ = load_glb(models[name])
+                ev_b, _ = load_glb(ref)
+                pa, pb = ev_a(0), ev_b(0)
+                same_geom = (
+                    len(a_bytes) == len(b_bytes) and a_json == b_json and len(pa) == len(pb)
+                    and all(len(x[0]) == len(y[0]) and np.allclose(x[0].min(0), y[0].min(0), atol=1e-5)
+                            and np.allclose(x[0].max(0), y[0].max(0), atol=1e-5) for x, y in zip(pa, pb))
+                )
+                if not same_geom:
+                    raise ValueError(f"Reference {file} changed. Review its source and rig before rebaking.")
+                models[name] = ref
         return models
 
 

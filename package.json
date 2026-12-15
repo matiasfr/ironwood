@@ -23,9 +23,9 @@
     "verify:serve": "node tools/verify-serve.mjs",
     "worktree:init": "node tools/worktree-init.mjs",
     "snap": "node tools/snap.ts",
-    "art:setup": "python tools/art.py setup",
-    "art:verify": "python tools/art.py --verify",
-    "bake": "python tools/art.py",
+    "art:setup": "node tools/python.mjs tools/art.py setup",
+    "art:verify": "node tools/python.mjs tools/art.py --verify",
+    "bake": "node tools/python.mjs tools/art.py",
     "bake:icons": "node art/icons/build.mjs",
     "bake:audio": "node tools/bake-audio.ts",
     "bake:room": "node tools/bake-room.ts"

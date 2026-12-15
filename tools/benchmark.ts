@@ -26,7 +26,13 @@ const server = await preview({ build: { outDir: dist }, preview: { port: 4288, h
 try {
   for (const [name, engine] of Object.entries(engines)) {
     if (values.browser !== 'all' && values.browser !== name) continue
-    const args = name === 'chromium' && platform() === 'win32' ? ['--enable-gpu', '--use-angle=d3d11'] : []
+    const args = name === 'chromium'
+      ? platform() === 'win32'
+        ? ['--enable-gpu', '--use-angle=d3d11']
+        : platform() === 'darwin'
+          ? ['--use-gl=angle', '--use-angle=metal']
+          : []
+      : []
     const browser = await engine.launch({ args })
     try {
       for (const raw of [false, true]) {

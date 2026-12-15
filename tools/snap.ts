@@ -272,8 +272,12 @@ if (!values['no-build'] || !existsSync(join(dist, 'tests/visual/fixture.html')))
 
 const server = await preview({ build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' } })
 const baseUrl = server.resolvedUrls!.local[0]!
-const args = values.browser === 'chromium' && platform() === 'win32'
-  ? ['--enable-gpu', '--use-angle=d3d11']
+const args = values.browser === 'chromium'
+  ? platform() === 'win32'
+    ? ['--enable-gpu', '--use-angle=d3d11']
+    : platform() === 'darwin'
+      ? ['--use-gl=angle', '--use-angle=metal']
+      : []
   : []
 const browser = await engine.launch({ args })
 

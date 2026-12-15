@@ -57,10 +57,11 @@ def tooling():
 
 
 HOME = tooling()
+EXT = ".exe" if sys.platform == "win32" else ""
 BINARIES = {
-    "SCULTA_MCP_BIN": HOME / "tools/bin/sculta-mcp.exe",
-    "BONEDRY_MCP_BIN": HOME / "tools/bin/bonedry.exe",
-    "JOLTEON_MCP_BIN": HOME / "tools/bin/jolteon-mcp.exe",
+    "SCULTA_MCP_BIN": HOME / f"tools/bin/sculta-mcp{EXT}",
+    "BONEDRY_MCP_BIN": HOME / f"tools/bin/bonedry{EXT}",
+    "JOLTEON_MCP_BIN": HOME / f"tools/bin/jolteon-mcp{EXT}",
 }
 sys.path.insert(0, str(ROOT / "tools"))
 from glb_to_slices import load_glb, voxelize_frame_to_slices  # noqa: E402
