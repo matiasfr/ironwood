@@ -77,6 +77,14 @@ try {
           await choose('Settings')
           await choose(day === 4 ? 'Run 5s spin check' : 'Copy diagnostics')
           const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
+          assert.equal(report.milestone, 'D1')
+          assert.equal(report.build, expected.buildId)
+          assert.equal(report.contentHash, expected.contentHash)
+          assert.equal(report.storage.failed, false)
+          assert.ok(report.storage.generation > 0)
+          assert.equal(report.simulation.company.companyId, expected.companyId)
+          assert.equal(report.simulation.company.difficulty, expected.difficulty)
+          assert.equal(report.simulation.trains[0].history.daysWorked, day - 1)
           assert.equal(report.simulation.lastDayHash, expected.days[day - 2]!.hash)
           assert.equal(report.simulation.company.acceptedDays, day - 1)
           assert.equal(report.simulation.company.routeLengthMm, result.length)
@@ -116,9 +124,10 @@ try {
       assert.deepEqual(errors, [])
       const summary = { browser: engine.name(), version: browser.version(), width, height, dpr, speed: 4,
         build: expected.buildId, content: expected.contentHash, seed: expected.seed, route: expected.route,
+        companyId: expected.companyId, difficulty: expected.difficulty,
         days, orbit, hash, result: expected.result, restart: true, errors }
       console.log(engine.name(), 'Victory, restart', hash, orbit)
-      await writeFile(out + '/production-cplus-' + engine.name() + '.json', JSON.stringify(summary, null, 2) + '\n')
+      await writeFile(out + '/production-d1-' + engine.name() + '.json', JSON.stringify(summary, null, 2) + '\n')
     } finally { await browser.close() }
   }
 } finally { await server.close() }

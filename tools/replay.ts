@@ -18,7 +18,7 @@ const output = values.plan === 'campaign' ? compareRoutes(seed) :
   values.plan === 'sweep' ? sweepRoutes(seed) :
   values.plan === 'recovery' ? compareRecovery(seed) : values.compare ? [...plans].map(([plan, edits]) => {
   const day = replay(seed, edits)
-  return { plan, seed, buildId: day.buildId, contentHash: day.contentHash, ticks: day.ticks, payments: day.units,
+  return { plan, seed, companyId: day.companyId, difficulty: day.difficulty, buildId: day.buildId, contentHash: day.contentHash, ticks: day.ticks, payments: day.units,
     net: day.net, closingCash: day.cash, valuation: day.valuation, finalHash: day.hashes.at(-1), observation: day.observation }
 }) : replay(seed, chosen)
 console.log(JSON.stringify(output, null, 2))
