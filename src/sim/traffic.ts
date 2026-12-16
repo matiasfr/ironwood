@@ -1,7 +1,7 @@
-import { harbor } from '../content/table.ts'
+import { harbor, obstruction } from '../content/table.ts'
 import { sightLines, type Sight } from './badges.ts'
 import { type EngineId, type Site, type Stop, freight } from '../content/freight.ts'
-import { type Path, type Point, pathFrom, dist2, unit, sub } from './geometry.ts'
+import { type Path, type Point, pathFrom, dist2, unit, sub, nearSamples, tooTight } from './geometry.ts'
 import { type Circuit, type Plan, type Edge, anchor, section } from './network.ts'
 import { centreOffset } from './motion.ts'
 import { fingerprint } from './seed.ts'
@@ -71,15 +71,28 @@ const permanent = ['departure', 'trestle', 'platform', 'tunnel', 'walk', 'approa
 // On the harbor route the relief road must meet the player's actual
 // return curve, far enough from Pine Ridge for the longest guard's van.
 // Its diamond over the inactive Brook approach is inside the same block.
-function quayRelief(plan: Plan, route: Circuit) {
+function quayRelief(plan: Plan, route: Circuit, y = 3490) {
   const start = route.via - section(plan, 'platform').length - 9000
   const i = route.samples.findIndex(p => p.d >= start)
   const at = route.samples[i]!, dir = unit(sub(route.samples[i + 2]!, route.samples[i - 2]!), 2000)
   const [, middle, end] = freight.relief.north.curves
-  const lead = curve([at.x, at.y], [at.x + dir.x, at.y + dir.y], [13800, 3490], [11600, 3490])
-  const clear = curve([11600, 3490], [10200, 3490], [8000, 3490], middle![0])
+  const lead = curve([at.x, at.y], [at.x + dir.x, at.y + dir.y], [13800, y], [11600, y])
+  const clear = curve([11600, y], [10200, y], [8000, 3490], middle![0])
   return siding('harborroad', 'Pine Ridge harbor relief', 'return', 'cut',
     [...lead, ...clear, ...curve(...middle!), ...curve(...end!)])
+}
+
+// A return that joins partway round the East curve can come in below
+// the usual straight. Keep the same fork and private platform. Try a
+// lower lead only where it clears both the river and the running line.
+function alternateRelief(plan: Plan, route: Circuit) {
+  for (const y of [2990, 2490, 1990, 1590]) {
+    const side = quayRelief(plan, route, y)
+    const s = side.samples
+    if (s.slice(0, 193).some((p, i) => obstruction(p.x, p.y, true) ||
+      (i >= 10 && tooTight(s[i - 10]!, p, s[i + 10]!)))) continue
+    if (clearApproaches(route, side)) return side
+  }
 }
 
 // Check the actual separation of the station roads, not the identity of
@@ -91,16 +104,34 @@ function clearApproaches(route: Circuit, relief: Edge) {
   const throat = relief === north ? 4000 : 5500
   for (const p of route.samples) {
     if (p.d < start + throat || p.d > end - 3600) continue
-    if (relief.samples.some(q => Math.abs(p.x - q.x) < 1200 && dist2(p, q) < 1200 ** 2)) return false
+    if (nearSamples(relief, p).some(q => dist2(p, q) < 1200 ** 2)) return false
   }
   return true
 }
 
+export function onPlot(p: Point, site: Site) {
+  const { x, y } = freight.sites[site]
+  return Math.abs(p.x - x) < 3520 && Math.abs(p.y - y) < 1720
+}
+
 export function millConflict(plan: Plan, site: Site) {
-  const { x, y, name } = freight.sites[site]
-  if (plan.edges.some(edge => edge.samples.some(p =>
-    Math.abs(p.x - x) < 3520 && Math.abs(p.y - y) < 1720))) {
-    return 'Rails cross ' + name + '. Move the mill or adjust the track.'
+  if (plan.edges.some(edge => edge.samples.some(p => onPlot(p, site)))) {
+    return 'Rails cross ' + freight.sites[site].name + '. Move the mill or adjust the track.'
+  }
+}
+
+export function sidingConflict(plan: Plan, edge: Edge, route: Circuit, sidings: Edge[]) {
+  const ids = route.edges, quay = ids.includes('wharf')
+  // Main and relief approaches are checked together by clearApproaches.
+  if (ids.includes(edge.id) && (['departure', 'platform', 'approach', 'depot'].includes(edge.id) ||
+    ids.indexOf(edge.id) > ids.indexOf(quay ? 'wharf' : 'trestle') && ids.indexOf(edge.id) < ids.indexOf('tunnel'))) return
+  for (const road of sidings) {
+    if (quay && road.id === 'harborroad' && !ids.includes(edge.id)) continue
+    const joins = [road.a, road.b].filter(key => edge.a === key || edge.b === key).map(id => anchor(plan, id))
+    if (edge.samples.some(p => !joins.some(q => dist2(p, q) < 1600 ** 2) &&
+      nearSamples(road, p).some(q => dist2(p, q) < 1200 ** 2))) {
+      return edge.name + ' crosses the ' + road.name + '. Leave space for Kestrel.'
+    }
   }
 }
 
@@ -167,11 +198,8 @@ function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean, rel
   return { ...path, id, site, stops, blocks, spans, sights: sightLines(path), key: fingerprint([path.samples, spans, stops]) }
 }
 
-export function survey(plan: Plan, route: Circuit | undefined, site: Site | undefined, paired: boolean): Survey {
-  if (!route) return { ok: false, reason: 'Join the open ends in a continuous circuit before dispatch.' }
-  if (!site) return { ok: false, reason: 'Place a sawmill beside the line before dispatch.' }
-  const issue = millConflict(plan, site)
-  if (issue) return { ok: false, reason: issue }
+type Inspection = { ok: true; relief: Edge; sidings: Edge[] } | { ok: false; reason: string }
+export function inspectCircuit(plan: Plan, route: Circuit, site: Site, paired: boolean): Inspection {
   const ids = route.edges
   const quay = ids.includes('wharf')
   const required = quay ? ['departure', 'wharf', ...permanent.slice(2)] : permanent
@@ -183,27 +211,30 @@ export function survey(plan: Plan, route: Circuit | undefined, site: Site | unde
   if (!route.samples.some(p => p.x === siteAt.x && p.y === siteAt.y)) {
     return { ok: false, reason: 'This route bypasses the mill. Choose another line or move the mill.' }
   }
-  const relief = quay ? quayRelief(plan, route) : north
+  let relief = quay ? quayRelief(plan, route) : north
+  if (paired && !clearApproaches(route, relief)) {
+    const alternate = quay && alternateRelief(plan, route)
+    if (!alternate) return { ok: false, reason: 'Leave space at the East curve and Ridge straight for Kestrel to pass.' }
+    relief = alternate
+  }
   const sidings = quay ? [south, relief] : sidingEdges
   if (paired) {
-    if (!clearApproaches(route, relief)) {
-      return { ok: false, reason: 'Leave space at the East curve and Ridge straight for Kestrel to pass.' }
-    }
     for (const edge of plan.edges) {
-      // The main and relief approaches have just been surveyed above.
-      if (ids.includes(edge.id) && (['departure', 'platform', 'approach', 'depot'].includes(edge.id) ||
-        ids.indexOf(edge.id) > ids.indexOf(quay ? 'wharf' : 'trestle') && ids.indexOf(edge.id) < ids.indexOf('tunnel'))) continue
-      for (const road of sidings) {
-        // When the harbor line runs, no movement uses the brook crossing.
-        if (quay && road === relief && !ids.includes(edge.id)) continue
-        const joins = [road.a, road.b].filter(key => edge.a === key || edge.b === key)
-        if (edge.samples.some(p => !joins.some(key => dist2(p, anchor(plan, key)) < 1600 ** 2) &&
-          road.samples.some(q => dist2(p, q) < 1200 ** 2))) {
-          return { ok: false, reason: edge.name + ' crosses the ' + road.name + '. Leave space for Kestrel.' }
-        }
-      }
+      const reason = sidingConflict(plan, edge, route, sidings)
+      if (reason) return { ok: false, reason }
     }
   }
+  return { ok: true, relief, sidings }
+}
+
+export function survey(plan: Plan, route: Circuit | undefined, site: Site | undefined, paired: boolean): Survey {
+  if (!route) return { ok: false, reason: 'Join the open ends in a continuous circuit before dispatch.' }
+  if (!site) return { ok: false, reason: 'Place a sawmill beside the line before dispatch.' }
+  const issue = millConflict(plan, site)
+  if (issue) return { ok: false, reason: issue }
+  const inspection = inspectCircuit(plan, route, site, paired)
+  if (!inspection.ok) return inspection
+  const { relief, sidings } = inspection
   const chestnut = routeRoad(plan, route, site, false, relief)
   const kestrel = paired ? routeRoad(plan, route, site, true, relief) : chestnut
   for (const road of [chestnut, kestrel]) {

@@ -2,8 +2,8 @@ import { engineName, freight, millSites, resale, stopNames, trackPrice, type Eng
 import { type Outfit, outfitError, outfit } from './company.ts'
 import { quantity } from './ledger.ts'
 import { type Railway, type Train, lumberBuyer, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
-import { type Circuit, type Edit, type Plan, type Proposal, circuits, propose, quayLinks, startingPlan, section, unfold } from './network.ts'
-import { type Road, type Service, millConflict, survey, tailLength, wrap } from './traffic.ts'
+import { type Circuit, type Edge, type Edit, type Plan, type Proposal, circuits, propose, quayLinks, startingPlan, section, unfold } from './network.ts'
+import { type Road, type Service, inspectCircuit, millConflict, sidingConflict, survey, tailLength, wrap } from './traffic.ts'
 
 export type Manage = Outfit
   | { kind: 'mill'; site: Site }
@@ -21,8 +21,8 @@ export type Revision = {
   // A temporary return to the last call may span several edits while the line is open.
   displaced?: EngineId[]
 }
-type Result = { ok: true; revision: Revision; affected: string[] } | { ok: false; reason: string }
-export type Quote = { price: number; affected: string[]; reason?: string; issue?: string }
+type Result = { ok: true; revision: Revision; affected: string[]; notice?: string } | { ok: false; reason: string }
+export type Quote = { price: number; affected: string[]; notice?: string; reason?: string; issue?: string }
 const error = (reason: string) => ({ ok: false as const, reason })
 
 // Brook Meadow stops exactly on the normal turnout. When the lead
@@ -78,7 +78,27 @@ function priceTrack(rev: Revision, edit: Edit, result: Extract<Proposal, { ok: t
 export function quoteTrack(rev: Revision, edit: Edit, result: Extract<Proposal, { ok: true }>): Quote {
   const trial = changePlan(rev, edit, result)
   if (!trial.ok) return { price: priceTrack(rev, edit, result), affected: [], reason: trial.reason }
-  return { price: rev.state.cash - trial.revision.state.cash, affected: trial.affected, issue: trial.revision.issue }
+  const { routes, choice, state, plan } = trial.revision
+  let issue = trial.revision.issue
+  // Also check a newly completed, inactive circuit. A green return
+  // should be usable when the player subsequently throws the switch.
+  if (!issue && state.mill && edit.kind === 'build' && !routes[choice]?.edges.includes(result.edge.id)) {
+    for (const route of routes) {
+      if (!route.edges.includes(result.edge.id)) continue
+      const inspection = inspectCircuit(plan, route, state.mill, state.trains.length > 1)
+      if (inspection.ok) { issue = undefined; break }
+      issue = inspection.reason
+    }
+  }
+  return { price: rev.state.cash - state.cash, affected: trial.affected, notice: trial.notice, issue }
+}
+
+export function previewTrack(rev: Revision, edit: Edit) {
+  const result = propose(rev.plan, edit)
+  if (!result.ok) return result
+  const quote = quoteTrack(rev, edit, result)
+  if (quote.reason) return { ok: false as const, reason: quote.reason, edge: result.edge }
+  return { ...result, ...quote }
 }
 
 export function salePrice(rev: Revision, kind: 'wagon' | 'engine') {
@@ -171,6 +191,16 @@ function displace(t: Train, road: Road, state: Railway, stop = t.at) {
   return engineName(state, t.id) + ' returns to ' + stopNames[t.at] + ' with cargo intact'
 }
 
+// Keep both names and both destinations legible on one narrow ticket.
+function returnNotice(state: Railway, affected: string[]) {
+  if (affected.length < 2) return affected[0]
+  const first = state.trains[0]!, second = state.trains[1]!
+  const a = engineName(state, first.id), b = engineName(state, second.id)
+  return first.at === second.at
+    ? a + ' & ' + b + ' return to ' + stopNames[first.at] + ' with cargo intact'
+    : a + ' to ' + stopNames[first.at] + ' · ' + b + ' to ' + stopNames[second.at] + ' · Both keep cargo'
+}
+
 // Compare the actual occupied chords from the front buffer to the last axle.
 // A turnout just behind the cab is still occupied by the wagons. Inserting
 // a junction on an unchanged alignment retains the same integer samples.
@@ -222,6 +252,7 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
   const state = structuredClone(rev.state)
   const displaced = new Set(rev.displaced)
   const affected: string[] = []
+  let addition: Edge | undefined
   if (cmd.kind === 'remove' || cmd.kind === 'reshape' || cmd.kind === 'build') {
     const result = proposal ?? propose(plan, cmd)
     if (!result.ok) return result
@@ -234,7 +265,10 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
     state.cash -= price
     plan = result.plan
     owned.track = reprice(rev, plan, result, cmd)
-    routes = circuits(plan)
+    // A loose end cannot close a circuit. Splitting an existing rail
+    // still needs new span IDs on both roads, even for a loose end.
+    const loose = cmd.kind === 'build' && [cmd.from, cmd.to].some(p => typeof p === 'object' && 'x' in p)
+    routes = loose && plan.edges.length === rev.plan.edges.length + 1 ? rev.routes : circuits(plan)
     const previous = rev.routes[choice]
     let last = routes.findIndex(r => r.edges.join() === previous?.edges.join())
     // A split inserts an ID in the old route without moving any rails.
@@ -244,6 +278,7 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
     }
     const prefer = routes.findIndex(r => r.edges.includes(result.edge.id))
     choice = last >= 0 && (state.day > 1 || prefer < 0) ? last : Math.max(0, prefer)
+    if (cmd.kind === 'build' && choice === last && plan.edges.length === rev.plan.edges.length + 1) addition = result.edge
   } else {
     const reason = planningError(rev, cmd)
     if (reason) return error(reason)
@@ -291,11 +326,23 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
         return { ok: true, revision: { ...rev, state }, affected }
     }
   }
-  // Calling orders and wagons cannot alter the track survey. It already
-  // checks the longest supported consist on both station approaches.
-  const result = (cmd.kind === 'order' || cmd.kind === 'wagon') && rev.service && !rev.issue
-    ? { ok: true as const, service: rev.service }
+  // A new, inactive branch only needs checking against the relief roads.
+  // The unchanged survey already covers the longest supported consist.
+  const reuse = (addition || cmd.kind === 'order' || cmd.kind === 'wagon') && rev.service && !rev.issue
+  const conflict = reuse && addition && sidingConflict(plan, addition, routes[choice]!, rev.service!.sidings)
+  let result = conflict ? error(conflict) : reuse ? { ok: true as const, service: rev.service! }
     : survey(plan, routes[choice], state.mill, state.trains.length > 1)
+  // A new through line can replace Kestrel's old turnout. Prefer the
+  // current circuit whenever it is still safe, otherwise use the new
+  // line's surveyed passing road and quote any resulting returns.
+  if (!result.ok && cmd.kind === 'build' && !rev.issue && rev.service) {
+    const added = plan.edges.at(-1)!
+    for (const [i, route] of routes.entries()) {
+      if (i === choice || !route.edges.includes(added.id)) continue
+      const alternate = survey(plan, route, state.mill, state.trains.length > 1)
+      if (alternate.ok) { choice = i; result = alternate; break }
+    }
+  }
   const service = result.ok ? result.service : rev.service
   // While a repair leaves the line open we still display the last valid
   // roads. Return only trains on the lifted section until we can resurvey.
@@ -342,7 +389,7 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
   }
   const issue = result.ok ? undefined : result.reason
   return { ok: true, revision: { plan, routes, choice, state, owned, service, issue,
-    displaced: issue && displaced.size ? [...displaced] : undefined }, affected }
+    displaced: issue && displaced.size ? [...displaced] : undefined }, affected, notice: returnNotice(state, affected) }
 }
 
 export function routeIssue(rev: Revision) {

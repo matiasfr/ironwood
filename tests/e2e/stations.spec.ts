@@ -154,6 +154,19 @@ test('Watch platform, Peek inside, Show gap and Find keep the camera close and t
   expect(Math.abs(centre - 683)).toBeLessThan(60)
 })
 
+test('the routing key clicks once per change without throwing the running line', async ({ page }) => {
+  const heard = await listen(page), board = controls(page)
+  const before = await page.evaluate(() => window.__inspectTable().simulation)
+  await board.button('Auto-route').focus()
+  await board.press('Enter')
+  await expect(board.button('Auto-route')).toHaveText('Manual')
+  expect(await heard()).toEqual(['switch'])
+  await board.press('KeyD')
+  await expect(board.button('Auto-route')).toHaveAttribute('aria-pressed', 'true')
+  expect(await heard()).toEqual(['switch'])
+  expect(await page.evaluate(() => window.__inspectTable().simulation)).toEqual(before)
+})
+
 test('the bell, a route switch and a tap on Chestnut are all heard, and a second tap follows', async ({ page }) => {
   const heard = await listen(page)
   const board = controls(page)

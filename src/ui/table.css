@@ -70,6 +70,9 @@ button svg { flex-shrink: 0 }
 .dock { left: 50%; transform: translateX(-50%); bottom: var(--bottom); gap: 3px; padding: 9px 11px }
 .dock .tool:has(span) { flex-direction: column; min-width: max(62px, 4.6em); gap: 2px; padding: 4px 8px; min-height: 3.75em }
 .dock .tool span { font-size: 0.8em; font-weight: 600; white-space: nowrap }
+.dock .routing { flex-direction: column; gap: 2px; min-height: 3.75em; min-width: 5.4em; padding: 4px 7px }
+.routing b { font-size: max(12px, .8em); line-height: 1.05; white-space: nowrap }
+.routing[aria-pressed=false] { box-shadow: inset 0 0 0 1px #e4b26580 }
 .edit-dock .tool.confirm, .pick-list .choice { flex-direction: row; font-size: 1em; min-height: 44px; padding: 0 16px; gap: 7px }
 .edit-dock .tool.confirm span { font-size: 1em }
 .edit-dock .tool.danger { background: linear-gradient(#c9583a, #a83a26 55%, #842819); color: #fff6e6 !important; text-shadow: 0 1px 1px #4b1710;
@@ -193,6 +196,7 @@ button.place-nameplate.hail > span { animation: hail .95s var(--hail, 0s) ease-o
 .survey path { fill: none; stroke-linecap: round; stroke-linejoin: round }
 .hint-shadow, .hint-line { stroke: #67451c; stroke-width: 6; stroke-dasharray: 3 11 }
 .hint-line { stroke: #ffea95; stroke-width: 3 }
+.hint-line.blocked { stroke: #ff9372; stroke-dasharray: 2 6 }
 .preview-shadow { stroke: #614224; stroke-width: 11 }
 .preview-path { stroke: #ffdf79; stroke-width: 7; stroke-dasharray: 9 5 }
 .warning .preview-path { stroke: #ff9372; stroke-dasharray: 3 6 }

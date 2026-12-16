@@ -99,6 +99,10 @@ function Help({ game }: { game: Controls }) {
   return <>
     <h3>Close the gap</h3>
     <p>Choose <b>Lay track</b>. Tap both marked ends or drag between them. Pull the centre handle to bend the line, then confirm.</p>
+    <p><b>Auto-route</b> bends around obstacles as you draw. Tap it or press {key('routing')} to switch to <b>Manual</b> and back
+      with the same endpoints. If the line stays red, move an end or start a shorter section.</p>
+    <p>You can build under a train. If its rails change, the ticket names its return stop before you confirm.
+      The train keeps its cargo and earns nothing for the move.</p>
     <p>To build by keyboard, press {key('snap')} to cycle through snap points. Use Enter to select each end,
       arrows to bend, and Enter to confirm. Use {key('handle')} to select another handle, then nudge with arrows.
       Arrows move the map cursor before drawing. Hold Shift for small steps.</p>

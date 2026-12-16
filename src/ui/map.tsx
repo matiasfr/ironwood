@@ -176,6 +176,7 @@ export function MapLayer({ game }: { game: Controls }) {
       track(overview); track(game.world.quayVisible); track(moving.x); track(moving.y); track(moving.yaw)
       track(engines.chestnut?.x); track(engines.chestnut?.y); track(engines.kestrel?.x); track(engines.kestrel?.y)
       track(ed.hover)
+      track(ed.hoverDrawing)
       if (!changed) return
       changed = false
       for (let i = 0; i < pins.length; ++i) marker(v, pins[i]!, pinPositions[i]!)
@@ -294,7 +295,10 @@ export function MapLayer({ game }: { game: Controls }) {
       drawPath(previewPath, previewD)
       drawPath(previewOutline, previewD)
       let hintD = ''
-      if (guide && showPins && (!ed.start || ed.start === guide.from || ed.start === guide.to) &&
+      const aim = ed.hoverDrawing?.preview
+      line.classList.toggle('blocked', !!aim && !aim.ok)
+      if (aim?.edge) hintD = pathData(aim.edge.samples)
+      else if (guide && showPins && (!ed.start || ed.start === guide.from || ed.start === guide.to) &&
           (!ed.hover || ed.hover === guide.from || ed.hover === guide.to)) {
         hintD = pathData(guide.path)
       } else if (!ed.edit && ed.start !== undefined && ed.hover !== undefined) {

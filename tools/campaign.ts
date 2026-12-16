@@ -71,7 +71,7 @@ export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind
       assert.equal(s.commit({ kind: 'rebuild', buy: true }), undefined)
     }
     if (c.era && scenic && !s.routes[s.choice]!.edges.includes('wharf')) {
-      // An occupied approach may keep the original routing through sunset.
+      // Connecting the branch can leave the previous service selected.
       const route = s.routes.findIndex(r => r.edges.includes('wharf'))
       if (route >= 0) {
         const error = s.choose(route)

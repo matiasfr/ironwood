@@ -57,9 +57,9 @@ export function controls(page: Page) {
 }
 
 // Follow the ordinary Scenic route to the day-four planning table.
-export async function openEasternLeaf(page: Page) {
+export async function openEasternLeaf(page: Page, { touch = true, bridge = false } = {}) {
   const board = controls(page)
-  const tap = (name: string) => board.choose(name, true)
+  const tap = (name: string) => board.choose(name, touch)
   const run = async (tick = 880) => {
     await board.hold(tick, 48)
     await tap('Dispatch')
@@ -67,13 +67,16 @@ export async function openEasternLeaf(page: Page) {
     if (tick < 880) await board.until(tick)
     else await page.locator('.slip').waitFor()
   }
-  await board.build(true)
+  await board.build(touch)
   await run()
   await tap('Plan day 2')
   await tap('Take Scenic Route')
   await tap('Scenic curve')
+  // The owner's occupied bridge setup needs one fine step off the preset.
+  if (bridge) await board.press('Shift+ArrowLeft')
   await tap('Confirm track')
   await tap('Train orders')
+  if (bridge) await tap('Commission Kestrel $440')
   await tap('Buy wagon $175')
   await tap('Done')
   await run()
@@ -83,8 +86,8 @@ export async function openEasternLeaf(page: Page) {
   await tap('Accept day')
   await tap('Open the eastern leaf')
   await tap('Choose Steamship launch')
-  await tap('Take Heavy Hauler')
-  await tap('Take Night Express')
+  await tap(bridge ? 'Skip draft · +$120' : 'Take Heavy Hauler')
+  await tap(bridge ? 'Skip draft · +$120' : 'Take Night Express')
   await board.button('Connect quay').waitFor()
   return { board, tap, run }
 }

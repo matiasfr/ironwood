@@ -1,0 +1,213 @@
+import { type Page } from '@playwright/test'
+import { Session } from '../../src/session/session.ts'
+import { anchor, gap, quayLinks, section, startingPlan } from '../../src/sim/network.ts'
+import { drawTrack } from '../../src/sim/routing.ts'
+import { point } from '../../src/sim/geometry.ts'
+import { auditDrawing } from '../visual/drawing.ts'
+import { atBrookBridge } from '../occupied.ts'
+import { expect, test, openEasternLeaf, centre } from './table.ts'
+import { eastReturn, enlarge, lakeEnds, projection } from './drawing.ts'
+
+const inspect = (page: Page) => page.evaluate(() => window.__inspectTable().simulation)
+
+async function clearTools(page: Page) {
+  expect(await page.evaluate(auditDrawing)).toEqual([])
+}
+
+test('live pointer detour around the Folly and lake is one editable, replayable track', async ({ board, page }) => {
+  await enlarge(page, false)
+  await clearTools(page)
+  const mode = board.button('Auto-route')
+  await expect(mode).toHaveAttribute('aria-pressed', 'true')
+  const before = await inspect(page), [a, b] = await lakeEnds(page)
+  await page.mouse.move(...a)
+  await page.mouse.down()
+  await page.mouse.move(...b, { steps: 9 })
+  const confirm = board.button('Confirm track'), path = page.locator('.preview-path')
+  await expect(confirm).toBeEnabled()
+  await expect(path).toHaveAttribute('d', /^M.+L/)
+  const assisted = await path.getAttribute('d')
+  await page.mouse.up()
+  await clearTools(page)
+  const ends = await Promise.all([1, 2].map(i => centre(page.locator('.knob').nth(i))))
+  await mode.click()
+  await expect(mode).toHaveText('Manual')
+  await expect(mode).toHaveAttribute('aria-pressed', 'false')
+  await expect(board.status).toContainText('water')
+  await expect(confirm).toBeDisabled()
+  await expect(path).not.toHaveAttribute('d', assisted!)
+  for (const [i, end] of ends.entries()) expect(await centre(page.locator('.knob').nth(i + 1))).toEqual(end)
+  await mode.click()
+  await expect(path).toHaveAttribute('d', assisted!)
+  await board.choose('Nudge right')
+  await expect(confirm).toBeEnabled()
+  await expect(board.button('Reset bend')).toContainText('0.2 m')
+  await board.choose('Reset bend')
+  await expect(path).toHaveAttribute('d', assisted!)
+  expect(await inspect(page)).toEqual(before)
+  await confirm.click()
+  const built = await inspect(page)
+  const expected = drawTrack(Session.recover(before.journal).revision, point(0, -4500), point(9700, 1700)).edit
+  expect(expected.controls!.length).toBeGreaterThan(2)
+  expect(built.journal.edits.at(-1)).toEqual(expected)
+  expect(Session.recover(built.journal).resultHash).toBe(built.resultHash)
+  await board.choose('Undo')
+  expect((await inspect(page)).resultHash).toBe(before.resultHash)
+  await board.choose('Redo')
+  expect((await inspect(page)).resultHash).toBe(built.resultHash)
+})
+
+test('keyboard snaps and hover find the clear parallel arm before Enter', async ({ board, page }) => {
+  const { press, button } = board
+  await press('KeyN', 'Enter', 'KeyN', 'Enter', 'Enter')
+  const direct = await inspect(page)
+  await press('KeyB', 'KeyN', 'KeyN', 'Enter', 'KeyN')
+  const hint = page.locator('.hint-line')
+  await expect(hint).toHaveAttribute('d', /^M.+L.+L/)
+  const assisted = await hint.getAttribute('d')
+  await press('KeyD')
+  await expect(hint).toHaveClass(/blocked/)
+  await expect(button('Auto-route')).toHaveText('Manual')
+  await press('Enter')
+  await expect(button('Confirm track')).toBeDisabled()
+  await press('KeyD')
+  await expect(page.locator('.preview-path')).toHaveAttribute('d', assisted!)
+  await expect(button('Reset bend')).toContainText('1.3 m')
+  await press('Enter')
+  expect((await inspect(page)).journal.edits.at(-1)).toEqual({ ...gap, bend: 1300 })
+  await press('Control+z')
+  expect((await inspect(page)).resultHash).toBe(direct.resultHash)
+})
+
+test('the drawing key, quote and lever remain separate at the layout breakpoints', async ({ page, board }) => {
+  await enlarge(page, false)
+  for (const [width, height] of [[640, 360], [690, 390], [760, 390], [810, 620], [932, 430],
+    [1000, 700], [1024, 768], [1194, 834], [1210, 748], [1291, 800], [1366, 768]] as const) {
+    await page.setViewportSize({ width, height })
+    await board.press('KeyH')
+    expect(await page.evaluate(auditDrawing), width + ' px tools').toEqual([])
+    await board.press('KeyN', 'Enter', 'KeyN', 'Enter')
+    await expect(board.button('Confirm track')).toBeEnabled()
+    expect(await page.evaluate(auditDrawing), width + ' px quote').toEqual([])
+    await board.press('Escape')
+  }
+})
+
+test.describe('iPad', () => {
+  test.use({ viewport: { width: 1210, height: 748 }, deviceScaleFactor: 2, hasTouch: true })
+  test('parked Kestrel yields to tools and an East curve cut, then dispatches with the same logs', async ({ board, page }) => {
+    await enlarge(page, true)
+    const { tap, run } = await openEasternLeaf(page, { bridge: true })
+    const before = await inspect(page), expected = atBrookBridge()
+    expect(before.state).toEqual(expected.state)
+    await tap('Connect quay')
+    await board.join(true)
+    await clearTools(page)
+    const head = anchor(startingPlan(), 'head')
+    const bridge = async () => (await projection(page))(head)
+    // Tap right on the occupied joint. Adjust and Remove can also be
+    // selected with short drags, without ever hailing the cab above it.
+    await page.touchscreen.tap(...await bridge())
+    await expect(board.button('Cancel start')).toBeVisible()
+    await tap('Cancel start')
+    await tap('Adjust')
+    await page.touchscreen.tap(...await bridge())
+    await expect(board.button('Reset bend')).toBeVisible()
+    await tap('Cancel edit')
+    await tap('Remove')
+    const [x, y] = await bridge()
+    await board.drag([x, y], [x + 26, y + 12])
+    await expect(board.button('Confirm removal')).toBeEnabled()
+    // Only Chestnut's rear wagon touches East curve. Kestrel occupies
+    // the relief side of the same joint until the active route changes.
+    await expect(board.status).toHaveText('Chestnut returns to Pine Ridge with cargo intact')
+    await tap('Cancel edit')
+    await tap('Pan')
+    // Start in Pan. The first connection is directly under Chestnut's
+    // guard van. Cutting the rail leaves both occupied alignments intact.
+    const underVan = async () => (await projection(page))(section(startingPlan(), 'upper').samples[44]!)
+    await page.touchscreen.tap(...await centre(page.locator('[data-pin="quay"]')))
+    await page.touchscreen.tap(...await underVan())
+    await tap('Confirm track')
+    const split = await inspect(page)
+    expect(split.journal.edits.at(-1)).toMatchObject({ kind: 'build', from: 'quay', to: { edge: 'upper', index: 44 } })
+    expect(split.state.trains).toEqual(before.state.trains)
+    await tap('Pan')
+    await page.touchscreen.tap(...await underVan())
+    await expect(page.getByText('Which track?')).toBeVisible()
+    await tap('Cancel')
+    await tap('Undo')
+    await tap('Pan')
+    // A cut closer to the river occupies the old relief road. The
+    // surveyed replacement keeps Chestnut's footprint and returns Kestrel.
+    const approach = await inspect(page)
+    await eastReturn(page, true)
+    await clearTools(page)
+    expect(await inspect(page)).toEqual(approach)
+    await tap('Confirm track')
+    const connected = await inspect(page)
+    expect(connected.journal.edits.at(-1)).toMatchObject({ kind: 'build', from: 'quay', to: { edge: 'upper', index: 32 } })
+    expect(connected.state.trains[1]).toMatchObject({ at: 'pine', next: 'mill', speed: 0, cargo: before.state.trains[1]!.cargo })
+    expect(connected.state.trains[1]!.block).toBeUndefined()
+    expect(connected.state.valuation).toBe(before.state.valuation)
+    expect(connected.state.settled).toEqual(before.state.settled)
+    expect(Session.recover(connected.journal).resultHash).toBe(connected.resultHash)
+    await tap('Undo')
+    expect((await inspect(page)).state).toEqual(approach.state)
+    await tap('Redo')
+    expect((await inspect(page)).state).toEqual(connected.state)
+    await run()
+    const result = await inspect(page)
+    expect(result.state.delivered).toBeGreaterThan(connected.state.delivered)
+    expect(result.runHash).toBeTruthy()
+  })
+
+  test('the two-pin return keeps the old road until a quoted switch sends both trains to separate berths', async ({ board, page }) => {
+    const { tap, run } = await openEasternLeaf(page, { bridge: true })
+    await tap('Connect quay')
+    await board.join(true)
+    await board.join(true)
+    const before = await inspect(page)
+    expect(before.journal.edits.at(-1)).toEqual(quayLinks[1])
+    await tap('Serve quay')
+    await expect(board.status).toContainText('Chestnut')
+    await expect(board.status).toContainText('Kestrel')
+    await expect(board.status).toContainText('cargo intact')
+    await tap('Cancel route')
+    expect(await inspect(page)).toEqual(before)
+    await tap('Serve quay')
+    await tap('Confirm route')
+    const after = await inspect(page)
+    expect(after.state.trains.map(t => t.at)).toEqual(['pine', 'pine'])
+    expect(after.state.trains.map(t => t.cargo)).toEqual(before.state.trains.map(t => t.cargo))
+    await expect(board.button('Dispatch')).toBeEnabled()
+    await run()
+    expect((await inspect(page)).state.delivered).toBeGreaterThan(before.state.delivered)
+  })
+})
+
+test.describe('landscape phone', () => {
+  test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' })
+  test('two taps, manual comparison, one-tap confirm and undo at 130 percent', async ({ page, board }) => {
+    const { button, choose } = board
+    await enlarge(page, true)
+    await choose('Mute', true)
+    await expect(page.locator('main')).toHaveClass(/reduced/)
+    await clearTools(page)
+    const before = await inspect(page), [a, b] = await lakeEnds(page)
+    await page.touchscreen.tap(...a)
+    await page.touchscreen.tap(...b)
+    await expect(button('Confirm track')).toBeEnabled()
+    await clearTools(page)
+    await choose('Auto-route', true)
+    await expect(button('Confirm track')).toBeDisabled()
+    await expect(board.status).toContainText('water')
+    await clearTools(page)
+    await choose('Auto-route', true)
+    await choose('Confirm track', true)
+    const built = await inspect(page)
+    expect(built.journal.edits.at(-1)).toMatchObject({ kind: 'build', controls: expect.any(Array) })
+    await choose('Undo', true)
+    expect((await inspect(page)).resultHash).toEqual(before.resultHash)
+  })
+})

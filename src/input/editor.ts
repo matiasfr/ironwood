@@ -4,6 +4,7 @@ import {
   incident, location, section, minLength, propose, quayLinks, type Plan,
 } from '../sim/network.ts'
 import { quayApproach, type Revision } from '../sim/planning.ts'
+import { type Drawing, drawTrack, targetKey } from '../sim/routing.ts'
 import { type Session } from '../session/session.ts'
 import { type View } from '../render/camera.ts'
 import { railHeight } from '../render/track.ts'
@@ -64,7 +65,9 @@ export function pick(view: View, plan: Plan, screen: Point, radius: number, guid
   }
   for (const n of plan.anchors) {
     const d = dist2(screen, marker(view, n))
-    if (d < best && d <= (n.id === link?.from || n.id === link?.to || incident(plan, n.id).length < 2 ? radius : radius * 0.65) ** 2) {
+    // A 32 px finger radius keeps a 44 px joint target. Mouse and
+    // keyboard can still distinguish the cab from its fixed platform.
+    if (d < best && d <= (n.id === link?.from || n.id === link?.to || incident(plan, n.id).length < 2 ? radius : radius * .7) ** 2) {
       closest = n.id
       best = d
     }
@@ -86,11 +89,13 @@ export class Editor {
   mode: Mode = 'build'
   start?: Target
   edit?: Edit
-  route?: { choice: number; affected: string[] }
+  route?: { choice: number; notice: string }
   preview?: ReturnType<Session['quote']>
   handle: Handle = 'bend'
   cursor?: Point
   hover?: Target
+  hoverDrawing?: Drawing
+  auto = true
   ambiguous: Edge[] = []
   note = ''
   update: () => void
@@ -123,10 +128,50 @@ export class Editor {
   }
   get pending() { return this.start !== undefined || !!this.edit || !!this.route || !!this.ambiguous.length }
 
+  // The revision also covers money, mill site, traffic and route choice.
+  // Its identity changes even across undo followed by a different edit.
+  private drawnRevision?: Revision
+  private drawings = new Map<string, Drawing>()
+  private drawing(from: Target, to: Target) {
+    const revision = this.session.revision
+    if (revision !== this.drawnRevision) {
+      this.drawnRevision = revision
+      this.drawings.clear()
+    }
+    const key = targetKey(from) + '>' + targetKey(to) + (this.auto ? '+' : '-')
+    let result = this.drawings.get(key)
+    if (!result) {
+      result = drawTrack(revision, from, to, this.auto)
+      if (this.drawings.size === 24) this.drawings.delete(this.drawings.keys().next().value!)
+      this.drawings.set(key, result)
+    }
+    return result
+  }
+
+  aim(target: Target) {
+    if (this.hover === undefined || targetKey(target) !== targetKey(this.hover)) this.hover = target
+    this.hoverDrawing = this.start !== undefined && !this.edit ? this.drawing(this.start, target) : undefined
+  }
+
+  draw(from: Target, to: Target) {
+    const { edit, preview } = this.drawing(from, to)
+    if (edit !== this.edit) this.prepare(edit, preview)
+  }
+
+  toggleRouting() {
+    if (!this.session.planning || this.mode !== 'build' || this.route) return
+    this.auto = !this.auto
+    if (this.edit?.kind === 'build') this.draw(this.edit.from, this.edit.to)
+    else {
+      if (this.hover !== undefined) this.aim(this.hover)
+      this.update()
+    }
+  }
+
   clear() {
     this.note = ''
     this.edit = this.preview = this.start = this.hover = undefined
-    this.route = undefined
+    this.route = this.hoverDrawing = undefined
     this.handle = 'bend'
     this.ambiguous = []
     this.cursor = undefined
@@ -143,14 +188,15 @@ export class Editor {
     this.select(this.pending ? this.mode : 'view')
   }
 
-  prepare(edit: Edit) {
+  prepare(edit: Edit, preview = this.session.quote(edit)) {
     if (!this.session.planning) return
     this.note = ''
     this.ambiguous = []
     this.cursor = undefined
+    this.hover = this.hoverDrawing = undefined
     this.start = edit.kind === 'build' ? edit.from : undefined
     this.edit = edit
-    this.preview = this.session.quote(edit)
+    this.preview = preview
     this.update()
   }
 
@@ -166,7 +212,7 @@ export class Editor {
     } else {
       const a = location(this.plan, this.start), b = location(this.plan, target)
       if (a && b && dist2(a, b) < 100 ** 2) { this.clear(); this.update(); return }
-      this.prepare({ kind: 'build', from: this.start, to: target, bend: 0 })
+      this.draw(this.start, target)
     }
   }
 
@@ -224,11 +270,18 @@ export class Editor {
     this.update()
   }
 
+  private moveEnd(target: Target) {
+    if (this.edit?.kind !== 'build' || this.handle === 'bend') return
+    const edit = { ...this.edit, [this.handle]: target }
+    if (this.auto) this.draw(edit.from, edit.to)
+    else if (targetKey(target) !== targetKey(this.edit[this.handle])) this.prepare(edit)
+  }
+
   moveHandle(target: Target, world: Point) {
     const edit = this.edit
     if (!edit || edit.kind === 'remove') return
     if (edit.kind === 'build' && this.handle !== 'bend') {
-      this.prepare({ ...edit, [this.handle]: target })
+      this.moveEnd(target)
       return
     }
     const e = this.curve
@@ -236,7 +289,7 @@ export class Editor {
     const a = e.samples[0]!, b = e.samples.at(-1)!
     const mid = e.samples[Math.floor(e.samples.length / 2)]!
     const n = unit(point(a.y - b.y, b.x - a.x))
-    const bend = clamp(quantize(edit.bend + dot(n, sub(world, mid)) / 1000), -6000, 6000)
+    const bend = clamp(quantize(edit.bend + dot(n, sub(world, mid)) / 1000), -8000, 8000)
     if (edit.bend !== bend) this.prepare({ ...edit, bend })
   }
 
@@ -246,9 +299,9 @@ export class Editor {
     if (edit.kind === 'build' && this.handle !== 'bend') {
       const targets = this.plan.anchors
       const pos = targets.findIndex(n => n.id === edit[this.handle as 'from' | 'to'])
-      this.prepare({ ...edit, [this.handle]: targets[(pos + dir + targets.length) % targets.length]!.id })
+      this.moveEnd(targets[(pos + dir + targets.length) % targets.length]!.id)
     } else {
-      this.prepare({ ...edit, bend: clamp(edit.bend + dir * (fine ? 100 : 200), -6000, 6000) })
+      this.prepare({ ...edit, bend: clamp(edit.bend + dir * (fine ? 100 : 200), -8000, 8000) })
     }
   }
 
@@ -286,7 +339,7 @@ export class Editor {
     const i = all.findIndex(n => this.cursor && dist2(n, this.cursor) < 100 ** 2)
     const node = all[(i < 0 ? (dir > 0 ? 0 : all.length - 1) : (i + dir + all.length) % all.length)]!
     this.cursor = node
-    this.hover = node.target ?? node.id
+    this.aim(node.target ?? node.id)
     this.note = 'Snapped to ' + this.describe(node.id) + '.'
     this.update()
   }

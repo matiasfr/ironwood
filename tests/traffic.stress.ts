@@ -7,13 +7,15 @@ import { Session } from '../src/session/session.ts'
 import { baseline } from '../src/sim/replay.ts'
 import { closeDay } from '../tools/campaign.ts'
 import { Endurance } from './timber.ts'
-import { capacity, nextBlock, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
+import { type Run, capacity, nextBlock, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
 import { tickMs } from '../src/sim/motion.ts'
 import { quantity } from '../src/sim/ledger.ts'
 import { type Command } from '../src/sim/planning.ts'
-import { gap, quayLinks } from '../src/sim/network.ts'
+import { type Target, gap, quayLinks } from '../src/sim/network.ts'
+import { drawTrack } from '../src/sim/routing.ts'
 import { next } from '../src/sim/seed.ts'
 import { bodies, separation } from './clearance.ts'
+import { atBrookBridge } from './occupied.ts'
 
 const orders: Stop[][] = [
   ['alder', 'mill', 'pine'], ['mill', 'pine', 'alder'], ['pine', 'alder', 'mill'],
@@ -32,28 +34,34 @@ let buffers = Infinity, bodywork = Infinity
 const longest = { traffic: 0, supply: 0, queued: 0 }
 const start = performance.now()
 let quayDeliveries = 0, quayDays = 0, kestrelExports = 0, branchBuilds = 0
+function checkClearance({ state, service }: Run) {
+  const [a, b] = state.trains
+  if (a?.block && b?.block) {
+    const held = service.roads[a.id].blocks[a.block].resources
+    const other = service.roads[b.id].blocks[b.block].resources
+    assert.ok(!held.some(r => other.includes(r)), 'Two engines own the same track or mill')
+  }
+  const stock = state.trains.flatMap(t => bodies(service.roads[t.id], t))
+  for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
+    const d = separation(stock[i]!, stock[j]!)
+    assert.ok(d > 0, 'Overlap between vehicles ' + i + ' and ' + j)
+    if (stock[i]!.id === stock[j]!.id) bodywork = Math.min(bodywork, d)
+    else buffers = Math.min(buffers, d)
+  }
+}
+
 function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
   try {
     assert.ok(game.dispatch(), game.issue)
     const run = game.run!
+    checkClearance(run) // Include every returned train before the first tick.
     while (!run.done) {
       game.advance(tickMs)
       ticks++
       const { state: s, service } = run
       assert.ok(s.quayOrders >= 0 && s.quayStock >= 0 && s.quayStock <= freight.stores.market)
       const [a, b] = s.trains
-      if (a?.block && b?.block) {
-        const held = service.roads[a.id].blocks[a.block].resources
-        const other = service.roads[b.id].blocks[b.block].resources
-        assert.ok(!held.some(r => other.includes(r)), 'Two engines own the same track or mill')
-      }
-      const stock = s.trains.flatMap(t => bodies(service.roads[t.id], t))
-      for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
-        const d = separation(stock[i]!, stock[j]!)
-        assert.ok(d > 0, 'Overlap between vehicles ' + i + ' and ' + j)
-        if (stock[i]!.id === stock[j]!.id) bodywork = Math.min(bodywork, d)
-        else buffers = Math.min(buffers, d)
-      }
+      checkClearance(run)
       const onboard = s.trains.reduce((n, t) => n + quantity(t.cargo), 0)
       assert.equal(quantity(s.forest) + quantity(s.logs) + quantity(s.lumber) + onboard + s.delivered, s.nextLog - 1)
       assert.ok(receivingSpace(s) >= 0 && quantity(s.lumber) <= yardLimit && s.demand >= 0)
@@ -185,8 +193,40 @@ for (let trial = 0; trial < 24; trial++) {
   }
 }
 assert.ok(quayDays > 0 && quayDeliveries > kestrelExports && kestrelExports > 0 && branchBuilds === 24)
+// Park Kestrel on the bridge points with logs aboard and Chestnut at Pine.
+// First throw the standard loop, then split every feasible test position
+// along East curve, alternating which end the player starts drawing from.
+let assistedReturns = 0, displacements = 0
+const returns: Target[] = ['rise', ...Array.from({ length: 31 }, (_, i) => ({ edge: 'upper', index: 20 + i }))]
+for (const [i, target] of returns.entries()) {
+  const game = atBrookBridge(), before = game.state
+  assert.equal(game.commit(quayLinks[0]), undefined)
+  const { edit, preview } = i % 2 ? drawTrack(game.revision, 'quay', target) : drawTrack(game.revision, target, 'quay')
+  if (!preview.ok) assert.fail(preview.reason)
+  if (target !== 'rise') { assert.ok(edit.controls); assistedReturns++ }
+  displacements += preview.affected.length
+  assert.equal(game.commit(edit), undefined)
+  edits += 2
+  const choice = game.routes.findIndex(r => r.edges.includes('wharf'))
+  assert.ok(choice >= 0)
+  if (game.choice !== choice) {
+    const change = game.quoteRoute(choice)
+    assert.ok(change.ok)
+    displacements += change.affected.length
+    assert.equal(game.choose(choice), undefined)
+    edits++
+  }
+  assert.deepEqual(game.trains.map(t => t.cargo), before.trains.map(t => t.cargo))
+  assert.deepEqual(game.state.settled, before.settled)
+  assert.equal(game.state.valuation, before.valuation)
+  assert.equal(game.issue, undefined)
+  quayDays++
+  inspect(game, new Set(), 44 + i, 4)
+}
+assert.equal(assistedReturns, 31)
+assert.ok(displacements >= 33)
 assert.ok(longest.traffic < freight.dayTicks)
 assert.ok(longest.supply < freight.supplyTimeout)
-console.log(JSON.stringify({ seed, days, timberDays, industrialDays: days - timberDays, branchBuilds, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
+console.log(JSON.stringify({ seed, days, timberDays, industrialDays: days - timberDays, branchBuilds, assistedReturns, displacements, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
   minBodyClearanceMm: Math.floor(bodywork * 1000), minOpposingClearanceMm: Math.floor(buffers * 1000),
   seconds: Number(((performance.now() - start) / 1000).toFixed(2)) }, null, 2))

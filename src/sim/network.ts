@@ -1,10 +1,10 @@
 import { eastEdge, harbor, obstruction, table } from '../content/table.ts'
-import { type Anchor, type Path, type Point, deflect, dist2, dot, fit, mmLength, pathFrom, point, quantize, sub, unit } from './geometry.ts'
+import { type Anchor, type Path, type Point, compound, cross, deflect, dist2, dot, fit, mmLength, nearSamples, pathFrom, point, quantize, sub, tooTight, unit } from './geometry.ts'
 
 export type Edge = Path & { id: string; a: string; b: string; name: string; fixed: boolean; bend: number; base?: Path }
 export type Plan = { anchors: Anchor[]; edges: Edge[]; serial: number; revision: number; expanded?: boolean }
 export type Target = string | Point | { edge: string; index: number }
-export type Build = { kind: 'build'; from: Target; to: Target; bend: number }
+export type Build = { kind: 'build'; from: Target; to: Target; bend: number; controls?: readonly Point[] }
 export type Edit = Build | { kind: 'reshape'; id: string; bend: number } | { kind: 'remove'; id: string }
 export type Proposal = { ok: true; plan: Plan; edge: Edge } | { ok: false; reason: string; edge?: Edge }
 export type Circuit = Path & { via: number; edges: string[] }
@@ -98,6 +98,8 @@ function attach(plan: Plan, target: Target): Anchor | undefined {
   return node
 }
 
+export const switchThroat = (id: string, both: boolean) => !both && (id === 'bend' || id === 'rise') ? 3700 : 2700
+
 function conflicts(candidate: Edge, other: Edge): string | undefined {
   const aa = candidate.a === other.a, ab = candidate.a === other.b
   const ba = candidate.b === other.a, bb = candidate.b === other.b
@@ -106,14 +108,12 @@ function conflicts(candidate: Edge, other: Edge): string | undefined {
   // branches must clear the other running boards at their widest point.
   // The broad switches at the two eastern tangents fan out more
   // gradually. Each arm is reserved as part of the same single block.
-  const throat = (id: string) => !both && (id === 'bend' || id === 'rise') ? 3700 : 2700
-  const start = throat(candidate.a), end = throat(candidate.b)
+  const start = switchThroat(candidate.a, both), end = switchThroat(candidate.b, both)
   let widest = 0
   const c = candidate.samples
   for (const p of c) {
     let nearest = Infinity
-    for (const q of other.samples) {
-      if (!both && Math.abs(p.x - q.x) > 1180) continue
+    for (const q of nearSamples(other, p)) {
       const d = dist2(p, q)
       nearest = Math.min(nearest, d)
       if (d >= 1120 ** 2) continue
@@ -133,26 +133,24 @@ function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefin
   const delta = sub(b, a)
   for (const endpoint of [a, b]) {
     const dir = point(endpoint.dx, endpoint.dy)
-    if (dot(dir, delta) ** 2 < 0.11 * dot(dir, dir) * dot(delta, delta)) {
+    // A compound curve can turn through 180 degrees between the points.
+    // It joins the surveyed tangents directly instead of using the chord.
+    if (!edge.base && dot(dir, delta) ** 2 < 0.11 * dot(dir, dir) * dot(delta, delta)) {
       return 'The turn is too sharp. Extend along the track first.'
     }
     if (incident(plan, endpoint.id).length >= 3) return 'This junction is full. Start farther along the track.'
   }
   const s = edge.samples
+  const n = Math.max(1, Math.round(525 * (s.length - 1) / edge.length))
   for (let i = 0; i < s.length; i++) {
     const p = s[i]!
     const reason = obstruction(p.x, p.y, plan.expanded)
     if (reason) return reason
-    // Circumradius over a wagon's wheelbase. Quantize the three chord
-    // lengths before comparing twice the triangle area against abc / 2R.
-    const n = Math.max(1, Math.round(525 * (s.length - 1) / edge.length))
-    if (i >= n && i + n < s.length) {
-      const u = sub(p, s[i - n]!), v = sub(s[i + n]!, p)
-      const cross = Math.abs(u.x * v.y - u.y * v.x)
-      const chords = mmLength(p, s[i - n]!) * mmLength(p, s[i + n]!) * mmLength(s[i - n]!, s[i + n]!)
-      if (dot(u, v) <= 0 || chords < 2 * 1830 * cross) {
-        return 'This bend is too tight for the engine. Straighten the curve.'
-      }
+    if (i >= n && i + n < s.length && tooTight(s[i - n]!, p, s[i + n]!)) {
+      return 'This bend is too tight for the engine. Straighten the curve.'
+    }
+    if (edge.base) for (let j = 0; j < i && p.d - s[j]!.d > 1600; j++) {
+      if (dist2(p, s[j]!) < 1120 ** 2) return 'Leave room between the bends of this line.'
     }
   }
   for (const other of plan.edges) {
@@ -161,8 +159,22 @@ function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefin
   }
 }
 
+function copyPlan(current: Plan) {
+  return { ...current, revision: current.revision + 1, edges: [...current.edges], anchors: [...current.anchors] }
+}
+
+// Routing needs the very same tangents, switch throats and two halves
+// of any cut as the eventual command, without changing the live graph.
+export function routingEnds(current: Plan, from: Target, to: Target) {
+  if (typeof from === 'object' && 'edge' in from && typeof to === 'object' && 'edge' in to && from.edge === to.edge) return
+  const plan = copyPlan(current)
+  const a = attach(plan, from), b = attach(plan, to)
+  if (!a || !b || mmLength(a, b) < minLength || incident(plan, a.id).length >= 3 || incident(plan, b.id).length >= 3) return
+  return { plan, a, b }
+}
+
 export function propose(current: Plan, edit: Edit): Proposal {
-  const plan = { ...current, revision: current.revision + 1, edges: [...current.edges], anchors: [...current.anchors] }
+  const plan = copyPlan(current)
   let old: Edge | undefined
   if (edit.kind !== 'build') {
     old = section(plan, edit.id)
@@ -184,15 +196,27 @@ export function propose(current: Plan, edit: Edit): Proposal {
   let a = attach(plan, edit.kind === 'build' ? edit.from : old!.a)
   let b = attach(plan, edit.kind === 'build' ? edit.to : old!.b)
   if (!a || !b) return { ok: false, reason: 'Choose an open end, clear ground or an editable rail.' }
+  const controls = edit.kind === 'build' ? edit.controls : undefined
+  const routed = controls === undefined ? undefined : compound(a, b, controls)
+  if (controls !== undefined && !routed) return { ok: false, reason: 'Choose a smooth, continuous line.' }
   const dir = unit(sub(b, a))
   for (const node of [a, b]) {
-    if (!node.dx && !node.dy) plan.anchors[plan.anchors.indexOf(node)] = { ...node, dx: dir.x, dy: dir.y }
+    const tangent = controls ? sub(node === a ? controls[0]! : controls.at(-1)!, node) : dir
+    const axis = point(node.dx, node.dy)
+    if (controls && (dot(tangent, tangent) < 100 ** 2 || Math.abs(cross(axis, tangent)) * 100 > Math.abs(dot(axis, tangent)))) {
+      return { ok: false, reason: 'Meet the rail along its tangent.' }
+    }
+    if (!node.dx && !node.dy) {
+      const d = controls ? unit(tangent) : dir
+      plan.anchors[plan.anchors.indexOf(node)] = { ...node, dx: d.x, dy: d.y }
+    }
   }
   a = anchor(plan, a.id)
   b = anchor(plan, b.id)
   const serial = plan.serial
-  const base = old?.base ?? harborCurve(a, b)
-  const name = base && !old ? 'East viaduct' : (a.id === 'landing' || b.id === 'landing') ? 'Quay approach' : 'Track ' + serial
+  const base = old?.base ?? routed ?? harborCurve(a, b)
+  const name = base && !old && (a.id === 'quay' || b.id === 'quay') ? 'East viaduct' :
+    (a.id === 'landing' || b.id === 'landing') ? 'Quay approach' : 'Track ' + serial
   const edge: Edge = {
     id: old?.id ?? 's' + plan.serial++, name: old?.name ?? name,
     a: a.id, b: b.id, fixed: false, bend, base,

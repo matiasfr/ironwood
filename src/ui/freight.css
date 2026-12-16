@@ -283,8 +283,12 @@ dialog input[type=range] { touch-action: pan-x }
 /* Bound all three heads independently at 130% so the ticket cannot
    mask the extra receipt button on the second morning. */
 @media (min-width: 1000px) and (min-height: 551px) {
+  .planning-dock:has(.routing) { font-size: min(1em, max(16px, 2vw - 10px)); margin-left: -22px }
   .menus { font-size: min(1em, 16px) }
   .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 632px) }
+  .menus:has([aria-label="Last receipt"]) ~ .objective:not(:has(button)) {
+    max-width: calc(100% - 710px); text-wrap: balance
+  }
   .objective:has(.another) { font-size: min(.95em, 16px) }
 }
 @media (min-width: 1000px) and (max-width: 1200px) and (min-height: 551px) {
@@ -292,10 +296,16 @@ dialog input[type=range] { touch-action: pan-x }
   .menus:has([aria-label="Last receipt"]) ~ .objective { max-width: calc(100% - 548px) }
 }
 @media (min-width: 1000px) and (max-width: 1290px) {
-  .planning-dock, .playback, .edit-dock { font-size: min(1em, 15px) }
+  .planning-dock, .planning-dock:has(.routing), .playback, .edit-dock { font-size: min(1em, 15px) }
   .planning-dock .tool:has(span) { padding-inline: 5px; min-width: 3.85em }
 }
+@media (min-width: 1000px) and (max-width: 1060px) and (min-height: 551px) {
+  .planning-dock:has(.routing) { margin-left: -34px; gap: 1px; padding-inline: 7px }
+  .planning-dock:has(.routing) > i { margin-inline: 2px }
+}
 @media (max-width: 999px), (max-height: 550px) {
+  .dock .routing { min-height: 44px; min-width: 74px; padding: 0 4px; gap: 0 }
+  .routing b { font-size: 12px }
   .brand { display: none }
   .accounts {
     left: var(--left); top: var(--top); border-radius: 9px; font-size: min(1em, 13px);
@@ -356,7 +366,19 @@ dialog input[type=range] { touch-action: pan-x }
   .lever { min-width: 105px; font-size: 14px; padding-right: 7px }
   .clock-time { font-size: .87em }
 }
+@media (max-width: 864px) {
+  .dock.planning-dock:has(.routing) .tool[aria-pressed=true] span { display: none }
+}
+@media (max-width: 735px) {
+  .planning-dock:has(.routing) { margin-left: 0 }
+  .planning-dock .tool.routing { width: 56px; min-width: 56px }
+  .planning-dock .routing b { white-space: normal }
+  .planning-dock .routing svg { display: none }
+  .planning-dock:has(.routing) ~ .lever { width: 52px; min-width: 52px; padding-inline: 4px }
+  .planning-dock:has(.routing) ~ .lever .lever-caption { display: none }
+}
 @media (max-width: 689px) {
+  .edit-dock:has(.routing) { font-size: min(1em, 15px) }
   .accounts { font-size: 12px; min-width: 173px; max-width: 186px; gap: 3px }
   .accounts svg { width: 14px }
   .accounts .worth small, .accounts .cash small { letter-spacing: .025em }
@@ -372,6 +394,12 @@ dialog input[type=range] { touch-action: pan-x }
   .lever-caption { max-width: 64px }
   .lever small { font-size: 8px }
   .camera-toggle { width: 50px }
+}
+/* A wrapped quote extends below the menu into the row of company badges. */
+@media (min-width: 631px) and (max-width: 789px) {
+  .menus:has([aria-label="Last receipt"]) ~ .objective:not(:has(button)) {
+    left: 219px; max-width: calc(100% - 467px)
+  }
 }
 @media (max-width: 630px) {
   .planning-dock, .edit-dock, .playback { margin-left: 0; max-width: calc(100% - 134px); overflow-x: auto }

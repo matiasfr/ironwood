@@ -18,7 +18,7 @@ export const defaults = {
   dispatch: 'Space', normal: 'Digit1', double: 'Digit2', fast: 'Digit3',
   view: 'KeyV', build: 'KeyB', adjust: 'KeyA', remove: 'KeyR', junction: 'KeyJ',
   mill: 'KeyM', orders: 'KeyO', receipt: 'KeyP', catalogue: 'KeyC', badges: 'KeyU',
-  snap: 'KeyN', handle: 'KeyG', network: 'KeyL', settings: 'Comma',
+  snap: 'KeyN', handle: 'KeyG', routing: 'KeyD', network: 'KeyL', settings: 'Comma',
 }
 export type Binding = keyof typeof defaults
 export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt' | 'catalogue' | 'badges'
@@ -27,7 +27,7 @@ export const actionNames: Record<Binding, string> = {
   in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
   double: 'Double speed', fast: 'Fast speed', view: 'Pan', build: 'Lay track', adjust: 'Adjust track',
   remove: 'Remove track', junction: 'Add junction', snap: 'Next snap point', handle: 'Next handle',
-  catalogue: 'Equipment catalogue', badges: 'Company badges',
+  catalogue: 'Equipment catalogue', badges: 'Company badges', routing: 'Toggle auto-route',
   network: 'Find on map', settings: 'Settings', mill: 'Site the sawmill', orders: 'Train orders', receipt: 'Day receipt',
 }
 export const keyName = (code: string) => code.replace(/^Key|^Digit/, '').replace('Equal', '+').replace('Minus', '−').replace('Comma', ',')
@@ -194,6 +194,8 @@ export class Controls {
   // the current angle and only change framing when an edit needs room.
   frameEdit(targets = this.editor.handles().map(h => h.at)) {
     const v = this.view
+    // A river detour can extend well beyond all three handles.
+    if (this.editor.curve?.base) targets = this.editor.curve.samples
     const points = targets.map(p => marker(v, p))
     if (!points.length) return
     const compact = v.height <= 550 || v.width < 1000
@@ -221,6 +223,14 @@ export class Controls {
     if (!this.session.planning) return
     this.world.previewSite = undefined
     this.editor.junction()
+    this.frameEdit()
+  }
+
+  toggleRouting() {
+    if (this.site || !this.session.planning || this.editor.mode !== 'build' || this.editor.route) return
+    this.editor.toggleRouting()
+    this.sound.cue('switch', this.session.company.rebuilt)
+    this.canvas.focus({ preventScroll: true })
     this.frameEdit()
   }
 
@@ -451,10 +461,10 @@ export class Controls {
     const ed = this.editor
     if (ed.pending || !this.session.planning) return
     const trial = this.session.quoteRoute(choice)
-    if (!trial.ok || trial.affected.length) {
+    if (!trial.ok || trial.notice) {
       this.panel = this.selectedPlace = undefined
       ed.clear()
-      if (trial.ok) ed.route = { choice, affected: trial.affected }
+      if (trial.ok) ed.route = { choice, notice: trial.notice! }
       else ed.note = trial.reason
       this.canvas.focus({ preventScroll: true })
     } else {
@@ -729,7 +739,7 @@ export class Controls {
   private move = (e: PointerEvent) => {
     const p = point(e.clientX, e.clientY)
     if (!this.fingers.has(e.pointerId)) {
-      if (this.editor.start && !this.editor.edit) this.editor.hover = this.pick(p, 23)
+      if (this.editor.start && !this.editor.edit) this.editor.aim(this.pick(p, 23))
       return
     }
     if (this.pinch) {
@@ -755,7 +765,7 @@ export class Controls {
     if (g.kind === 'draw') {
       if (!g.moved && ed.start === undefined) ed.begin(g.target)
       const to = this.pick(p, g.radius)
-      ed.prepare({ kind: 'build', from: ed.start ?? g.target, to, bend: 0 })
+      ed.draw(ed.start ?? g.target, to)
     }
     if (g.kind === 'handle') ed.moveHandle(this.pick(p, g.radius), this.at(p))
     g.moved = true
@@ -873,8 +883,8 @@ export class Controls {
         const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
         ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, ed.plan.expanded ? eastEdge : 15500),
           clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
-        ed.hover = ed.cursor
         this.keepVisible(ed.cursor)
+        ed.aim(ed.pick(this.view, marker(this.view, ed.cursor), 14))
       } else {
         this.glide = undefined
         this.view.pan(-dx * 35, -dy * 35)
@@ -899,6 +909,7 @@ export class Controls {
         else ed.snapNext(e.shiftKey ? -1 : 1)
         if (ed.cursor) this.keepVisible(ed.cursor)
       } else if (key === 'handle') ed.nextHandle(e.shiftKey ? -1 : 1)
+      else if (key === 'routing') this.toggleRouting()
       else if (key === 'in' || key === 'out') this.zoom(key === 'in' ? 1.25 : 0.8)
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()

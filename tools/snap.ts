@@ -6,8 +6,10 @@
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
-import { pairedHarbor } from '../tests/e2e/table.ts'
+import { controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
+import { eastReturn, enlarge, lakeEnds } from '../tests/e2e/drawing.ts'
 import { auditNameplates } from '../tests/visual/nameplates.ts'
+import { auditDrawing } from '../tests/visual/drawing.ts'
 import { stopNames } from '../src/content/freight.ts'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
@@ -329,7 +331,48 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
   return shots.map(shot => ({ name: screen + '-' + shot, width, height, dpr: touch ? 2 : 1, touch, run }))
 }
 
+function drawingViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
+  const touch = screen !== 'desktop'
+  const [width, height] = screen === 'phone' ? [640, 360] as const :
+    screen === 'ipad' ? [1210, 748] as const : [1366, 768] as const
+  const name = (shot: string) => screen + '-' + shot + '-130'
+  const run: ViewSpec['run'] = async (page, base, save) => {
+    page.setDefaultTimeout(12000)
+    await page.goto(base)
+    await waitReady(page)
+    await enlarge(page, touch)
+    if (await save(name('routing'))) return
+    const board = controls(page)
+    const tap = (label: string) => board.choose(label, touch)
+    const [a, b] = await lakeEnds(page)
+    if (touch) {
+      await page.touchscreen.tap(...a)
+      await page.touchscreen.tap(...b)
+    } else await board.drag(a, b)
+    if (await save(name('auto-route'))) return
+    await tap('Auto-route')
+    if (await save(name('manual'))) return
+    await tap('Auto-route')
+    await tap('Cancel edit')
+    await board.press('KeyH')
+    await openEasternLeaf(page, { bridge: true, touch })
+    await tap('Connect quay')
+    await board.join(touch)
+    await eastReturn(page, touch)
+    if (await save(name('occupied-track'))) return
+    await tap('Cancel edit')
+    await board.join(touch)
+    await tap('Serve quay')
+    await board.button('Confirm route').waitFor()
+    await save(name('occupied-route'))
+  }
+  return ['routing', 'auto-route', 'manual', 'occupied-track', 'occupied-route'].map(shot => ({
+    name: name(shot), width, height, dpr: touch ? 2 : 1, touch, run,
+  }))
+}
+
 const ALL_VIEWS: ViewSpec[] = [
+  ...drawingViews('desktop'), ...drawingViews('ipad'), ...drawingViews('phone'),
   {
     name: 'ipad-kestrel-wharf', width: 1210, height: 748, dpr: 2, touch: true,
     async run(page, base) {
@@ -529,7 +572,7 @@ try {
   async function photograph(page: Page, index: number, errors: string[]) {
     const spec = specs[index]!
     const plates = await page.evaluate(auditNameplates, stopNames)
-    errors.push(...plates.errors)
+    errors.push(...plates.errors, ...await page.evaluate(auditDrawing))
 
     const dom = await page.evaluate(() => {
       const vw = window.innerWidth, vh = window.innerHeight

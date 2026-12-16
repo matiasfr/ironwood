@@ -2,11 +2,11 @@ import { company, eras, picksPerDay, slotCount, type Pin, type Badge, type Event
 import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
 import { fingerprint } from '../sim/seed.ts'
 import { freight, rulesHash, type EngineId } from '../content/freight.ts'
-import { type Edit, dock, propose } from '../sim/network.ts'
+import { type Edit, dock } from '../sim/network.ts'
 import { type Train, type Railway, type Run, tick, demandLimit, nextDay, startDay } from '../sim/day.ts'
 import { tickMs } from '../sim/motion.ts'
 import { hashRun } from '../sim/replay.ts'
-import { type Revision, type Command, beginPlan, changePlan, routeIssue, quoteTrack } from '../sim/planning.ts'
+import { type Revision, type Command, beginPlan, changePlan, routeIssue, previewTrack } from '../sim/planning.ts'
 import { receipt, type Receipt } from '../sim/receipt.ts'
 
 export type Speed = 1 | 2 | 4
@@ -85,11 +85,7 @@ export class Session {
   }
 
   quote(edit: Edit) {
-    const result = propose(this.plan, edit)
-    if (!result.ok) return result
-    const quote = quoteTrack(this.active, edit, result)
-    if (quote.reason) return { ok: false as const, reason: quote.reason, edge: result.edge }
-    return { ...result, ...quote }
+    return previewTrack(this.active, edit)
   }
 
   quoteRoute(choice: number) {

@@ -23,6 +23,15 @@ export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
   </button>
 }
 
+function Routing({ game }: { game: Controls }) {
+  const auto = game.editor.auto
+  const hint = auto ? 'Switch to a manual curve' : 'Find a path around obstacles'
+  return <button type="button" class="tool routing" aria-label="Auto-route" aria-pressed={auto}
+    title={hint + ' (' + keyName(game.bindings.routing) + ')'} onClick={() => game.toggleRouting()}>
+    <Icon name={auto ? 'bend' : 'build'}/><b>{auto ? 'Auto-route' : 'Manual'}</b>
+  </button>
+}
+
 function Planning({ game }: { game: Controls }) {
   const e = game.editor, s = game.session
   const preview = e.preview
@@ -56,11 +65,14 @@ function Planning({ game }: { game: Controls }) {
     const bend = e.edit.kind !== 'remove' ? e.edit.bend : 0
     return <div class="dock plaque edit-dock">
       <Tool icon="close" label="Cancel edit" run={() => e.cancel()}/>
+      {e.edit.kind === 'build' && <Routing game={game}/>}
       {remove ? <span class="length">{e.curve?.name}{price}</span> : <>
         <Tool icon="previous" label="Nudge left" run={() => { e.nudge(-1); game.frameEdit() }}/>
         <button class="bend" onClick={() => {
           if (e.handle !== 'bend') { e.handle = 'bend'; game.updateUI() }
+          else if (e.edit?.kind === 'build' && e.auto) e.draw(e.edit.from, e.edit.to)
           else if (e.edit && e.edit.kind !== 'remove') e.prepare({ ...e.edit, bend: 0 })
+          game.frameEdit()
         }} title={e.handle === 'bend' ? 'Reset bend' : 'Select bend'}
           aria-label={e.handle === 'bend' ? 'Reset bend' : 'Select bend'}>
           {e.handle === 'bend' ? (bend === 0 ? 'Default' : (bend / 1000).toFixed(1) + ' m') : e.handle === 'from' ? 'Start' : 'Finish'}
@@ -76,6 +88,7 @@ function Planning({ game }: { game: Controls }) {
   return <nav aria-label="Track tools" class="dock plaque planning-dock">
     {(['view', 'build'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
+    {e.mode === 'build' && <Routing game={game}/>}
     <Tool icon="junction" label="Add junction" text="Junction" extra="junction-tool" run={() => game.junction()}/>
     {(['adjust', 'remove'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
@@ -103,15 +116,16 @@ function status(game: Controls) {
     return 'Mill site · ' + money(rate.logs) + ' per log · ' + money(rate.lumber) + ' per bundle'
   }
   if (e.note) return e.note
-  if (e.route) return e.route.affected.join(' · ')
+  if (e.route) return e.route.notice
   if (e.preview && !e.preview.ok) return e.preview.reason
-  if (e.preview?.ok && e.preview.affected.length) return e.preview.affected.join(' · ')
+  if (e.preview?.ok && e.preview.notice) return e.preview.notice
   if (e.edit?.kind === 'remove') return 'Remove this section?'
   if (e.edit && e.handle !== 'bend') return e.handle === 'from' ? 'Move the starting point' : 'Move the end point'
   const rank = rankOf(s.company.badges, 'scenic')
   if (e.curve && rank && scenic({ sights: sightLines(e.curve) })) {
     return 'Both sights · ×' + badges.scenic.ranks[rank - 1]!.value + ' valuation'
   }
+  if (e.edit?.kind === 'build' && e.auto) return 'Route clear · Confirm or adjust'
   if (e.edit) return 'Adjust the bend, then confirm'
   if (e.start !== undefined) return e.isOpen(e.start) ? 'Choose the other track end' : 'Choose the end of your track'
   if (e.mode === 'remove') return 'Select a section to remove'
@@ -253,6 +267,7 @@ export function Interface({ game }: { game: Controls }) {
   const unlocked = game.flourish?.kind === 'complete'
   return <>
     <span id="instructions" class="sr">{keyName(game.bindings.snap)} cycles snap points. Enter selects each end, then confirms.{' '}
+      {keyName(game.bindings.routing)} switches between auto-route and manual drawing.{' '}
       {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape cancels.{' '}
       {keyName(game.bindings.mill)} previews a mill. Use the arrows and Enter to place it.{' '}
       {keyName(game.bindings.orders)} edits train orders. {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
