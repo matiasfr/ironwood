@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "units": "m",
+  "forward": "+X",
+  "up": "+Z",
+  "rowZero": "+Y",
+  "origin": "midpoint of driving wheel contacts for stock, centre of the footprint at ground level otherwise",
+  "rollingStock": {
+    "sovereign": {
+      "id": "sovereign",
+      "sourceOriginX": 0,
+      "sourceDuration": 1.2,
+      "wheelRadius": 0.3,
+      "axles": [
+        -0.38,
+        0.38
+      ],
+      "bounds": [
+        [
+          -1.1,
+          -0.515,
+          0.0
+        ],
+        [
+          1.4,
+          0.515,
+          1.83
+        ]
+      ],
+      "rear": [
+        -1.1,
+        0,
+        0.28
+      ],
+      "front": [
+        1.4,
+        0,
+        0.28
+      ],
+      "lamp": [
+        1.17,
+        0.0,
+        1.385
+      ],
+      "chimney": [
+        0.9,
+        0,
+        1.83
+      ]
+    },
+    "coach": {
+      "id": "coach",
+      "sourceOriginX": 0,
+      "wheelRadius": 0.18,
+      "axles": [
+        -0.53,
+        0.53
+      ],
+      "bounds": [
+        [
+          -0.94,
+          -0.5,
+          0.0
+        ],
+        [
+          0.94,
+          0.5,
+          1.485
+        ]
+      ],
+      "rear": [
+        -0.94,
+        0,
+        0.26
+      ],
+      "front": [
+        0.94,
+        0,
+        0.26
+      ]
+    }
+  },
+  "models": {
+    "sovereign": {
+      "kind": "engine",
+      "sources": [
+        "art/golden/sovereign.sculta"
+      ],
+      "texelsPerMetre": 26,
+      "bounds": [
+        [
+          -1.1,
+          -0.515,
+          0.0
+        ],
+        [
+          1.4,
+          0.515,
+          1.83
+        ]
+      ],
+      "sizeMetres": [
+        2.5,
+        1.03,
+        1.83
+      ],
+      "cell": [
+        68,
+        30
+      ],
+      "layers": 48,
+      "emptyLayers": [],
+      "pivot": [
+        30.1,
+        15.0,
+        0
+      ],
+      "texels": 36657,
+      "islands": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "parts": 43,
+      "poses": 12,
+      "clip": "drive",
+      "clipFrames": 37,
+      "links": 43,
+      "joints": 42,
+      "closedLoops": 2,
+      "loopResidualMetres": 1.4754240374308202e-08,
+      "seamResidualMetres": 1.6822819158268665e-06,
+      "contactsMetres": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "contactRangeMillimetres": [
+        0.0,
+        0.0
+      ],
+      "quarterTurnRimHeight": 0.55,
+      "movingMaterials": [
+        "bright",
+        "steel",
+        "truck_crimson",
+        "wheel_crimson"
+      ],
+      "carryingAxles": [
+        -0.86,
+        1.04
+      ],
+      "carryingWheelRadius": 0.15,
+      "crankRadius": 0.11,
+      "mainRodLength": 0.33,
+      "rodSweep": [
+        [
+          -0.532,
+          -0.467,
+          0.148
+        ],
+        [
+          1.115,
+          0.467,
+          0.452
+        ]
+      ]
+    },
+    "coach": {
+      "kind": "vehicle",
+      "sources": [
+        "art/wagon.sculta",
+        "art/golden/coach.sculta"
+      ],
+      "texelsPerMetre": 26,
+      "bounds": [
+        [
+          -0.94,
+          -0.5,
+          0.0
+        ],
+        [
+          0.94,
+          0.5,
+          1.485
+        ]
+      ],
+      "sizeMetres": [
+        1.88,
+        1.0,
+        1.485
+      ],
+      "cell": [
+        52,
+        30
+      ],
+      "layers": 39,
+      "emptyLayers": [],
+      "pivot": [
+        26.0,
+        15.0,
+        0
+      ],
+      "texels": 28984,
+      "islands": [
+        1
+      ],
+      "parts": 20,
+      "envelope": {
+        "reference": "art/van.sculta and art/open.sculta",
+        "bounds": [
+          [
+            -0.94,
+            -0.51,
+            0
+          ],
+          [
+            0.94,
+            0.51,
+            1.6
+          ]
+        ]
+      }
+    },
+    "millwork": {
+      "kind": "cargo",
+      "sources": [
+        "art/golden/millwork.sculta"
+      ],
+      "texelsPerMetre": 26,
+      "bounds": [
+        [
+          -0.715,
+          -0.3695,
+          0.0
+        ],
+        [
+          0.715,
+          0.3695,
+          0.56
+        ]
+      ],
+      "sizeMetres": [
+        1.43,
+        0.739,
+        0.56
+      ],
+      "cell": [
+        42,
+        24
+      ],
+      "layers": 15,
+      "emptyLayers": [],
+      "pivot": [
+        21.0,
+        12.0,
+        0
+      ],
+      "texels": 9824,
+      "islands": [
+        1
+      ],
+      "parts": 5,
+      "envelope": {
+        "reference": "art/freight/lumber.sculta",
+        "bounds": [
+          [
+            -0.715,
+            -0.3695,
+            0
+          ],
+          [
+            0.715,
+            0.3695,
+            0.663
+          ]
+        ]
+      }
+    },
+    "joinery": {
+      "kind": "building",
+      "sources": [
+        "art/golden/joinery.sculta"
+      ],
+      "texelsPerMetre": 20,
+      "bounds": [
+        [
+          -1.715,
+          -1.02,
+          0.0
+        ],
+        [
+          1.715,
+          1.02,
+          3.095
+        ]
+      ],
+      "sizeMetres": [
+        3.43,
+        2.04,
+        3.095
+      ],
+      "cell": [
+        72,
+        44
+      ],
+      "layers": 62,
+      "emptyLayers": [],
+      "pivot": [
+        36.0,
+        22.0,
+        0
+      ],
+      "texels": 79140,
+      "islands": [
+        1
+      ],
+      "parts": 28,
+      "envelope": {
+        "reference": "art/freight/mill.sculta",
+        "bounds": [
+          [
+            -1.77,
+            -1.0615,
+            0
+          ],
+          [
+            1.77,
+            1.0615,
+            3.34
+          ]
+        ]
+      }
+    },
+    "pavilion": {
+      "kind": "building",
+      "sources": [
+        "art/golden/pavilion.sculta"
+      ],
+      "texelsPerMetre": 20,
+      "bounds": [
+        [
+          -2.0,
+          -1.2,
+          0.0
+        ],
+        [
+          2.0,
+          1.2,
+          3.17
+        ]
+      ],
+      "sizeMetres": [
+        4.0,
+        2.4,
+        3.17
+      ],
+      "cell": [
+        84,
+        52
+      ],
+      "layers": 64,
+      "emptyLayers": [
+        63
+      ],
+      "pivot": [
+        42.0,
+        26.0,
+        0
+      ],
+      "texels": 65918,
+      "islands": [
+        1
+      ],
+      "parts": 28,
+      "envelope": {
+        "reference": "art/station.sculta, widened to a 4.0 x 2.4 m plot",
+        "bounds": [
+          [
+            -2.0,
+            -1.42,
+            0
+          ],
+          [
+            2.0,
+            1.42,
+            3.34
+          ]
+        ]
+      }
+    }
+  },
+  "studio": {
+    "source": "art/golden/studio.jolt",
+    "size": [
+      1280,
+      720
+    ],
+    "strict": "PASS",
+    "imports": [
+      "pavilion",
+      "joinery",
+      "express",
+      "coach",
+      "millwork"
+    ]
+  },
+  "sources": {
+    "coach.sculta": "2ffc33a211fb819e43fbc25244aa76749edacbd2c61054bbc00c04d447f0b57f",
+    "joinery.sculta": "b99c84ec072c7ebfad0eb006deca951b75b0ef2acf98c6ec21b9381c9adc8f18",
+    "millwork.sculta": "e7e7b1c4c755f67bcaf8e9d1bc58faaed777d8ca3b0fe8adc99f98afa6bd9f97",
+    "pavilion.sculta": "e013b967a0d448d0803ddfcc53d933d2e160061e5c7435a329b3809b257374e1",
+    "sovereign.bd": "8238417f92a521383dfc07fd33ccf5e8081c47999ed6114a6a21a5742914a07c",
+    "sovereign.sculta": "c302e045843b26c32d271101f2e7ab3dd77e4a4d89f4b3057af32fb9f5cf3675",
+    "studio.jolt": "21ff9f4072cd78ef7cbc583872d9db0fb2b1b004e29c6449460ed9c9e90b4d5d",
+    "wagon.sculta": "2675c25c12427fc7bb90f9a9faa278d0a29a261db06e2d8976bb191340eb95ec"
+  }
+}
