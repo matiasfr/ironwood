@@ -8,6 +8,9 @@ import { wheels } from '../src/sim/motion.ts'
 import { score } from '../src/render/cues.ts'
 import emblems from '../art/icons/provenance.json'
 import packed from '../assets/baked/engine.json'
+import golden from '../assets/baked/golden.json'
+import stockSpec from '../art/rolling-stock.json'
+import metrics from '../art/golden/metrics.json'
 import freight from '../assets/baked/freight.json'
 import life from '../assets/baked/station-life.json'
 import stock from '../assets/baked/railway.json'
@@ -83,12 +86,12 @@ describe('The baked stacks can ship without authoring tools', () => {
     expect(html).toContain('name="apple-mobile-web-app-capable" content="yes"')
   })
 
-  it('matches all seven shipped PNGs and confines every rectangle to its page', () => {
-    expect(Object.keys(provenance.pages)).toHaveLength(7)
+  it('matches all eight shipped PNGs and confines every rectangle to its page', () => {
+    expect(Object.keys(provenance.pages)).toHaveLength(8)
     for (const [name, hash] of Object.entries(provenance.pages)) {
       const bytes = readFileSync(new URL('../assets/baked/' + name, import.meta.url))
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash)
-      const page = [packed, stock, decor, terrain, freight, life].find(p => name === p.id + '.png')
+      const page = [packed, stock, decor, terrain, freight, golden, life].find(p => name === p.id + '.png')
       if (!page) { expect(name).toBe('walnut.png'); continue }
       expect(page.version).toBe(1)
       expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(page.size)
@@ -116,8 +119,8 @@ describe('The baked stacks can ship without authoring tools', () => {
   })
 
   it('pins the freight tools, sources, and the checked-in slicing and paint passes', () => {
-    expect(Object.keys(provenance.sources)).toHaveLength(21)
-    expect(Object.keys(provenance.glb)).toHaveLength(20)
+    expect(Object.keys(provenance.sources)).toHaveLength(28)
+    expect(Object.keys(provenance.glb)).toHaveLength(26)
     for (const [path, digest] of Object.entries({
       'tools/glb_to_slices.py': provenance.slicer, 'tools/finish.py': provenance.corrections,
       'tools/bake_table.py': provenance.baker, 'art/rolling-stock.json': provenance.metadata,
@@ -149,6 +152,36 @@ describe('The baked stacks can ship without authoring tools', () => {
       const path = read('art/icons/svg/' + id + '.svg').match(/<path d="([^"]+)"/)?.[1] ?? ''
       expect(digest(path), id).toBe(hash)
       expect(generated).toContain(id + ": '" + path + "'")
+    }
+  })
+
+  it('reproduces the Golden Age graph, atlas, axles and measured pivots', () => {
+    const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+    const source = (path: string) => read('art/' + path).replace(/\n\s*\|/g, ' |')
+    for (const id of ['sovereign', 'coach', 'millwork', 'joinery', 'pavilion', 'express', 'golden_studio'] as const) {
+      const file = id === 'express' ? 'sovereign.bd' : id === 'golden_studio' ? 'studio.jolt' : id + '.sculta'
+      const code = (id === 'coach' ? source('wagon.sculta') + '\n' : '') +
+        source('golden/' + file).replace('"sovereign.glb"', '"$' + '{sovereign:file}"')
+      expect(digest(code), id).toBe(provenance.sources[id])
+    }
+    expect(provenance.pages['golden.png']).toBe('ed37471e8191c52a49026648e2cac216f3bf9ea114aa51c91570b00231377f7f')
+    expect(digest(read('assets/baked/golden.json'))).toBe('abea4804beba8f0a06c6dab8d8a3958c9fbad41e03ca5cb05603d7c4a5f6c22a')
+    expect(golden.size[0]! * golden.size[1]! * 4).toBe(4366336)
+    expect(golden.vehicle).toEqual(stockSpec.sovereign)
+    expect(golden.coach).toEqual(stockSpec.coach)
+    expect({ sovereign: golden.vehicle, coach: golden.coach }).toEqual(metrics.rollingStock)
+    const frames = golden.poses.map(i => golden.models[String(i) as '0'])
+    expect(new Set(frames.map(frame => JSON.stringify(frame.layers))).size).toBe(12)
+    for (const [key, model] of Object.entries(golden.models)) {
+      const spec = metrics.models[(Number.isNaN(+key) ? key : 'sovereign') as keyof typeof metrics.models]
+      expect([model.width, model.height], key).toEqual(spec.cell)
+      expect(model.pivot).toEqual(spec.pivot)
+      expect(model.pitch).toBe(1 / spec.texelsPerMetre)
+      expect(model.layers).toHaveLength(spec.layers)
+    }
+    for (let i = 0; i < 36; ++i) {
+      expect(wheels((i + .5) * Math.PI * 600 / 12, golden.vehicle.wheelRadius * 1000)).toBe(i % 12)
     }
   })
 

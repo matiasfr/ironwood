@@ -245,6 +245,28 @@ def main():
                    rebuild=METADATA["monarch"])
         _record_page(page_cache, "freight", freight_key, freight_files)
 
+    golden = {"pavilion": 20, "joinery": 20, "coach": 26, "millwork": 26}
+    golden_key = _page_key(([digest(models[k]) for k in ["express", *golden]], golden, SLICER,
+                            baker_hash, stock_hash, *env))
+    golden_files = ("golden.png", "golden.json")
+    if not args.verify and _page_hit(page_cache, "golden", golden_key, golden_files):
+        print("Pack golden: cached")
+    else:
+        express = Page()
+        frames = bake_model("sovereign", models["express"], 26, 12, args.verify)
+        assert len({pose.tobytes() for pose in frames}) == len(frames)
+        for name, scale in golden.items():
+            layers = bake_model(name, models[name], scale, force=args.verify)[0]
+            express.add(name, layers, scale)
+            build_check_sheet(layers, CACHE / (name + "-angles.png"))
+        # A 0.15 m longer nose shifts the bounds centre ahead of the driving axles.
+        for i, layers in enumerate(frames):
+            express.add(str(i), layers, 26, pivot=[30.1, 15, 0])
+        build_check_sheet(frames[0], CACHE / "sovereign-angles.png")
+        express.save("golden", coordinates=COORDS, vehicle=METADATA["sovereign"], coach=METADATA["coach"],
+                     poses=list(range(len(frames))))
+        _record_page(page_cache, "golden", golden_key, golden_files)
+
     landscape_key = _page_key((landscape_hash, props_hash, baker_hash, *env))
     landscape_files = ("terrain.png", "terrain.json", "walnut.png", "decor.png", "decor.json")
     if not args.verify and _page_hit(page_cache, "landscape", landscape_key, landscape_files):
@@ -258,7 +280,8 @@ def main():
               "pillow": PIL.__version__, "slicer": SLICER, "corrections": finish_hash,
               "metadata": stock_hash, "landscape": landscape_hash,
               "props": props_hash, "baker": baker_hash,
-              "texelsPerMetre": {"engine": 26, "kestrel": 26, "monarch": 26, "wagons": 26, "station": 20, "meadow": 16, **freight},
+              "texelsPerMetre": {"engine": 26, "kestrel": 26, "monarch": 26, "wagons": 26, "station": 20, "meadow": 16,
+                                 "sovereign": 26, **freight, **golden},
               "pages": {p.name: digest(p) for p in sorted(OUTPUT.glob("*.png"))}}
     prov_path = OUTPUT / "provenance.json"
     prov_text = json.dumps(record, indent=2) + "\n"

@@ -322,3 +322,61 @@ icon = handle | union(chalice) | union(rect(12, 3, r=0.7, at=(6, 19.5))) | diff(
 // @icon quay
 boat = polyline([(1, 13), (23, 13), (19, 19), (5, 19)], closed=true) | union(rect(15, 5.6, at=(4.5, 8.5))) | union(rect(4, 7.5, at=(8, 2.2))) | hide();
 icon = boat | diff(rect(3, 2.2, at=(7, 10.3))) | diff(rect(3, 2.2, at=(14, 10.3))) | union(rect(21, 2, r=0.9, at=(1.5, 20.4))) | show() | fill("$ink") | no_stroke();
+
+// @icon works
+stacks = rect(3, 12, at=(3, 2.2)) | union(rect(3, 9, at=(8, 5.2))) | hide();
+roof = polyline([(1.3, 11), (12, 11), (16.5, 7), (16.5, 11), (22.7, 6.4), (22.7, 22), (1.3, 22)], closed=true) | hide();
+icon = stacks | union(roof) | diff(rect(3.2, 4.4, at=(4, 14.8))) | diff(rect(3.2, 4.4, at=(10.4, 14.8))) | diff(rect(3.2, 4.4, at=(16.8, 14.8))) | show() | fill("$ink") | no_stroke();
+
+// @icon joinery
+gable = polyline([(1, 9.8), (12, 1.3), (23, 9.8), (23, 11), (1, 11)], closed=true) | diff(circle(1.7, at=(12, 7.2))) | hide();
+shed = rect(18.6, 9.6, at=(2.7, 12.4)) | diff(rect(5.4, 7.6, at=(9.3, 14.4))) | diff(rect(2.4, 3.8, at=(4.7, 14.4))) | diff(rect(2.4, 3.8, at=(16.9, 14.4))) | hide();
+icon = shed | union(gable) | show() | fill("$ink") | no_stroke();
+
+// @icon millwork
+frame = rect(21.6, 16.8, r=0.7, at=(1.2, 3.6)) | diff(rect(16.8, 12, at=(3.6, 6))) | hide();
+inlay = polyline([(3, 12), (12, 5), (21, 12), (12, 19)], closed=true) | diff(polyline([(7.4, 12), (12, 8.4), (16.6, 12), (12, 15.6)], closed=true)) | hide();
+icon = frame | union(inlay) | union(circle(1.35, at=(12, 12))) | show() | fill("$ink") | no_stroke();
+
+// @icon pavilion
+dome = circle(6.4, at=(12, 10.2)) | union(rect(2, 4, at=(11, 1.2))) | union(rect(21, 2.3, r=0.6, at=(1.5, 9))) | diff(rect(18, 8, at=(3, 11.3))) | diff(circle(1.7, at=(12, 7.5))) | hide();
+pillars = rect(2.4, 8.6, at=(3.2, 10.8)) | union(rect(2.4, 8.6, at=(8.2, 10.8))) | union(rect(2.4, 8.6, at=(13.4, 10.8))) | union(rect(2.4, 8.6, at=(18.4, 10.8))) | hide();
+icon = dome | union(pillars) | union(rect(21, 2.8, r=0.5, at=(1.5, 19))) | show() | fill("$ink") | no_stroke();
+
+// @icon coach
+carriage = rect(21, 11, r=1, at=(1.5, 5.7)) | union(rect(14, 3, r=0.6, at=(5, 3.1))) | hide();
+panes = rect(2.8, 4.6, at=(3.6, 8)) | union(rect(2.8, 4.6, at=(8.2, 8))) | union(rect(2.8, 4.6, at=(13, 8))) | union(rect(2.8, 4.6, at=(17.6, 8))) | hide();
+bogie = circle(2.4, at=(5.1, 19.7)) | union(circle(2.4, at=(18.9, 19.7))) | hide();
+icon = carriage | diff(panes) | union(bogie) | show() | fill("$ink") | no_stroke();
+
+// @icon passengers
+hats = circle(3.6, at=(8.6, 7.2)) | union(rect(10.6, 1.7, at=(3.3, 4.5))) | union(rect(6, 3.6, at=(5.6, 1.8))) | union(circle(3.2, at=(17.2, 8))) | hide();
+party = rect(14, 10, r=4.6, at=(1.6, 12.2)) | union(rect(14, 5, at=(1.6, 17.2))) | diff(polyline([(5.9, 11.8), (11.3, 11.8), (8.6, 17.8)], closed=true)) | hide();
+icon = hats | union(party) | union(rect(5.2, 9, r=2.1, at=(17.2, 13.2))) | show() | fill("$ink") | no_stroke();
+
+// @icon sovereign
+boiler = rect(20.6, 6.3, r=1, at=(1.2, 8.8)) | union(rect(7, 9, at=(1.2, 4))) | union(rect(3.2, 5.8, at=(16.6, 4.2))) | union(circle(2, at=(12, 8.4))) | diff(rect(3, 3.6, at=(3.2, 6))) | hide();
+drivers = circle(3.2, at=(6.4, 19)) | union(circle(3.2, at=(13.6, 19))) | union(circle(2, at=(20.1, 20.2))) | diff(circle(1.1, at=(6.4, 19))) | diff(circle(1.1, at=(13.6, 19))) | hide();
+icon = boiler | union(drivers) | union(rect(8.4, 1.8, at=(0.7, 2.6))) | union(rect(5, 1.8, at=(15.7, 2.9))) | show() | fill("$ink") | no_stroke();
+
+// @icon excursion
+sun = circle(6.1, at=(12, 9)) | diff(circle(3, at=(12, 9))) | hide();
+wings = polyline([(1, 4.7), (4.6, 6.1), (4.6, 11.3), (1, 8.4)], closed=true) | union(polyline([(23, 4.7), (19.4, 6.1), (19.4, 11.3), (23, 8.4)], closed=true)) | hide();
+lake = polyline([(1.6, 17), (6.8, 15.5), (12, 17.4), (17.2, 15.5), (22.4, 17), (22.4, 20), (17.2, 18.5), (12, 20.5), (6.8, 18.5), (1.6, 20)], closed=true) | hide();
+icon = sun | union(wings) | union(lake) | show() | fill("$ink") | no_stroke();
+
+// @icon joiner
+plane = polyline([(1.2, 12.2), (22.8, 12.2), (20, 18), (4, 18)], closed=true) | union(circle(2.5, at=(18.4, 10.8))) | union(rect(4, 10, at=(4, 3))) | union(rect(7, 2.5, r=1, at=(1.5, 2.6))) | hide();
+iron = polyline([(9.6, 5.1), (12.6, 4), (15.6, 13), (12, 13)], closed=true) | hide();
+icon = plane | union(iron) | union(rect(21.6, 2, at=(1.2, 19.7))) | show() | fill("$ink") | no_stroke();
+
+// @icon comfort
+seat = rect(12, 11.8, r=3, at=(6, 1.6)) | diff(polyline([(12, 4), (14.2, 7.4), (12, 10.8), (9.8, 7.4)], closed=true)) | hide();
+arms = rect(3.8, 10, r=1.8, at=(1, 9)) | union(rect(3.8, 10, r=1.8, at=(19.2, 9))) | union(rect(18, 4, at=(3, 15))) | hide();
+icon = seat | union(arms) | union(rect(2.8, 4, at=(4, 18))) | union(rect(2.8, 4, at=(17.2, 18))) | show() | fill("$ink") | no_stroke();
+
+// @icon timetable
+case = circle(8.7, at=(14, 12)) | diff(circle(6.4, at=(14, 12))) | hide();
+needles = slot((14, 8), (14, 12), w=2.1) | union(slot((14, 12), (17.6, 14), w=2.1)) | hide();
+speed = rect(7.1, 2.4, at=(1, 4)) | union(rect(3.4, 2.4, at=(0.7, 10.8))) | union(rect(7.1, 2.4, at=(1, 17.6))) | hide();
+icon = case | union(needles) | union(speed) | show() | fill("$ink") | no_stroke();

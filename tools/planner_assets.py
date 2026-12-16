@@ -46,6 +46,7 @@ def products():
     wagon = source(ART / "wagon.sculta")
     timber = ART / "freight"
     industrial = ART / "industrial"
+    golden = ART / "golden"
     return {
         "engine": cad("engine", source(PROTOTYPE / "train.sculta")),
         "wheels": {"engine": "bonedry", "kind": "animation", "requires": {"engine": "assembly"},
@@ -63,6 +64,13 @@ def products():
         "rebuild": {"engine": "bonedry", "kind": "animation", "requires": {"monarch": "assembly"},
                     "code": source(industrial / "monarch.bd").replace('"monarch.glb"', '"${monarch:file}"'),
                     "output": {"file": "monarch_anim.glb", "preview": "monarch_cycle.png"}, "png_size": [1280, 480]},
+        **{k: cad(k, source(golden / (k + ".sculta"))) for k in ("sovereign", "millwork", "joinery", "pavilion")},
+        "coach": cad("coach", wagon + "\n" + source(golden / "coach.sculta")),
+        "express": {"engine": "bonedry", "kind": "animation", "requires": {"sovereign": "assembly"},
+                    "code": source(golden / "sovereign.bd").replace('"sovereign.glb"', '"${sovereign:file}"'),
+                    "output": {"file": "sovereign_anim.glb", "preview": "sovereign_cycle.png"}, "png_size": [1280, 480]},
+        "golden_studio": {"engine": "jolteon", "code": source(golden / "studio.jolt"),
+                          "output": "golden_studio.png", "png_size": [1280, 720]},
         "pine": {"engine": "rootcause", "code": source(timber / "pine.rc"), "output": "pine.glb"},
         "outcrop": {"engine": "rootcause", "code": source(timber / "outcrop.rc"), "output": "outcrop.glb"},
         "stone": {"engine": "hullyeah", "code": source(timber / "stone.hull"), "output": "stone.glb"},
@@ -90,9 +98,9 @@ def restore_cache(gateway, file):
 
 def save_cache(gateway, file):
     # The one private detail of Planner 0.2.2 used by the disk adapter. Never
-    # unpickle objects. Preserve at most 32 recent revisions of the small graph.
+    # unpickle objects. Preserve at most 64 recent revisions of the small graph.
     entries = gateway.product_state[2]._entries
-    records = [(name, key, rec.result) for (name, key), rec in list(entries.items())[-32:]]
+    records = [(name, key, rec.result) for (name, key), rec in list(entries.items())[-64:]]
     tmp = file.with_suffix(".tmp")
     tmp.write_text(json.dumps({"versions": VERSIONS, "records": records}, indent=2), encoding="utf-8")
     tmp.replace(file)
