@@ -37,7 +37,7 @@ function App() {
     {game ? <Interface game={game}/> :
       <section class="loading plaque" role="status">
         {error || 'Setting up the railway…'}
-        {error && saves && <ExportButton saves={saves}/>}
+        {error && saves && <ExportButton saves={saves} original={saves.protectedSave}/>}
         {error && <button class="choice" onClick={() => location.reload()}>Try again</button>}
       </section>}
   </main>

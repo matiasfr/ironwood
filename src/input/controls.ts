@@ -418,6 +418,7 @@ export class Controls {
   }
 
   closeRoom() {
+    if (this.saves.replacing) return
     this.room = undefined
     this.updateUI()
     requestAnimationFrame(() => {

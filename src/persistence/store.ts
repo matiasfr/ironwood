@@ -124,12 +124,12 @@ function envelopeAt(rows: Rows, slot: Slot): Envelope {
   return { schema, build, rules, contentHash, campaign, profile, recovery, checksum }
 }
 
-function checked(rows: Rows, pointer: Pointer): Envelope {
+function checked(rows: Rows, pointer: Pointer, departureOnly = false): Envelope {
   const data = envelopeAt(rows, pointer.slot)
   if (data.checksum !== pointer.checksum || data.campaign.runId !== pointer.runId ||
       data.campaign.journal.edits.length !== pointer.decision || !!data.recovery.pending !== pointer.receipt ||
-      !!data.recovery.cursor !== !!pointer.cursor) throw new Error('Invalid save pointer.')
-  if (pointer.cursor) {
+      (!departureOnly && !!data.recovery.cursor !== !!pointer.cursor)) throw new Error('Invalid save pointer.')
+  if (!departureOnly && pointer.cursor) {
     const cursor = cursorSchema.parse(pointer.cursor)
     if (pointer.cursorCheck !== stamp(data.checksum, cursor)) throw new Error('Damaged dispatch cursor.')
   }
@@ -154,7 +154,29 @@ export class SaveStore {
       return { version: versionOf(head), game: readGame(rows, head.current), hasBackup: head.hasBackup }
     } catch (error) {
       // An older tab must never overwrite a newer rules pack.
-      if (error instanceof IncompatibleSave || !head.previous) throw error
+      if (error instanceof IncompatibleSave) throw error
+      // The fast cursor is deliberately outside the immutable departure's
+      // seal. Damage to this one field should cost progress, never a watch.
+      let departure: { cursor: Cursor; game: Restored } | undefined
+      try {
+        const data = checked(rows, head.current, true)
+        if (data.recovery.cursor) departure = { cursor: data.recovery.cursor, game: restore(data) }
+      } catch (problem) {
+        if (problem instanceof IncompatibleSave) throw problem
+      }
+      if (departure) {
+        const { cursor, game } = departure
+        const version = await this.driver.transaction(['head'], 'readwrite', (latest, put) => {
+          const { current } = verifyVersion(latest, versionOf(head))
+          if (!current || current.checksum !== head.current.checksum) throw new StaleSave()
+          const next = { ...head, generation: head.generation + 1,
+            current: { ...current, cursor, cursorCheck: stamp(current.checksum, cursor) } }
+          put('head', next)
+          return versionOf(next)
+        })
+        return { version, game, fallback: true, hasBackup: head.hasBackup }
+      }
+      if (!head.previous) throw error
       return { version: versionOf(head, head.previous), game: readGame(rows, head.previous),
         fallback: true, hasBackup: head.hasBackup }
     }

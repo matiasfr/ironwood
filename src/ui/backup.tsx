@@ -115,7 +115,7 @@ export function Backups({ game }: { game: Controls }) {
     </> : <>
       <p>Keep a portable copy of your campaign and collection. Clearing browser data can erase local saves.</p>
       <div class="room-actions">
-        <ExportButton saves={saves}/>
+        {!saves.error && <ExportButton saves={saves}/>}
         <button class="choice" disabled={busy || !!saves.error} onClick={() => input.current?.click()}>
           <Icon name="lift" size={18}/>Import JSON
         </button>

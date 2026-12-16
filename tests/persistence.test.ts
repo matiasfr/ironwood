@@ -159,6 +159,38 @@ describe('Native save transaction contract with headless rows', () => {
     expect((await store.load()).game!.session.state).toEqual(original)
   })
 
+  it('falls back to a sealed departure after cursor damage and resumes saving with a fresh generation', async () => {
+    const { driver, manager, store, session: s } = await open()
+    await dispatch(manager)
+    until(s, 160)
+    await manager.settled()
+    const head = driver.rows.get('head') as { current: { cursorCheck: string } }
+    head.current.cursorCheck = 'broken'
+    const restored = await SaveManager.open(store)
+    expect(restored.fallback).toBe(true)
+    expect(restored.session.phase).toBe('paused')
+    expect(restored.session.ticks).toBe(0)
+    expect(restored.session.rewinds).toBe(2)
+    expect(restored.version.generation).toBeGreaterThan(manager.version.generation)
+    restored.session.resume()
+    until(restored.session, 80)
+    await restored.settled()
+    expect((await store.load()).game!.session.ticks).toBe(80)
+    expect(restored.error).toBe('')
+  })
+
+  it('serializes a replacement against queued choices and ignores a second overlapping launch', async () => {
+    const { manager, store, session: s } = await open()
+    s.commit({ kind: 'wagon', buy: true })
+    const first = manager.launch(classic, 14)
+    const other = manager.launch(firstVisit, 72)
+    expect(await Promise.all([first, other])).toEqual([true, false])
+    expect(manager.error).toBe('')
+    expect(manager.pending).toBe(0)
+    expect((await store.load()).game!.session.seed).toBe(14)
+    expect(manager.session.seed).toBe(14)
+  })
+
   it('keeps the last committed state on failure, blocks movement and can retry the departure', async () => {
     const { driver, store, manager, session: s } = await open()
     const previous = structuredClone(driver.rows)
@@ -181,6 +213,41 @@ describe('Native save transaction contract with headless rows', () => {
     expect((await store.load()).game!.session.ticks).toBe(0)
     await manager.retry()
     expect((await store.load()).game!.session.ticks).toBe(40)
+  })
+
+  it('remembers playback speed between periodic writes and keeps the pre-dispatch speed after rewind', async () => {
+    const { manager, session: s, store } = await open()
+    s.setSpeed(2)
+    await dispatch(manager)
+    until(s, 7)
+    s.setSpeed(4)
+    await manager.settled()
+    const next = await SaveManager.open(store)
+    expect([next.session.speed, next.session.ticks]).toEqual([4, 7])
+    next.session.resume()
+    until(next.session, 880)
+    expect(next.session.rewind()).toBe(true)
+    await next.settled()
+    const restored = await store.load()
+    expect(restored.game!.session.speed).toBe(2)
+  })
+
+  it('allows offline experimentation without replacing the on-disk campaign or its profile', async () => {
+    const { driver, manager, session: s, store } = await open()
+    vi.spyOn(driver, 'transaction').mockRejectedValueOnce(new DOMException('Unavailable', 'NotAllowedError'))
+    s.commit({ kind: 'wagon', buy: true })
+    await manager.settled()
+    expect(manager.error).toBeTruthy()
+    manager.playOffline()
+    expect(await manager.launch({ companyId: 'crown', difficulty: 'sandbox' }, 17)).toBe(true)
+    setup(manager.session)
+    expect(manager.session.dispatch()).toBe(true)
+    until(manager.session, 40)
+    expect(importJSON(manager.export()).session.ticks).toBe(40)
+    expect((await store.load()).game!.session.seed).toBe(1830)
+    await manager.retry()
+    expect(manager.error).toBe('')
+    expect((await store.load()).game!.session.seed).toBe(17)
   })
 
   it('does not expose partial rows if a multi-key write aborts', async () => {
@@ -206,6 +273,10 @@ describe('Portable backups and Hobby Room', () => {
     expect(importJSON(json).session.paper).toEqual(s.paper)
     expect(() => importJSON('{')).toThrow(/JSON/)
     expect(() => importJSON(' '.repeat(maxBytes + 1))).toThrow(/limit/)
+    const long = structuredClone(valid)
+    long.campaign.journal.edits = Array(12001).fill({ kind: 'undo' })
+    expect(() => exportJSON(long)).toThrow(/12,000/)
+    expect(() => importJSON(JSON.stringify(long))).toThrow(/12,000/)
     expect(() => importJSON(json.replace('ironwood-', 'other-'))).toThrow(/checksum/)
     for (const key of ['build', 'schema', 'rules', 'contentHash']) {
       const { checksum, ...body } = valid

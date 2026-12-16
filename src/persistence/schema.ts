@@ -10,6 +10,7 @@ import type { Receipt } from '../sim/receipt.ts'
 import { profileSchema, runIdSchema, type Profile } from './profile.ts'
 
 export const maxBytes = 4 * 1024 * 1024
+const maxPortableDecisions = 12000
 const metadata = { schema: 1, build: buildId, rules: rulesVersion, contentHash: rulesHash } as const
 const speed = z.literal([1, 2, 4])
 const index = z.int().nonnegative()
@@ -35,7 +36,7 @@ const command = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal(['undo', 'redo', 'reset', 'reroll', 'rewind', 'accept', 'newspaper']) }),
 ])
 const journal = z.strictObject({
-  ...charterSchema.shape, seed: z.int(), content: z.literal(rulesHash), edits: z.array(command).max(12000),
+  ...charterSchema.shape, seed: z.int(), content: z.literal(rulesHash), edits: z.array(command),
   tick: index.max(freight.dayTicks),
   phase: z.enum(['event', 'planning', 'draft', 'running', 'receipt', 'newspaper', 'rescue', 'victory', 'defeat']),
   speed,
@@ -110,7 +111,18 @@ function bounded(json: string) {
   }
   return json
 }
-export const exportJSON = (save: Save) => bounded(JSON.stringify(seal(save)))
+// File limits guard the portable interface. They must not invalidate a
+// long-running Sandbox autosave the first time the player reopens it.
+function portableDecisions(data: unknown) {
+  const edits = (data as { campaign?: { journal?: { edits?: unknown } } } | null)?.campaign?.journal?.edits
+  if (Array.isArray(edits) && edits.length > maxPortableDecisions) {
+    throw new Error('A portable backup can hold up to 12,000 decisions.')
+  }
+}
+export function exportJSON(save: Save) {
+  portableDecisions(save)
+  return bounded(JSON.stringify(seal(save)))
+}
 
 // Read into a new session before letting an import touch the live game.
 // Only typed commands drive replay. Derived railway/receipt objects must
@@ -143,5 +155,6 @@ export function importJSON(json: string): Restored {
   bounded(json)
   let raw: unknown
   try { raw = JSON.parse(json) } catch { throw new Error('Choose an Ironwood JSON backup.') }
+  portableDecisions(raw)
   return restore(raw)
 }

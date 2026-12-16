@@ -22,6 +22,7 @@ export class SaveManager {
   error = ''
   stale = false
   protectedSave = false
+  replacing = false
   pending = 0
   durableTick = 0
   onChange: (cue?: Cue) => void = () => {}
@@ -30,6 +31,7 @@ export class SaveManager {
   private store?: SaveStore
   private observed = 0
   private lastCursor = 0
+  private lastSpeed = 1
   private durableRun?: string
   private durableAttempt?: string
 
@@ -63,6 +65,7 @@ export class SaveManager {
     this.profile = profile
     this.observed = session.decisionNumber
     this.lastCursor = this.durableTick = session.ticks
+    this.lastSpeed = session.speed
     if (this.version.generation) this.durableRun = runId
     this.durableAttempt = session.run && !session.completed ? cursorFor(session, runId).attemptId : undefined
     session.onChange = cue => {
@@ -120,6 +123,7 @@ export class SaveManager {
       if (restart) this.id = runId()
       this.observed = s.decisionNumber
       this.lastCursor = 0
+      this.lastSpeed = s.speed
       this.profile = recordProfile(this.profile, this.id, s)
       if (cue === 'lever' && this.store && !this.offline) s.awaitingDeparture = true
       if (!this.store || this.error) return
@@ -127,15 +131,16 @@ export class SaveManager {
       // transaction completes, notably two consecutive draft picks.
       const save = this.capture()
       this.enqueue(() => this.commit(save, restart ? 'launch' : 'update'))
-    } else if (s.run && !s.completed && (cue === 'pause' || s.ticks - this.lastCursor >= 2 * hz * s.speed)) {
+    } else if (s.run && !s.completed && (cue === 'pause' || this.lastSpeed !== s.speed || s.ticks - this.lastCursor >= 2 * hz * s.speed)) {
       this.flushCursor()
     }
   }
 
   flushCursor() {
-    if (!this.store || this.error || !this.session.run || this.session.completed) return
+    if (!this.store || this.error || this.replacing || !this.session.run || this.session.completed) return
     const cursor = cursorFor(this.session, this.id)
     this.lastCursor = cursor.tick
+    this.lastSpeed = cursor.speed
     this.enqueue(async () => {
       this.version = await this.store!.cursor(this.version, cursor)
       this.durableTick = cursor.tick
@@ -163,17 +168,32 @@ export class SaveManager {
   // The room pauses an active dispatch. Keep the current game in place
   // until the replacement and any pre-import backup have committed together.
   async replace(game: Restored, mode: 'launch' | 'import') {
-    await this.queue
-    if (this.error || !this.store) return false
-    try {
+    if (this.replacing || !this.store) return false
+    if (mode === 'launch' && this.offline && this.error) {
+      this.bind(game)
+      this.durableRun = this.durableAttempt = undefined
+      return true
+    }
+    if (this.error) return false
+    this.replacing = true
+    this.pending++
+    this.refresh()
+    const result = this.queue.then(async () => {
+      if (this.error) return false
       await this.commit(capture(game.session, game.runId, game.profile), mode)
       this.bind(game)
       this.fallback = false
       return true
-    } catch (error) {
+    }).catch(error => {
       this.fail(error)
       return false
-    }
+    }).finally(() => {
+      this.replacing = false
+      this.pending--
+      this.refresh()
+    })
+    this.queue = result.then(() => {})
+    return result
   }
 
   launch(charter: Charter, seed: number) {

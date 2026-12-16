@@ -97,8 +97,8 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
       <label>Seed <input aria-label="Company seed" placeholder="1830" inputMode="numeric" maxLength={17} value={seed}
         aria-invalid={!valid} onInput={e => select({ seed: e.currentTarget.value })}/></label>
       {confirm && <button type="button" class="ink-link" onClick={() => ask(false)}>Cancel</button>}
-      <button type="submit" class="choice" disabled={busy || !valid || !!game.saves.error}>
-        {confirm ? 'Replace active run' : 'Start company'}<Icon name="chevron" size={16}/>
+      <button type="submit" class="choice" disabled={busy || !valid || (!!game.saves.error && !game.saves.offline)}>
+        {confirm ? 'Replace active run' : game.saves.offline ? 'Start offline' : 'Start company'}<Icon name="chevron" size={16}/>
       </button>
     </div>
     {!valid && <p role="alert" class="room-error">Enter a whole number within ±9,007,199,254,740,991.</p>}
@@ -187,19 +187,19 @@ export function HobbyRoom({ game, page }: { game: Controls; page: RoomPage }) {
     game.sound.cue('switch')
     game.updateUI()
   }
-  return <dialog class="hobby-room" ref={dialog} aria-labelledby="room-title" onCancel={e => {
+  return <dialog class="hobby-room" aria-busy={game.saves.replacing} ref={dialog} aria-labelledby="room-title" onCancel={e => {
     e.preventDefault()
     game.closeRoom()
   }}>
     <header>
       <Crest/><h2 id="room-title">Hobby Room</h2>
-      <button type="button" class="continue" onClick={() => game.closeRoom()}
+      <button type="button" class="continue" disabled={game.saves.replacing} onClick={() => game.closeRoom()}
         aria-label={game.saves.error ? 'Return to table' : 'Continue saved run'}>
         {game.saves.error ? 'Return' : 'Continue'}<span>{game.saves.error ? 'to table' : 'saved run'}</span><Icon name="chevron" size={15}/>
       </button>
     </header>
     <nav aria-label="Hobby Room sections">{sections.map(tab =>
-      <button key={tab.id} aria-pressed={tab.id === page} onClick={() => open(tab.id)}>
+      <button key={tab.id} disabled={game.saves.replacing} aria-pressed={tab.id === page} onClick={() => open(tab.id)}>
         <Icon name={tab.icon} size={19}/>{tab.label}
       </button>)}</nav>
     <div class="room-paper" key={page}>
