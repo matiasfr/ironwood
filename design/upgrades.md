@@ -13,6 +13,29 @@
 - **D37 — Starting companies.** Unlock companies with different starting equipment, passives and specialties. Examples include a balanced Ironwood Railway, industrial Blackstone & Co. and steam-focused Crown Heritage.
 - **D47 — Physical scoring conditions.** Major scoring effects primarily reward actual railway behavior. Supporting arithmetic and positional interactions remain useful. For a rare badge, ask what the player might rebuild after seeing it.
 
+## Milestone D1 · Companies and service books
+
+All three companies are open for playtesting. Pick one in the Hobby Room, then choose a [difficulty](campaign.md#milestone-d1--living-company). The table shows adjustments to that difficulty’s budget.
+
+| Railway | Starting cash adjustment | Daily upkeep adjustment | Additional cash |
+| --- | ---: | ---: | --- |
+| Ironwood Railway | $0 | $0 | Standard freight rates |
+| Blackstone & Co. | +$160 | +$32 | $7 per delivered unit from a full two-wagon load |
+| Crown Heritage | −$100 | −$10 | $6 per delivered unit that passed both sights or rode a veteran. Qualifying twice still pays once. |
+
+The consignment book lists company and wharf premiums. These premiums stay out of the margin that badge multipliers score. Shared upkeep affects the bottom line once. See [company data](../src/content/companies.ts) and [service accounting](../src/sim/history.ts).
+
+Open **Train orders → Service history** to inspect the commissioning era, days worked, cumulative whole metres, settled deliveries, log and lumber units, quay exports and best delivery valuation. One delivery means one settlement, regardless of how many units it contains. A rebuild keeps the engine’s identity and history. A newly commissioned engine starts its own book. The cabinet keeps the longer-serving namesake if an engine is sold and recommissioned within a run.
+
+| Distinction | Earned by | Effect on subsequent work |
+| --- | --- | --- |
+| Veteran | Enter a later era after a working day in a previous era | Qualifies for Living History and Crown’s heritage premium |
+| Workhorse | Settle 15 deliveries | With any active hire, lifts take two ticks less (0.1 s), with a one-tick minimum |
+| Iron Distance | Travel 500 m | Save $1 on every tenth metre of cumulative travel, down to $0 |
+| Wharf Regular | Export six lumber bundles to Copper Quay | With a second locomotive in service, earn $10 more per export unit |
+
+The receipt highlights qualifying service. New distinctions stay on the working copy until acceptance. Rewind removes that day’s entries and awards. A repeated day can earn them again once.
+
 ## Milestone C+ · enamel ranks
 
 Each occupied slot holds a badge and its rank. The colored enamel identifies its family. A bronze, silver or gold rim and one, two or three pips show its rank. Moving a badge moves its rank with it. Rarity affects the offer pool independently of rank.

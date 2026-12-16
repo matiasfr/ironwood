@@ -18,6 +18,7 @@ Ironwood is a single-player economic roguelike played on a miniature railway tab
 | [Presentation](presentation.md) | How should the table look, sound and respond? |
 | [Prototype and open questions](prototype.md) | Which gameplay and playtest questions remain? |
 | [Technical design](technical-design.md) | What is the authoritative architecture for rendering, simulation, controls, saves and release? |
+| [Implementation progress](implementation-progress.md) | What works in the current local build, and how was it verified? |
 | [Astra implementation handoff](implementation-handoff.md) | How should a fresh session build and verify the local A–C slice? |
 
 This is a preproduction design, not an implementation report. Numbered entries **D01–D48** record the agreed decisions in their owning chapters. Later decisions refine earlier ones. In particular, D45 changes the era objective in D06, D46 specifies traffic behavior in D14, D47 shapes badge design and D48 establishes the default experience.

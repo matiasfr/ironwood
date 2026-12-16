@@ -12,6 +12,21 @@
 - **D48 — Relaxation and difficulty.** Hobbyist is the forgiving default. Entrepreneur and Tycoon increase economic pressure. Keep planning untimed and traffic automation reliable in all modes. Sandbox is separate.
 - **D30 — Persistent hobby room.** Earn new possibilities and keepsakes across runs. Preserve favorite locomotives and their service records in the museum. Unlock companies, maps and equipment through accomplishments. Avoid mandatory permanent stat grinding.
 
+## Milestone D1 · Living Company
+
+A new browser opens straight at the Pioneer contract on Ironwood Railway, Hobbyist, seed 1830. **New company** opens three [starting companies](upgrades.md#milestone-d1--companies-and-service-books), the modes below and an optional signed integer seed. A blank seed selects 1830. Reopening the same site restores the active company automatically. Restart repeats its setup. A different setup needs confirmation before replacing a run in progress.
+
+| Mode | Ironwood opening cash | Regular grant | Pioneer growth | Industrial growth | Rewinds per era | Rescues per campaign |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hobbyist | $800 | $55 | 5,920 | 60,000 | 2 | 2 |
+| Entrepreneur | $800 | $55 | 7,400 | 75,000 | 1 | 1 |
+| Tycoon | $700 | $30 | 9,250 | 93,750 | 1 | 0 |
+| Sandbox | $1,000,000 | $1,000,000 | Free play | Free play | Unlimited | Unneeded |
+
+Growth is measured from the start of each era. The [charter table](../src/content/companies.ts) scales the era requirement to 80%, 100% or 125%, rounded up. The company adjusts opening cash and operating terms. Everyone has the same untimed planning, track geometry and dispatch safety. Sandbox keeps the ordinary badge drafts, equipment progression, contracts and reference marks for stretch rewards. Its third Pioneer dispatch always opens Industrial. The last era continues with regular working days and drafts, without a repeated day-three contract, defeat or compulsory ending.
+
+The original C+ economic example below describes **Ironwood Railway · Entrepreneur**. D1 has two playable eras. Pioneer starts at Willowmere and Industrial opens the eastern harbor. The later schedule remains a design proposal.
+
 ## Playable in Milestone C+ · Depth & Agency
 
 The playable campaign runs for two eras of three dispatches each. Start with $800, join the opening gap for $67 and site the $260 sawmill. The remaining $473 buys a wagon ($175) or Kestrel ($440). A regular sunrise grants $55. The [badge strip](upgrades.md#milestone-c--enamel-ranks) starts with three slots and gains a fourth at the newspaper.
@@ -33,9 +48,9 @@ Tap the warehouse or its nameplate. **Show connection** frames the eastern pins 
 
 ### Recovery in the playable campaign
 
-The pocket watch restores the plan immediately before dispatch once per era. Ranks, positions, hires, branch edits and draft cash return exactly once. The player may change the plan or repeat the same day. An accepted day closes that option.
+Each use of the pocket watch restores the plan immediately before dispatch. The watch renews on entry to the next era. Ranks, positions, hires, branch edits and draft cash return exactly once. The player may change the plan or repeat the same day. An accepted day closes that option.
 
-Missing a target offers one emergency dispatch per campaign. Surrender a badge for the rest of the run, auction Kestrel if the remaining service is viable, or take a $350 mortgage charge. The previous hire expires. There is no new grant, catalogue rotation, draft, skip credit or repeated day-three contract on that dispatch. A rescue keeps the same target. A second miss ends the run. Victory follows a successful Industrial close. Restart opens a fresh company on the original seed.
+Missing a target offers an emergency dispatch if the campaign still has a rescue. Surrender a badge for the rest of the run, auction Kestrel if the remaining service is viable, or take a $350 mortgage charge. The previous hire expires. There is no new grant, catalogue rotation, draft, skip credit or repeated day-three contract on that dispatch. A rescue keeps the same target. Hobbyist can spend both rescues in one era. Every sacrifice stands. Missing the target with no rescue left ends the run. Victory follows a successful Industrial close. Restart opens a fresh company on the original seed.
 
 ## Working era schedule
 
@@ -52,10 +67,12 @@ The following six-era schedule remains a proposal for the full campaign.
 
 For example, a Diesel era choice might pit an oil crisis with a fuel-efficiency reward against a world exhibition offering a rare passenger badge. Reveal modifiers and rewards before selection.
 
-## Recovery tuning remains open
+## Recovery tuning
 
-The pocket watch replays a day. Restructuring adds a day at a cost. The later difficulty proposal suggests two rewinds per era and two rescues per campaign for Hobbyist, above the original baselines. Test these allowances before fixing them. Also settle final-era sacrifices, whether a rescue repeats the event and whether it awards a normal draft.
+D1 implements the D48 allowances above, including sacrifices in the last era. The pocket watch can replay an extra dispatch if a rewind remains. It restores the plan after the sacrifice, so it cannot refund the rescue. Check whether two watches and two rescues make the opening approachable in a player trial.
 
 ## Between campaigns
 
-The table starts or resumes play. The display cabinet holds engines, the bookshelf records discoveries, the wall map offers regions and the trophy shelf records achievements. An album of past layouts and watchable dioramas are extension ideas.
+The **Hobby Room** opens from the accounts plate, Settings, the opening charter and either ending. A confirmed pick records the highest Bronze, Silver or Gold rank discovered for each of the 12 enamel badges. The cabinet updates on acceptance and retains up to 36 locomotives, favoring higher delivery counts when full. It keeps service books from earlier companies, including accepted work from unfinished runs. A pending receipt can still be rewound and contributes nothing permanent.
+
+The ledger holds the last 200 completed runs and a separate best valuation for each company and difficulty, including the seed. **Use setup** copies the charter and seed into the launcher. Collecting and starting over never changes a new train’s stats, draft or RNG. Region unlocks, layout albums and watchable dioramas remain future ideas.

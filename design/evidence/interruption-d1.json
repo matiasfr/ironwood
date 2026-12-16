@@ -1,0 +1,50 @@
+[
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 1210,
+    "height": 748,
+    "dpr": 2,
+    "before": 110,
+    "restored": 80,
+    "runHash": "40ca8637",
+    "watches": 2,
+    "totals": [
+      "+$382",
+      "+1,261"
+    ],
+    "dayHash": "8165d588",
+    "accepted": 1,
+    "badges": [
+      {
+        "id": "scenic",
+        "rank": 1
+      }
+    ],
+    "errors": []
+  },
+  {
+    "browser": "chromium",
+    "version": "160.0.8195.19",
+    "width": 640,
+    "height": 360,
+    "dpr": 2,
+    "before": 110,
+    "restored": 80,
+    "runHash": "40ca8637",
+    "watches": 2,
+    "totals": [
+      "+$382",
+      "+1,261"
+    ],
+    "dayHash": "8165d588",
+    "accepted": 1,
+    "badges": [
+      {
+        "id": "scenic",
+        "rank": 1
+      }
+    ],
+    "errors": []
+  }
+]

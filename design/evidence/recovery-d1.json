@@ -1,0 +1,232 @@
+[
+  {
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "seed": 1830,
+    "wagon": false,
+    "sacrifice": "mortgage",
+    "days": [
+      {
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "hash": "508c11ff",
+        "grant": 55,
+        "ledger": "9342cbef",
+        "offers": "7f248f08"
+      },
+      {
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 492,
+        "growth": "3230",
+        "valuation": "1969",
+        "skipCash": 120,
+        "badges": [],
+        "cash": 1522,
+        "hash": "e72e32e8",
+        "grant": 55,
+        "ledger": "05e141e3",
+        "offers": "e0686cc3"
+      },
+      {
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "canal",
+          "count": 4,
+          "reward": 0
+        },
+        "net": 377,
+        "growth": "4477",
+        "valuation": "1247",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "boiler",
+            "rank": 1
+          }
+        ],
+        "cash": 1954,
+        "hash": "9695bad1",
+        "grant": 0,
+        "ledger": "a804efb1",
+        "offers": "203231b3"
+      },
+      {
+        "day": 4,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": true,
+        "net": 485,
+        "growth": "6427",
+        "valuation": "1950",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "boiler",
+            "rank": 1
+          }
+        ],
+        "cash": 2089,
+        "hash": "d2159734",
+        "grant": 0,
+        "ledger": "52a63363",
+        "offers": "38a52fc6"
+      }
+    ],
+    "outcome": "defeat",
+    "finalHash": "0c5dbd64",
+    "restartHash": "e6236697"
+  },
+  {
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "seed": 1830,
+    "wagon": true,
+    "sacrifice": "boiler",
+    "days": [
+      {
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "hash": "508c11ff",
+        "grant": 55,
+        "ledger": "9342cbef",
+        "offers": "7f248f08"
+      },
+      {
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 876,
+        "growth": "4486",
+        "valuation": "3225",
+        "skipCash": 120,
+        "badges": [],
+        "cash": 1731,
+        "hash": "e7afe6f5",
+        "grant": 55,
+        "ledger": "9addab22",
+        "offers": "e0686cc3"
+      },
+      {
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "canal",
+          "count": 4,
+          "reward": 0
+        },
+        "net": 614,
+        "growth": "6742",
+        "valuation": "2256",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "boiler",
+            "rank": 1
+          }
+        ],
+        "cash": 2400,
+        "hash": "e91ba390",
+        "grant": 0,
+        "ledger": "241a6e38",
+        "offers": "203231b3"
+      },
+      {
+        "day": 4,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": true,
+        "net": 631,
+        "growth": "9043",
+        "valuation": "2301",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 3031,
+        "hash": "6b6951fd",
+        "grant": 55,
+        "ledger": "54e9206e",
+        "offers": "00a05bcb"
+      },
+      {
+        "day": 5,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 882,
+        "growth": "2766",
+        "valuation": "2766",
+        "skipCash": 240,
+        "badges": [],
+        "cash": 4208,
+        "hash": "e2ae6d22",
+        "grant": 55,
+        "ledger": "dc1d03b0",
+        "offers": "ea64bb63"
+      },
+      {
+        "day": 6,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 627,
+        "growth": "5035",
+        "valuation": "2269",
+        "skipCash": 240,
+        "badges": [],
+        "cash": 5130,
+        "hash": "fc7f3531",
+        "grant": 55,
+        "ledger": "afa70af9",
+        "offers": "787ddfec"
+      },
+      {
+        "day": 7,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "roof",
+          "count": 8,
+          "reward": 360
+        },
+        "net": 1132,
+        "growth": "9296",
+        "valuation": "4261",
+        "skipCash": 240,
+        "badges": [],
+        "cash": 6917,
+        "hash": "076cbdcf",
+        "grant": 0,
+        "ledger": "a1cf7cac",
+        "offers": "8eaa1f67"
+      }
+    ],
+    "outcome": "defeat",
+    "finalHash": "181aa412",
+    "restartHash": "e6236697"
+  }
+]

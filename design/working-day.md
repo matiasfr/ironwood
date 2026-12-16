@@ -20,11 +20,13 @@ A round moves through planning, dispatch, results and improvement. Every third d
 
 - **D41 — Receipt and newspaper.** The adding machine prints a compact, expandable account of the day. Separate revenue, expenses and net capital from valuation gained and progress toward the era target. Highlight a standout engine and important changes. Publish a commemorative newspaper at era transitions.
 - **D42 — Optional guidance.** Combine passive indicators with up to three useful observations after dispatch. An optional stationmaster can explain them. Prefer “Chestnut waited 12 seconds for the bridge” over prescribing a purchase.
-- **D44 — Rewind and sandbox.** A brass pocket watch restores the pre-dispatch state so the player can revise the plan. Preserve random outcomes and shop offers. The agreed baseline is one rewind per era. A separate sandbox allows unrestricted building. Difficulty-specific allowances remain tuning proposals.
+- **D44 — Rewind and sandbox.** A brass pocket watch restores the pre-dispatch state so the player can revise the plan. Preserve random outcomes and shop offers. Entrepreneur and Tycoon get one rewind per era. Hobbyist gets two. Sandbox gives a million-dollar base budget and regular grant, unlimited rewinds and continued play after the last scheduled day.
 
-### Proposed transaction order
+### D1 transaction order
 
-At sunset, show the receipt and offer rewind before the player accepts the result. Acceptance commits earnings, accomplishments and any era outcome. Resolve recovery before issuing ordinary next-day rewards. This sequence avoids duplicated grants, rerolled drafts and permanent achievements from undone days. Decide separately how a retry interacts with a rescue dispatch.
+At sunset, show the receipt and offer rewind before the player accepts the result. Acceptance commits earnings, accomplishments and any era outcome. Resolve recovery before issuing ordinary next-day rewards. This sequence avoids duplicated grants, rerolled drafts and permanent achievements from undone days. A rescue is a new decision. An unspent watch can retry it from the post-sacrifice departure. The [campaign rules](campaign.md#recovery-in-the-playable-campaign) describe the costs.
+
+The lever commits a departure before tick one. A hidden tab pauses, and reopening a trip silently rebuilds it up to the last saved tick. Press Resume to continue. No watch is spent on interruption. Pending receipts reopen with the same choices. Use **Settings → Save & export** to keep a portable copy. See [saves and interruption recovery](technical-design.md#saves-and-interruption-recovery).
 
 ### Example receipt
 

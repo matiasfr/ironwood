@@ -1,8 +1,90 @@
-# Ironwood · Milestone C+
+# Ironwood · Milestone D1
+
+**Living Company, Durable Saves & Multi-Era Foundation · 2026-12-16 UTC**
+
+Local build `ironwood-d1/0.4.0` on `master` uses rules version 4, content `a1e00c79` and save schema 1. The implementation and tests are at `f58beef`, based on `9b5ef38`. Start with the [play instructions](../README.md#play-milestone-d1).
+
+## What to try
+
+1. A first visit opens Willowmere on Ironwood Railway, Hobbyist, seed 1830. Pick a contract to play immediately. **New company** offers all [three companies](upgrades.md#milestone-d1--companies-and-service-books), [four modes](campaign.md#milestone-d1--living-company) and an optional seed. Replacing an active company shows both setups, focuses **Cancel** and offers an export. Restart at an ending keeps the chosen charter and seed.
+2. Open the accounts plate for the **Hobby Room**. A badge pick records the highest rank discovered. An accepted working day updates the locomotive cabinet. Completed runs enter the ledger with their valuations, company, difficulty and seed. **Use setup** prepares another attempt. Collecting never changes a new company’s budget, skills or draft.
+3. In **Train orders**, open an engine’s service history. A day can earn Workhorse, Iron Distance or Wharf Regular. Entering a later era can make an engine a Veteran. The receipt explains each new award. Rewind discards that day’s service. Rebuilding Chestnut as Monarch keeps its book.
+4. Run a Sandbox railway below both targets. The third Pioneer dispatch still opens Industrial. The last era continues past its third day with regular drafts and unlimited rewinds. Planning is untimed. The ordinary track, freight and traffic rules still apply.
+
+## Saving and interruption
+
+The [store](../src/persistence/store.ts) uses native IndexedDB with no added packages. The [session manager](../src/persistence/manager.ts) serializes confirmed actions. The campaign and profile occupy separate rows and commit as one generation. The transaction checks the previous generation before writing. A stale tab can export or reload. Damage to one book restores both from the preceding good pair. A separate, checksummed index records which pair committed last.
+
+Dispatch waits at tick zero for its departure to commit. Only small index records change during the trip. Reopening replays to the last durable tick and pauses without spending a rewind. The pending receipt and departure stay together until rewind or acceptance. Each acceptance, grant and later choice has a place in the run’s decision history. Reopening never pays it twice.
+
+**Settings → Save & export** downloads both books. [Import validation](../src/persistence/schema.ts) checks the fingerprint and versions, validates commands with Zod, replays them in a separate session and compares the saved railway and pending receipt. The player sees both versions before replacement. The pre-import copy remains available until the next import. Quota errors offer retry, export and an explicit option to continue without saving. The [storage contract](technical-design.md#d1-storage-contract) covers file limits, incompatible builds and the limits of local storage.
+
+## Replay compatibility
+
+The [classic replay](../src/sim/replay.ts) compares the same physical and economic fields as C+ for Ironwood Railway on Entrepreneur. It retains the C+ identifier and content marker inside that comparison. D1 labels the actual build and charter separately and checks the complete saved state, including histories, during recovery. Other charters use the D1 fields in their outcome hashes.
+
+| Seed 1830 comparison | C+ and D1 result |
+| --- | --- |
+| Direct and Scenic | `ab9f10ab` and `51564703` |
+| Mortgage and boiler surrender | `0c5dbd64` and `181aa412` |
+| Both restarts | `e6236697` |
+| Opening day, extra wagon and opposing service | `090991b0`, `39fe11b5` and `d4dbfed6` |
+
+The [campaign](evidence/campaign-d1.json) and [recovery](evidence/recovery-d1.json) reports match the archived C+ outcomes field for field after excluding version and charter labels. The opening-day checks match the pre-change checkout. Rerunning `npm run replay -- --plan sweep --seed 1` reproduced the [100-seed report](evidence/sweep-cplus.json) byte for byte, including all defeated seeds. The two scripted strategies won 77 Direct and 97 Scenic campaigns.
+
+One intentional rules change shows up on **seed 52**. The lead engine starts the Direct rescue with 512 m behind it. The [controlled comparison](../tests/living.test.ts) removes just Iron Distance from a second copy. The trait cuts running costs from $210 to $200 and increases Industrial growth from 114,478 to 114,676.
+
+The [traffic comparison](evidence/traffic-d1.json) isolates Workhorse. C+ delivered 2,554 loads, including 208 at the quay. D1 delivered six more, one of them at the quay. Repeating the trial with only the two-tick lift reduction disabled in memory restored every C+ counter. Wait maxima, minimum clearances, displacements and assisted returns stayed the same in all three trials.
+
+## Verification on macOS
+
+The checks use the project runtime, Node 26.13.0 and npm 11.20.0. Each command runs separately.
+
+| Check | Observed result |
+| --- | --- |
+| `npm run check` | Typecheck, Vitest, replay and the production build passed in 2.50 s. |
+| `npm test` | 175 passed in 17 files in 1.87 s. |
+| `npm run test:traffic` | 344 days, 302,720 ticks, 1,130 edits, 2,560 deliveries and 209 quay deliveries in 3.36 s. The smallest coupled and opposing gaps were 48 mm and 89 mm. |
+| `npm run test:e2e:parity` | 12 passed in 38.8 s across WebKit and Chromium. |
+| `npm run test:e2e:webkit` | 79 passed in 81.08 s. Two Chromium-only multi-touch tests skipped. |
+| `npm run test:e2e:chromium` | All 81 passed in 64.91 s, including both multi-touch tests. |
+| `npm run snap` | 173 WebKit views in 63.18 s. |
+| `npm run snap -- --browser chromium --out .local/snap/chromium` | 173 Chromium views in 76.83 s. |
+| `node tests/interruption.smoke.ts` | Both production tabs closed in motion at tick 110 and reopened paused at tick 80 with both rewinds. |
+| `npm run benchmark:campaign` | [Scenic in WebKit](evidence/production-d1-webkit.json) and [Direct in Chromium](evidence/production-d1-chromium.json) each reached victory and restarted. All 12 days matched the corresponding 4× replay on the ordinary production clock. |
+
+The [persistence suite](../tests/persistence.test.ts) checks write ordering, older generations, racing decisions, a lost index, quota errors and corrupted imports. The [browser tests](../tests/e2e/durable.spec.ts) exercise native storage, including a second tab, a forced transaction abort, hidden-page recovery, receipt and draft reloads, the file picker, replacement and the retained pre-import backup. The phone checks cover the whole button inside the scrollable panel and verify that the replacement warning stays in view at 130%.
+
+An additional headless check played all 12 company and mode combinations on seeds 1830, 52 and the two safe integer extremes. Each used the opening loop, skipped the drafts and took a mortgage whenever available. Across 48 runs, 1,644 in-memory store reads and 372 portable round trips reproduced the live railway, records, profile, receipt and allowances. This deliberately weak line reached defeat on all 36 limited runs. Each Sandbox run was still playable after nine accepted days.
+
+The [production interruption test](evidence/interruption-d1.json) used the regular clock and the public export controls. Both browsers recovered 1.5 seconds behind the last visible position. Resuming and reloading at sunset preserved +$382 and +1,261 valuation. The next export showed exactly one accepted day, one day of engine service and one Bronze Scenic Route badge. Both day hashes were `8165d588`.
+
+### Visual evidence at 130%
+
+I inspected six D1 views in both browsers at 1366 × 768, 1210 × 748 at 2× and 640 × 360 at 2×. All 36 showed the new controls and text without overlap. The phone album fits all 12 badges beside the selected rank details. The expanded service book fits above the calling order, which scrolls with the rest of the Orders drawer. Each full report checked 101 nameplates and recorded zero errors, clipped or covered elements or undersized touch targets. The iPad and phone checks used Mac browser emulation. Physical devices remain untested.
+
+| View | Original capture |
+| --- | --- |
+| Blackstone & Co. on Tycoon | [Company selection · Chromium desktop](evidence/d1-company-select.png) |
+| Four discoveries and the Scenic Route ranks | [Badge album · Chromium phone](evidence/d1-album.png) |
+| Monarch after six days, 560 m and 56 deliveries | [Cabinet · WebKit desktop](evidence/d1-cabinet.png) |
+| Chestnut at the opening of Industrial | [Service history · WebKit phone](evidence/d1-traits.png) |
+| Completed company and reusable setup | [Ledger · Chromium phone](evidence/d1-ledger.png) |
+| Local generation and portable files | [Save and export · Chromium iPad](evidence/d1-backups.png) |
+
+## Where Wave 2 attaches
+
+The [era table](../src/content/company.ts) owns targets, duration, events, slot counts, picks and leaf unlocks. The final era follows the array length. [Placement](../src/sim/planning.ts) uses the industry catalogue for price, plots, occupancy and clearance. The sawmill goes through this path today. [Places and payment anchors](../src/content/places.ts) connect actual receiving yards to the map. The [world](../src/render/world.ts) and [service controls](../src/ui/working.tsx) follow the active fleet by engine ID.
+
+A one-off headless trial supplied test data in memory to the two content modules. With a two-day third era, the Scenic decisions reached a newspaper on day six and victory on day eight. The harbor stayed open. The new era granted five slots, three picks, a fresh watch and a contract that resolved on its second day. A second industry rejected an early placement and an occupied site, charged once on a free site and survived undo, redo and JSON recovery. The engine registry created a third statistics key. This trial covered catalogue changes and progression only.
+
+Pioneer and Industrial are the two playable eras. Golden, Joinery, Sovereign and Grand Pavilion still need their content, production and traffic rules, presentation and integration checks. See the [expansion notes](technical-design.md#d1-expansion-points).
+
+## Archive · Milestone C+ at 9b5ef38
 
 **Depth & Agency · Willowmere · 1830 and 1870 · local build 0.3.1 · 2026-12-16 UTC**
 
-Start with the [play instructions](../README.md#play-milestone-c), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
+Start with the [play instructions](../README.md#play-milestone-d1), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
 
 ## Leaving a track proposal and continuing from a free end
 
@@ -172,7 +254,7 @@ These are desktop browser measurements. Physical iPad Safari performance, percei
 
 **A reason to rebuild · Willowmere · 1830 and 1870 · local build 0.3.0 · 2026-12-15 UTC**
 
-Start from [the play instructions](../README.md#play-milestone-c). This slice builds on `1bf0809`. The [two charters](../src/content/company.ts) require **7,400** Pioneer valuation, then **40,000 more** in Industrial. Each era has three regular working days. The targets stay fixed even after an exceptional result. Reloading starts a new company. The command journal, departure, planning history and last receipt live in memory.
+Start from [the play instructions](../README.md#play-milestone-d1). This slice builds on `1bf0809`. The [two charters](../src/content/company.ts) require **7,400** Pioneer valuation, then **40,000 more** in Industrial. Each era has three regular working days. The targets stay fixed even after an exceptional result. Reloading starts a new company. The command journal, departure, planning history and last receipt live in memory.
 
 ### Changes from the owner’s Milestone B iPad playtest
 
@@ -297,7 +379,7 @@ This revision builds on Milestone A at `06c3099`. It ends at [Milestone B](imple
 
 ### Play the timber railway
 
-From the repository root use [the Windows setup](../README.md#play-milestone-c) or Node 26 with npm. With the project runtime installed, these are the tested commands.
+From the repository root use [the Windows setup](../README.md#play-milestone-d1) or Node 26 with npm. With the project runtime installed, these are the tested commands.
 
 ```powershell
 $env:Path = "$PWD\.local\runtime;$env:Path"
@@ -388,7 +470,7 @@ Scope ends at [A, a railway worth watching](implementation-handoff.md#build-sequ
 
 ### Launch
 
-From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-c). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
+From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-d1). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
 
 Join the two brass pins, change the bend if desired, confirm and press **Dispatch**. The keyboard sequence is N, Enter, N, Enter, Enter, Space. F follows Chestnut, Q and E rotate, H returns to the table, and 1, 2 and 3 set 1×, 2× and 4×. Use **Find** or L to locate a station, train, junction or track section. Try **Junction** after the first connection. Switch routes before departure. Ctrl+Z and Ctrl+Y undo and redo. A reload starts afresh.
 

@@ -1,0 +1,72 @@
+{
+  "test": "tests/traffic.stress.ts",
+  "cplusCommit": "9b5ef38",
+  "d1Commit": "f58beef97ce6a0e18b86ac5911e345bc5d9663b1",
+  "controlChange": "Set only the earned Workhorse lift reduction to zero in memory in src/sim/company.ts.",
+  "cplus": {
+    "seed": 1830,
+    "days": 344,
+    "timberDays": 240,
+    "industrialDays": 104,
+    "branchBuilds": 24,
+    "assistedReturns": 31,
+    "displacements": 47,
+    "quayDays": 81,
+    "ticks": 302720,
+    "edits": 1130,
+    "deliveries": 2554,
+    "quayDeliveries": 208,
+    "kestrelExports": 22,
+    "longestWaitAgeTicks": {
+      "traffic": 549,
+      "supply": 43,
+      "queued": 64
+    },
+    "minBodyClearanceMm": 48,
+    "minOpposingClearanceMm": 89
+  },
+  "control": {
+    "seed": 1830,
+    "days": 344,
+    "timberDays": 240,
+    "industrialDays": 104,
+    "branchBuilds": 24,
+    "assistedReturns": 31,
+    "displacements": 47,
+    "quayDays": 81,
+    "ticks": 302720,
+    "edits": 1130,
+    "deliveries": 2554,
+    "quayDeliveries": 208,
+    "kestrelExports": 22,
+    "longestWaitAgeTicks": {
+      "traffic": 549,
+      "supply": 43,
+      "queued": 64
+    },
+    "minBodyClearanceMm": 48,
+    "minOpposingClearanceMm": 89
+  },
+  "d1": {
+    "seed": 1830,
+    "days": 344,
+    "timberDays": 240,
+    "industrialDays": 104,
+    "branchBuilds": 24,
+    "assistedReturns": 31,
+    "displacements": 47,
+    "quayDays": 81,
+    "ticks": 302720,
+    "edits": 1130,
+    "deliveries": 2560,
+    "quayDeliveries": 209,
+    "kestrelExports": 22,
+    "longestWaitAgeTicks": {
+      "traffic": 549,
+      "supply": 43,
+      "queued": 64
+    },
+    "minBodyClearanceMm": 48,
+    "minOpposingClearanceMm": 89
+  }
+}
