@@ -8,7 +8,7 @@ import type { Speed } from '../session/session.ts'
 import { SaveManager } from '../persistence/manager.ts'
 import { Editor, type Handle, marker, nearestEdges } from './editor.ts'
 import { FrameProbe, inspectTable } from '../ui/diagnostics.ts'
-import { millSites, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { industries, type IndustryId, type EngineId, type Site, type Stop } from '../content/freight.ts'
 import { activePlaces, unknownPlace } from '../content/places.ts'
 import { planningError } from '../sim/planning.ts'
 import { eastEdge, halfHeight, halfWidth, type StationId, type VisitId } from '../content/table.ts'
@@ -82,12 +82,14 @@ export class Controls {
   drawOverlay = () => {}
   get view() { return this.world.view }
   get site() { return this.world.previewSite }
+  get industry() { return this.world.previewIndustry }
+  get plots() { return industries[this.industry].sites }
   get places() {
     const { company, plan, state } = this.session
     return activePlaces({ ...state, era: company.era, expanded: plan.expanded })
   }
   get siteError() {
-    return this.site && planningError(this.session.revision, { kind: 'mill', site: this.site })
+    return this.site && planningError(this.session.revision, { kind: 'industry', industry: this.industry, site: this.site })
   }
   get selected() { return this.session.trains.find(t => t.id === this.world.selected) ?? this.session.trains[0]! }
 
@@ -340,8 +342,11 @@ export class Controls {
     this.updateUI()
   }
 
-  siteMill(site?: Site) {
-    if (!this.session.planning) return
+  siteMill(site?: Site) { this.siteIndustry('mill', site) }
+
+  siteIndustry(industry: IndustryId, site?: Site) {
+    if (!this.session.planning || industries[industry].era > this.session.company.era) return
+    this.world.previewIndustry = industry
     const first = !this.site
     this.selectedPlace = undefined
     this.cameraOpen = false
@@ -350,15 +355,15 @@ export class Controls {
       this.editor.select('view')
       this.home()
     }
-    this.world.previewSite = site ?? this.session.state.mill ?? millSites.find(key =>
-      !planningError(this.session.revision, { kind: 'mill', site: key })) ?? 'meadow'
+    this.world.previewSite = site ?? this.session.state[industry] ?? this.plots.find(key =>
+      !planningError(this.session.revision, { kind: 'industry', industry, site: key })) ?? this.plots[0]
     this.canvas.focus({ preventScroll: true })
     this.updateUI()
   }
 
   stepSite(direction: number) {
-    const index = millSites.indexOf(this.site!)
-    this.siteMill(millSites[(index + direction + millSites.length) % millSites.length])
+    const index = this.plots.indexOf(this.site!)
+    this.siteIndustry(this.industry, this.plots[(index + direction + this.plots.length) % this.plots.length])
   }
 
   cancelSite() {
@@ -369,8 +374,8 @@ export class Controls {
 
   confirmSite() {
     if (!this.site || this.siteError) return
-    if (this.session.state.mill !== this.site) {
-      const error = this.session.commit({ kind: 'mill', site: this.site })
+    if (this.session.state[this.industry] !== this.site) {
+      const error = this.session.commit({ kind: 'industry', industry: this.industry, site: this.site })
       if (error) { this.editor.note = error; this.updateUI(); return }
     }
     this.cancelSite()

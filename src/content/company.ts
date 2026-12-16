@@ -183,6 +183,10 @@ export function eraAt(index: Era) {
   if (!entry) throw new Error('Unknown era')
   return entry
 }
+// A table leaf remains open in every later era, even if another leaf
+// is added. Keep the unlock in content rather than relying on era numbers.
+const harborEra = eras.findIndex(era => era.leaf === 'harbor')
+export const hasHarbor = (index: Era) => harborEra >= 0 && index >= harborEra
 export const lastEra = (index: Era) => index === eras.length - 1
 export const slotCount = (index: Era) => eraAt(index).slots
 export const picksPerDay = (index: Era) => eraAt(index).picks

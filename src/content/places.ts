@@ -1,4 +1,5 @@
 import freightPage from '../../assets/baked/freight.json' with { type: 'json' }
+import { hasHarbor } from './company.ts'
 import { freight, type IndustryId, type Site, type Stop, type Works } from './freight.ts'
 import { harbor, type Footprint, type StationInfo, stationInfo, visitInfo } from './table.ts'
 
@@ -35,7 +36,7 @@ export function unknownPlace(place: never): never {
   throw new Error('Unknown destination ' + JSON.stringify(place))
 }
 
-// A preview is a construction ghost. Only a committed mill can be visited.
+// A preview is a construction ghost. Only committed works can be visited.
 // Prefer the surveyed layout when present. The eastern leaf persists after
 // Industrial, independent of camera framing or the unfolding animation.
 export function activePlaces(layout: Layout): ActivePlace[] {
@@ -49,7 +50,7 @@ export function activePlaces(layout: Layout): ActivePlace[] {
         if (site) active.push({ ...place, site, info: industryInfo(place.id, site) })
         break
       }
-      case 'wharf': if (expanded ?? (era >= 1)) active.push(place); break
+      case 'wharf': if (expanded ?? hasHarbor(era)) active.push(place); break
       default: unknownPlace(place)
     }
   }

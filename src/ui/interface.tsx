@@ -7,7 +7,7 @@ import { SaveBanner } from './backup.tsx'
 import { Drawer } from './panels.tsx'
 import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
 import { BadgeTray, Decision } from './company.tsx'
-import { engineName, freight, type Site, stopNames } from '../content/freight.ts'
+import { engineName, freight, industries, type Site, stopNames } from '../content/freight.ts'
 import type { StationInfo } from '../content/table.ts'
 import { unknownPlace } from '../content/places.ts'
 import { stationState } from '../session/journey.ts'
@@ -44,14 +44,14 @@ function Planning({ game }: { game: Controls }) {
     <Tool icon="junction" label="Confirm route" text="Confirm" extra="confirm" run={() => e.confirm()}/>
   </nav>
   if (game.site) {
-    const site = freight.sites[game.site]
-    return <nav class="dock plaque edit-dock plot-dock" aria-label="Sawmill placement">
+    const site = freight.sites[game.site], work = industries[game.industry], placed = s.state[game.industry]
+    return <nav class="dock plaque edit-dock plot-dock" aria-label={stopNames[game.industry] + ' placement'}>
       <Tool icon="close" label="Cancel placement" run={() => game.cancelSite()}/>
       <Tool icon="previous" label="Previous site" run={() => game.stepSite(-1)}/>
       <span class="plot-choice"><b>{site.name}</b>
-        <small>{s.state.mill ? 'Free to move' : 'Build · ' + money(freight.millPrice)}</small></span>
+        <small>{placed ? 'Free to move' : 'Build · ' + money(work.price)}</small></span>
       <Tool icon="chevron" label="Next site" run={() => game.stepSite(1)}/>
-      <Tool icon="check" label="Confirm sawmill" text={s.state.mill ? 'Confirm' : 'Build'}
+      <Tool icon="check" label={'Confirm ' + work.name} text={placed ? 'Confirm' : 'Build'}
         disabled={!!game.siteError} run={() => game.confirmSite()} extra="confirm"/>
     </nav>
   }
@@ -110,6 +110,7 @@ function status(game: Controls) {
   if (s.completed) return 'Sunset · Day ' + s.state.day
   if (game.site) {
     if (game.siteError) return game.siteError
+    if (game.industry !== 'mill') return stopNames[game.industry] + ' · ' + freight.sites[game.site].name
     const rate = rates(game.site)
     const legs = siteLegs(s, game.site)
     if (legs) {
@@ -137,7 +138,7 @@ function status(game: Controls) {
     'Join the brass pins · Quay approach' : 'Join the brass pins · Return bridge'
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
   if (s.routes.length && !s.state.mill) return 'Place a sawmill · ' + money(freight.millPrice)
-  if (s.routes.length && s.company.era && !s.issue) {
+  if (s.routes.length && s.plan.expanded && !s.issue) {
     if (game.quayRoute < 0) return 'Brook bridge · Ready'
     return game.servingQuay ? 'Via Copper Quay' : 'Quay connected'
   }
@@ -265,7 +266,7 @@ export function Interface({ game }: { game: Controls }) {
   const warning = (e.preview && !e.preview.ok) || game.siteError
   const active = !s.planning && !s.completed
   const siteStep = s.planning && !game.site && !e.pending && !!s.routes.length && !s.state.mill && e.mode === 'view'
-  const harborAction = s.planning && !!s.company.era && !game.site && !e.pending && !s.issue &&
+  const harborAction = s.planning && !!s.plan.expanded && !game.site && !e.pending && !s.issue &&
     e.mode === 'view' && !e.note && (!game.servingQuay || game.brookRoute >= 0)
   const text = status(game)
   const unlocked = game.flourish?.kind === 'complete'

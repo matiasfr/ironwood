@@ -1,4 +1,4 @@
-import { company, eraAt, lastEra, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
+import { company, eraAt, hasHarbor, lastEra, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
 import { classic, companies, difficulties, targetFor, type Charter } from '../content/companies.ts'
 import { markVeterans } from '../sim/history.ts'
 import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
@@ -246,7 +246,7 @@ export class Session {
       next.day = 1
       next.rescue = false
       delete next.event
-      state.quayOrders = company.quay.orders
+      if (hasHarbor(next.era)) state.quayOrders = company.quay.orders
       markVeterans(state)
       this.rewinds = this.mode.rewinds
     } else next.day++
@@ -337,7 +337,7 @@ export class Session {
     } else state.cash -= company.rescueCost
     state.day++
     state.demand = demandLimit(state)
-    if (c.era) state.quayOrders = company.quay.orders
+    if (hasHarbor(c.era)) state.quayOrders = company.quay.orders
     c.skipCash = 0
     c.rescue = true
     delete c.hire

@@ -4,7 +4,7 @@ import { marker } from '../input/editor.ts'
 import { type Point, dist2 } from '../sim/geometry.ts'
 import { anchor, incident, location, section } from '../sim/network.ts'
 import { company } from '../content/company.ts'
-import { engineName, freight, millSites, stopNames } from '../content/freight.ts'
+import { engineName, freight, stopNames } from '../content/freight.ts'
 import { totals, type Delivery, type Settlement } from '../sim/ledger.ts'
 import { trainStatus } from '../session/journey.ts'
 import { delay, nextBlock } from '../sim/day.ts'
@@ -85,7 +85,7 @@ export function MapLayer({ game }: { game: Controls }) {
   const ed = game.editor, v = game.view, s = game.session
   const destinations = game.places
   const preview = ed.curve
-  const plots = game.site ? millSites : []
+  const plots = game.site ? game.plots : []
   // Settlements identify their own yards. Show the latest at each one.
   const payments: Delivery[] = []
   if (s.run && !s.completed) {
@@ -336,7 +336,7 @@ export function MapLayer({ game }: { game: Controls }) {
     {destinations.map(destination => <PlaceNameplate key={destination.id} game={game} destination={destination}
       hailDelay={tracing && destination.id === 'pine' ? tracing.via / tracing.length * 2.1 : 0}/>)}
     {plots.map((site, i) => <button key={site} class="plot-pin" title={freight.sites[site].name}
-      aria-label={'Preview ' + freight.sites[site].name} aria-pressed={game.site === site} onClick={() => game.siteMill(site)}>
+      aria-label={'Preview ' + freight.sites[site].name} aria-pressed={game.site === site} onClick={() => game.siteIndustry(game.industry, site)}>
       <span>{'ABC'[i]}</span></button>)}
     {s.trains.map(t => <button key={t.id} class={'train-marker ' + t.id}
       aria-label={'Follow ' + engineName(s.state, t.id) + ' on the map'} onClick={() => game.follow(t.id)}>

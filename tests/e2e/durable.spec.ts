@@ -50,6 +50,7 @@ test('fresh Hobbyist saves confirmed planning, undo and redo, never the proposal
   await b.choose('Buy wagon $175')
   await b.choose('Done')
   const equipped = (await settled(page)).simulation
+  expect(equipped.journal.edits).toContainEqual({ kind: 'industry', industry: 'mill', site: 'meadow' })
   await b.choose('Undo')
   const restored = await roundTrip(page)
   expect(restored.simulation.state.cash).toBe(equipped.state.cash + 175)

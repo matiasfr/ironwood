@@ -1,6 +1,6 @@
-import { byEngine, freight, openingCash, order, stopIds, stopNames, type EngineId, type Works, type Stop, type Goods } from '../content/freight.ts'
+import { byEngine, dailyGrant, freight, openingCash, order, stopIds, stopNames, type EngineId, type Works, type Stop, type Goods } from '../content/freight.ts'
 import { applyBadges, used, validateStrip } from './badges.ts'
-import { company } from '../content/company.ts'
+import { company, hasHarbor } from '../content/company.ts'
 import { charterSchema, classic, companies, traits, type Charter } from '../content/companies.ts'
 import { applyPremiums, commissioning, closeService, type History } from './history.ts'
 import { type Company, openCompany, performanceFor, transferTicks, processTicks } from './company.ts'
@@ -49,7 +49,7 @@ export function startingRailway(seed: number, charter: Charter = classic): Railw
 }
 export const capacity = (train: Train) => freight.wagonCapacity * train.wagons
 export const forestLevel = (s: Railway) => Math.min(4, Math.floor(s.felled / 8))
-export const forestLimit = (s: Railway) => freight.stores.forest + 2 * forestLevel(s) + Number(s.company.era > 0) * company.quay.supply
+export const forestLimit = (s: Railway) => freight.stores.forest + 2 * forestLevel(s) + Number(hasHarbor(s.company.era)) * company.quay.supply
 export const demandLimit = (s: Railway) => Math.min(freight.stores.market, freight.stores.orders + 2 * Math.floor(s.delivered / 8))
 export const yardLimit = freight.stores.mill
 export const townLimit = freight.stores.market
@@ -138,14 +138,14 @@ export function startDay(railway: Railway, service: Service): Run {
     stats: byEngine(counters), fullForest: 0, fullYard: 0 }
 }
 
-export function nextDay(run: Run, grant = freight.dailyGrant): Railway {
+export function nextDay(run: Run, grant = dailyGrant(run.state.difficulty)): Railway {
   if (!run.done) throw new Error('The working day has not closed.')
   const state = structuredClone(run.state)
   state.day++
   state.company.skipCash = 0
   state.cash += grant
   delete state.company.hire
-  if (state.company.era) state.quayOrders = company.quay.orders
+  if (hasHarbor(state.company.era)) state.quayOrders = company.quay.orders
   state.demand = demandLimit(state)
   return state
 }

@@ -127,15 +127,15 @@ export function Orders({ game }: { game: Controls }) {
         ? s.issue ?? (message || 'Route ready · Orders take effect at sunrise.')
         : 'Orders are fixed until sunset.'}</span>
     </div>
-    <div class={'stocklist' + (state.company.era ? ' industrial' : '')}>
-      {order.concat(state.company.era ? ['quay'] : []).map(k => <span key={k}><Icon name={stopIcon[k]} size={20}/>
+    <div class={'stocklist' + (s.plan.expanded ? ' industrial' : '')}>
+      {order.concat(s.plan.expanded ? ['quay'] : []).map(k => <span key={k}><Icon name={stopIcon[k]} size={20}/>
         <b>{k === 'mill' ? site ? freight.sites[site].name : 'Mill needed' : stopNames[k]}</b>
         <small>{stopDetails(s, k)}</small>
       </span>)}
     </div>
     <p class="order-help">{rate ? 'Mill pays ' + money(rate.logs) + ' per log. Town pays ' + money(rate.lumber) +
       ' per bundle of lumber including the chain bonus.' : 'Place the mill to see the freight rates.'}{' '}
-      {rate && !!state.company.era && 'Copper Quay pays ' + money(rate.quay) + ' per bundle. '}
+      {rate && s.plan.expanded && 'Copper Quay pays ' + money(rate.quay) + ' per bundle. '}
       {editing ? 'New purchases refund in full until dispatch.' : ''}</p>
     <div class="actions">
       {editing && <button class="ink-link" onClick={() => { game.togglePanel(); game.siteMill() }}>

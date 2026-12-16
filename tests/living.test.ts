@@ -4,7 +4,7 @@ import { availableWorks, industries, openingCash } from '../src/content/freight.
 import { eraAt, eras, lastEra } from '../src/content/company.ts'
 import { Session } from '../src/session/session.ts'
 import { transferTicks } from '../src/sim/company.ts'
-import { upkeep } from '../src/sim/day.ts'
+import { nextDay, upkeep } from '../src/sim/day.ts'
 import { baseline, improved, replay } from '../src/sim/replay.ts'
 import { campaign, closeDay, compareRecovery, compareRoutes } from '../tools/campaign.ts'
 
@@ -98,6 +98,8 @@ describe('D37 and D48 · signed charters', () => {
   it('makes Tycoon leaner and keeps Sandbox running on an unprofitable line beyond the last era', () => {
     const hard = open({ ...classic, difficulty: 'tycoon' })
     expect([hard.era.target, hard.state.cash, hard.grant, hard.rescues]).toEqual([9250, 373, 30, 0])
+    closeDay(hard, 4)
+    expect(nextDay(hard.run!).cash).toBe(hard.state.cash + 30)
     const s = open({ ...classic, difficulty: 'sandbox' })
     expect(s.state.cash).toBe(999673)
     s.commit({ kind: 'order', engine: 'chestnut', stops: ['alder', 'mill'] })

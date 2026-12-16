@@ -1,5 +1,5 @@
 import { engineName, freight, industries, industryIds, type IndustryId, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
-import { eraAt } from '../content/company.ts'
+import { hasHarbor } from '../content/company.ts'
 import { type Outfit, outfitError, outfit } from './company.ts'
 import { quantity } from './ledger.ts'
 import { type Railway, type Train, lumberBuyer, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
@@ -44,7 +44,7 @@ export function quayApproach(rev: Revision) {
 export function beginPlan(seed: number, previous?: Revision, resumed?: Railway): Revision {
   const state = resumed ?? startingRailway(seed)
   const original = previous?.plan ?? startingPlan()
-  const plan = eraAt(state.company.era).leaf === 'harbor' ? unfold(original) : original
+  const plan = hasHarbor(state.company.era) ? unfold(original) : original
   const routes = plan === original ? previous?.routes ?? [] : circuits(plan)
   const previousRoute = previous?.routes[previous.choice]
   const choice = previousRoute ? routes.findIndex(r => r.edges.join() === previousRoute.edges.join()) : 0

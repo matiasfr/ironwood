@@ -1,5 +1,5 @@
 import { Frustum, LinearFilter, Matrix4, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type Texture } from 'three'
-import { type EngineId, type Site, engineIds, freight } from '../content/freight.ts'
+import { type EngineId, type IndustryId, type Site, engineIds, freight } from '../content/freight.ts'
 import { type Session } from '../session/session.ts'
 import { pose, wheels } from '../sim/motion.ts'
 import { type Plan } from '../sim/network.ts'
@@ -86,6 +86,7 @@ export class World {
   private paired = false
   private driving = new Map<EngineId, boolean>()
   selected: EngineId = 'chestnut'
+  previewIndustry: IndustryId = 'mill'
   previewSite?: Site
   engines: Partial<Record<EngineId, Placement>> = {}
   scenery = true
