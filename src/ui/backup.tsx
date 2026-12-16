@@ -89,6 +89,7 @@ export function Backups({ game }: { game: Controls }) {
     else wait(false)
   }
   const persist = async () => {
+    warn('')
     try {
       const retained = await navigator.storage.persist()
       note(retained ? 'Persistent storage granted. Keep a backup too.' : 'The browser declined. Export a backup to keep a copy.')
@@ -113,7 +114,9 @@ export function Backups({ game }: { game: Controls }) {
         <button class="choice" disabled={busy || !!saves.error} onClick={replace}>Replace with backup</button>
       </div>
     </> : <>
-      <p>Keep a portable copy of your campaign and collection. Clearing browser data can erase local saves.</p>
+      {error ? <p class="room-error" role="alert">{error} Your railway is unchanged.</p> :
+        storage ? <p role="status">{storage}</p> :
+          <p>Keep a portable copy of your campaign and collection. Clearing browser data can erase local saves.</p>}
       <div class="room-actions">
         {!saves.error && <ExportButton saves={saves}/>}
         <button class="choice" disabled={busy || !!saves.error} onClick={() => input.current?.click()}>
@@ -128,8 +131,6 @@ export function Backups({ game }: { game: Controls }) {
         {typeof navigator.storage?.persist === 'function' &&
           <button class="ink-link" disabled={busy} onClick={persist}>Request persistent storage</button>}
       </div>
-      {error && <p class="room-error" role="alert">{error} Your railway is unchanged.</p>}
-      {storage && <p role="status">{storage}</p>}
     </>}
   </div>
 }

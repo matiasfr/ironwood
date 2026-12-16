@@ -194,24 +194,53 @@ test('a second tab cannot overwrite a newer generation', async ({ page, board: b
   } finally { await other.close() }
 })
 
-test('a torn profile falls back to the paired previous generation and the next edit repairs it', async ({ page, board: b }) => {
-  await b.join()
-  const good = await settled(page)
-  await b.mill()
-  await settled(page)
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+async function damageSave(page: Page, part: 'profile' | 'index') {
+  await page.evaluate(part => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('ironwood')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const db = request.result
       const tx = db.transaction('saves', 'readwrite')
       const store = tx.objectStore('saves')
-      const head = store.get('head')
-      head.onsuccess = () => store.put({ damaged: true }, 'profile/' + head.result.current.slot)
+      if (part === 'index') store.delete('head')
+      else {
+        const head = store.get('head')
+        head.onsuccess = () => store.put({ damaged: true }, 'profile/' + head.result.current.slot)
+      }
       tx.oncomplete = () => { db.close(); resolve() }
       tx.onabort = () => reject(tx.error)
     }
-  }))
+  }), part)
+}
+
+test('a missing save index recovers the accepted day and collection from the same generation', async ({ page, board: b }) => {
+  await b.build()
+  await b.hold(880)
+  await b.choose('Dispatch')
+  await b.sunset()
+  await b.choose('Plan day 2')
+  const accepted = await settled(page)
+  await damageSave(page, 'index')
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('previous good save')
+  const repaired = await settled(page)
+  expect(repaired.storage.generation).toBeGreaterThan(accepted.storage.generation)
+  expect(repaired.simulation).toEqual(accepted.simulation)
+  await b.choose('Dismiss notice')
+  await b.choose('Take Scenic Route')
+  await roundTrip(page)
+  await b.choose('Hobby Room')
+  await b.choose('Cabinet')
+  await expect(page.locator('.cabinet-drawers button')).toHaveCount(1)
+  await expect(page.locator('.service-book')).toContainText('Days worked1')
+})
+
+test('a torn profile falls back to the paired previous generation and the next edit repairs it', async ({ page, board: b }) => {
+  await b.join()
+  const good = await settled(page)
+  await b.mill()
+  await settled(page)
+  await damageSave(page, 'profile')
   await page.reload()
   await expect(page.getByRole('alert')).toContainText('previous good save')
   expect((await settled(page)).simulation).toEqual(good.simulation)
@@ -221,9 +250,7 @@ test('a torn profile falls back to the paired previous generation and the next e
   await expect(b.button('Dispatch')).toBeEnabled()
 })
 
-test('quota failure at the head write blocks tick one, offers export and permits a clean retry', async ({ page, board: b }) => {
-  await b.build()
-  const before = await settled(page)
+async function failNextSave(page: Page) {
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put
     IDBObjectStore.prototype.put = function (value, key) {
@@ -234,6 +261,12 @@ test('quota failure at the head write blocks tick one, offers export and permits
       return put.call(this, value, key)
     }
   })
+}
+
+test('quota failure at the head write blocks tick one, offers export and permits a clean retry', async ({ page, board: b }) => {
+  await b.build()
+  const before = await settled(page)
+  await failNextSave(page)
   await b.hold(50)
   await b.choose('Dispatch')
   await expect(page.getByRole('alert')).toContainText('Storage full')
@@ -295,7 +328,9 @@ async function hitTargets(page: Page, selector: string) {
       if (!r.width && !r.height) continue
       const name = el.getAttribute('aria-label') || el.textContent?.slice(0, 40)
       const front = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      if (r.width < 44 || r.height < 44 || !el.contains(front) || r.left < 0 ||
+      const sheet = el.closest('.room-paper')?.getBoundingClientRect()
+      const clipped = sheet && (r.left < sheet.left || r.right > sheet.right || r.top < sheet.top || r.bottom > sheet.bottom)
+      if (clipped || r.width < 44 || r.height < 44 || !el.contains(front) || r.left < 0 ||
         r.top < 0 || r.right > innerWidth || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 2) {
         issues.push(name + ' ' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') +
           ' overflow=' + (el.scrollWidth - el.clientWidth) + ' hit=' + front?.tagName)
@@ -305,6 +340,35 @@ async function hitTargets(page: Page, selector: string) {
   })
   expect(issues, selector).toEqual([])
 }
+
+test.describe('Phone with a storage warning', () => {
+  test.use({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 2, hasTouch: true, reducedMotion: 'reduce' })
+  test('keeps retry and export reachable alongside the collection and backup controls at 130%', async ({ page, board: b }) => {
+    const tap = (name: string) => b.choose(name, true)
+    await tap('Mute')
+    await tap('Settings')
+    await page.getByLabel('Interface size').selectOption('1.3')
+    await tap('Close panel')
+    await b.build(true)
+    await settled(page)
+    await failNextSave(page)
+    await tap('Dispatch')
+    await expect(page.getByRole('alert')).toContainText('Storage full')
+    await hitTargets(page, '.save-banner button')
+    await tap('Hobby Room')
+    await hitTargets(page, '.hobby-room button')
+    await tap('Backups')
+    await hitTargets(page, '.hobby-room button')
+    await expect(b.button('Import JSON')).toBeDisabled()
+    await tap('New company')
+    await hitTargets(page, '.hobby-room button, .hobby-room input')
+    await tap('Retry save')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await tap('Continue saved run')
+    await expect(b.button('Resume')).toBeVisible()
+    expect((await roundTrip(page)).simulation.journal.tick).toBe(0)
+  })
+})
 
 for (const [width, height] of [[1366, 768], [1210, 748], [640, 360]] as const) {
   test.describe('Hobby Room · ' + width + ' × ' + height, () => {
@@ -348,10 +412,22 @@ for (const [width, height] of [[1366, 768], [1210, 748], [640, 360]] as const) {
       await check()
       await tap('Backups')
       await check()
+      const copy = await downloadBackup(page)
+      const [importer] = await Promise.all([page.waitForEvent('filechooser'), tap('Import JSON')])
+      await importer.setFiles({ name: 'company.json', mimeType: 'application/json', buffer: Buffer.from(copy) })
+      await expect(board.button('Replace with backup')).toBeEnabled()
+      await check()
+      await tap('Cancel import')
       await tap('New company')
       await tap('Blackstone & Co.')
       await tap('Tycoon')
       await check()
+      await tap('Start company')
+      await expect(room.getByRole('alert')).toContainText('Your collection stays')
+      await expect(room.getByRole('alert')).toBeInViewport({ ratio: 1 })
+      await expect(board.button('Cancel')).toBeFocused()
+      await check()
+      await tap('Cancel')
       await tap('Continue saved run')
       await expect(board.button('Unmute')).toBeVisible()
       expect((await settled(page)).simulation).toEqual(value.simulation)
@@ -362,6 +438,17 @@ for (const [width, height] of [[1366, 768], [1210, 748], [640, 360]] as const) {
       await expect(board.canvas).toBeFocused()
       await roundTrip(page)
       await expect(board.button('Connect quay')).toBeVisible()
+      await tap('Hobby Room')
+      await tap('Backups')
+      const [sameSetup] = await Promise.all([page.waitForEvent('filechooser'), tap('Import JSON')])
+      await sameSetup.setFiles({ name: 'company.json', mimeType: 'application/json', buffer: Buffer.from(copy) })
+      await tap('Replace with backup')
+      await tap('Hobby Room')
+      await tap('Backups')
+      await expect(board.button('Review pre-import backup')).toBeEnabled()
+      await check()
+      await tap('Continue saved run')
+      expect((await settled(page)).simulation).toEqual(value.simulation)
     })
   })
 }

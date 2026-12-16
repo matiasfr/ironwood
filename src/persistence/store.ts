@@ -5,7 +5,8 @@ import { cursorSchema, IncompatibleSave, restore, seal, type Cursor, type Envelo
 // The callback is synchronous. All requests, including the compare and
 // the writes it authorizes, belong to a single native transaction.
 type Rows = Map<string, unknown>
-type Access<T> = (read: Rows, put: (key: string, value: unknown) => void) => T
+type Put = (key: string, value: unknown) => void
+type Access<T> = (read: Rows, put: Put) => T
 export interface Driver {
   transaction<T>(keys: string[], mode: IDBTransactionMode, access: Access<T>): Promise<T>
 }
@@ -92,18 +93,40 @@ const manifest = z.strictObject({
   previous: z.object({ slot: z.literal([0, 1]) }).passthrough().optional(),
 })
 const keys = (slot: Slot) => ['campaign/' + slot, 'profile/' + slot]
-const all = ['head', ...keys(0), ...keys(1)]
+const indexes = ['head', 'index-backup']
+const all = [...indexes, ...keys(0), ...keys(1)]
 const stamp = (checksum: string, cursor: Cursor) => fingerprint([checksum, cursor])
 const versionOf = (head: Head, ref = head.current): Version => ({ generation: head.generation, slot: ref.slot })
 
+// The two campaign slots need an independent record of which one was
+// committed last. Never guess by comparing balances or journal lengths
+// (imports, rewinds and replacements can all move those backwards).
+function stableIndex(head: Head): Head {
+  const { cursor: _cursor, cursorCheck: _stamp, ...current } = head.current
+  return { ...head, current }
+}
+
+function writeHead(put: Put, next: Head) {
+  const index = stableIndex(next)
+  put('index-backup', { index, checksum: fingerprint(index) })
+  put('head', next)
+}
+
 function readHead(rows: Rows) {
-  const head = rows.get('head')
+  const head = rows.get('head') as Head | undefined
+  const backup = rows.get('index-backup') as { index?: Head; checksum?: string } | undefined
+  if (backup?.index && manifest.safeParse(backup.index).success && fingerprint(backup.index) === backup.checksum) {
+    if (!head || !manifest.safeParse(head).success || fingerprint(stableIndex(head)) !== backup.checksum) {
+      return backup.index
+    }
+    return head
+  }
   if (head === undefined) {
     if (all.some(key => rows.get(key) !== undefined)) throw new Error('The save index is unreadable.')
     return
   }
   if (!manifest.safeParse(head).success) throw new Error('The save index is unreadable.')
-  return head as Head
+  return head
 }
 
 function verifyVersion(rows: Rows, expected: Version) {
@@ -146,12 +169,23 @@ export class SaveStore {
     this.driver = driver ?? (typeof window === 'undefined' ? new MemoryDriver() : new IndexedDriver())
   }
 
+  private repair(head: Head, pointer: Pointer) {
+    return this.driver.transaction(indexes, 'readwrite', (latest, put) => {
+      const { current } = verifyVersion(latest, versionOf(head))
+      if (!current || current.checksum !== head.current.checksum) throw new StaleSave()
+      const next = { ...head, generation: head.generation + 1, current: pointer }
+      writeHead(put, next)
+      return versionOf(next)
+    })
+  }
+
   async load(): Promise<Loaded> {
     const rows = await this.driver.transaction(all, 'readonly', rows => rows)
     const head = readHead(rows)
     if (!head) return { version: { generation: 0 }, hasBackup: false }
+    let game: Restored
     try {
-      return { version: versionOf(head), game: readGame(rows, head.current), hasBackup: head.hasBackup }
+      game = readGame(rows, head.current)
     } catch (error) {
       // An older tab must never overwrite a newer rules pack.
       if (error instanceof IncompatibleSave) throw error
@@ -166,20 +200,18 @@ export class SaveStore {
       }
       if (departure) {
         const { cursor, game } = departure
-        const version = await this.driver.transaction(['head'], 'readwrite', (latest, put) => {
-          const { current } = verifyVersion(latest, versionOf(head))
-          if (!current || current.checksum !== head.current.checksum) throw new StaleSave()
-          const next = { ...head, generation: head.generation + 1,
-            current: { ...current, cursor, cursorCheck: stamp(current.checksum, cursor) } }
-          put('head', next)
-          return versionOf(next)
-        })
+        const version = await this.repair(head, { ...head.current, cursor, cursorCheck: stamp(head.current.checksum, cursor) })
         return { version, game, fallback: true, hasBackup: head.hasBackup }
       }
       if (!head.previous) throw error
       return { version: versionOf(head, head.previous), game: readGame(rows, head.previous),
         fallback: true, hasBackup: head.hasBackup }
     }
+    if (rows.get('head') !== head) {
+      const version = await this.repair(head, head.current)
+      return { version, game, fallback: true, hasBackup: head.hasBackup }
+    }
+    return { version: versionOf(head), game, hasBackup: head.hasBackup }
   }
 
   // Used only when the installed build cannot read the active save.
@@ -205,7 +237,7 @@ export class SaveStore {
     const { runId, journal } = data.campaign
     const cursor = data.recovery.cursor
     const decision = journal.edits.length, receipt = journal.phase === 'receipt'
-    const read = mode === 'import' || !expected.generation ? all : ['head']
+    const read = mode === 'import' || !expected.generation ? all : indexes
     return this.driver.transaction(read, 'readwrite', (rows, put) => {
       const { head, current } = verifyVersion(rows, expected)
       if (current && mode === 'update') {
@@ -233,16 +265,16 @@ export class SaveStore {
       const next: Head = { generation: expected.generation + 1, current: pointer, previous, hasBackup }
       put('campaign/' + slot, row)
       put('profile/' + slot, profile)
-      put('head', next)
+      writeHead(put, next)
       return versionOf(next)
     })
   }
 
-  // Cursor writes touch only this small row. Stale progress cannot move
+  // Cursor writes touch only the small index rows. Progress cannot move
   // backwards, advance a different attempt or reopen a frozen receipt.
   async cursor(expected: Version, progress: Cursor): Promise<Version> {
     const cursor = cursorSchema.parse(progress)
-    return this.driver.transaction(['head'], 'readwrite', (rows, put) => {
+    return this.driver.transaction(indexes, 'readwrite', (rows, put) => {
       const { head, current } = verifyVersion(rows, expected)
       if (!head || !current?.cursor || current.cursor.attemptId !== cursor.attemptId ||
         current.cursor.tick > cursor.tick) throw new StaleSave()
@@ -250,7 +282,7 @@ export class SaveStore {
       const next: Head = { ...head, generation: head.generation + 1,
         current: { ...current, cursor, cursorCheck: stamp(current.checksum, cursor) },
         previous: current === head.current ? head.previous : undefined }
-      put('head', next)
+      writeHead(put, next)
       return versionOf(next)
     })
   }

@@ -3,7 +3,7 @@ import { badgeIds, badges, eras, rankOf, type Badge } from '../content/company.t
 import { companies, companyIds, difficulties, difficultyIds, targetFor, type Charter } from '../content/companies.ts'
 import { dailyGrant, openingCash, type EngineId } from '../content/freight.ts'
 import type { Controls, RoomPage } from '../input/controls.ts'
-import { Backups, SaveBanner } from './backup.tsx'
+import { Backups, ExportButton, SaveBanner } from './backup.tsx'
 import { Enamel } from './company.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { companyRule, ServiceBook } from './service.tsx'
@@ -53,6 +53,12 @@ type Setup = Charter & { seed: string }
 function Launch({ game, setup, change }: { game: Controls; setup: Setup; change: (s: Setup) => void }) {
   const [confirm, ask] = useState(false)
   const [busy, wait] = useState(false)
+  const focus = useRef<HTMLButtonElement>(null)
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    if (opened.current) focus.current?.focus()
+    opened.current = true
+  }, [confirm])
   const { companyId, difficulty, seed } = setup
   const charter = { companyId, difficulty }, s = game.session
   const numeric = seed.trim() === '' ? 1830 : Number(seed)
@@ -64,7 +70,29 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
     if (await game.saves.launch(charter, numeric)) game.restoreTable()
     else wait(false)
   }
-  const select = (patch: Partial<Setup>) => { ask(false); change({ ...setup, ...patch }) }
+  const blocked = busy || !valid || (!!game.saves.error && !game.saves.offline)
+  if (confirm) return <section class="replace-run" aria-labelledby="replace-title">
+    <h3 id="replace-title">Replace the active railway?</h3>
+    <div class="save-columns">
+      <article class="save-contents">
+        <small>Current run · Day {s.state.day}</small>
+        <strong>{s.operator.name}</strong>
+        <span>{s.mode.name} · Seed {s.seed}</span>
+      </article>
+      <article class="save-contents">
+        <small>New company · Day 1</small>
+        <strong>{companies[companyId].name}</strong>
+        <span>{difficulties[difficulty].name} · Seed {numeric}</span>
+      </article>
+    </div>
+    <p class="room-error" role="alert">Your collection stays. Export first to keep a copy of the current run.</p>
+    <div class="room-actions">
+      <button ref={focus} type="button" class="ink-link" disabled={busy} onClick={() => ask(false)}>Cancel</button>
+      {!game.saves.error && <ExportButton saves={game.saves}/>}
+      <button type="button" class="choice" disabled={blocked} onClick={() => void launch()}>Replace active run</button>
+    </div>
+  </section>
+  const select = (patch: Partial<Setup>) => change({ ...setup, ...patch })
   return <form class="launch-page" onSubmit={e => { e.preventDefault(); void launch() }}>
     <fieldset class="company-cards" disabled={busy}>
       <legend>Starting company</legend>
@@ -96,14 +124,12 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
     <div class="room-actions">
       <label>Seed <input aria-label="Company seed" placeholder="1830" inputMode="numeric" maxLength={17} value={seed}
         aria-invalid={!valid} onInput={e => select({ seed: e.currentTarget.value })}/></label>
-      {confirm && <button type="button" class="ink-link" onClick={() => ask(false)}>Cancel</button>}
-      <button type="submit" class="choice" disabled={busy || !valid || (!!game.saves.error && !game.saves.offline)}>
-        {confirm ? 'Replace active run' : game.saves.offline ? 'Start offline' : 'Start company'}<Icon name="chevron" size={16}/>
+      <button ref={focus} type="submit" class="choice" disabled={blocked}>
+        {game.saves.offline ? 'Start offline' : 'Start company'}<Icon name="chevron" size={16}/>
       </button>
     </div>
     {!valid && <p role="alert" class="room-error">Enter a whole number within ±9,007,199,254,740,991.</p>}
-    {confirm && <p class="room-error" role="alert">This replaces {s.operator.name}, day {s.state.day}. Your collection stays. Export first to keep this run.</p>}
-    {!confirm && valid && <small>Rewinds renew each era. Rescues last the whole campaign. Leave the seed blank for 1830.</small>}
+    {valid && <small>Rewinds renew each era. Rescues last the whole campaign. Leave the seed blank for 1830.</small>}
   </form>
 }
 
@@ -202,11 +228,13 @@ export function HobbyRoom({ game, page }: { game: Controls; page: RoomPage }) {
       <button key={tab.id} disabled={game.saves.replacing} aria-pressed={tab.id === page} onClick={() => open(tab.id)}>
         <Icon name={tab.icon} size={19}/>{tab.label}
       </button>)}</nav>
-    <div class="room-paper" key={page}>
+    <div class="room-frame">
       <SaveBanner game={game}/>
-      {page === 'company' ? <Launch game={game} setup={setup} change={change}/> :
-        page === 'album' ? <Album game={game}/> : page === 'cabinet' ? <Cabinet game={game}/> :
-          page === 'ledger' ? <Ledger game={game} replay={s => { change(s); open('company') }}/> : <Backups game={game}/>}
+      <div class="room-paper" key={page}>
+        {page === 'company' ? <Launch game={game} setup={setup} change={change}/> :
+          page === 'album' ? <Album game={game}/> : page === 'cabinet' ? <Cabinet game={game}/> :
+            page === 'ledger' ? <Ledger game={game} replay={s => { change(s); open('company') }}/> : <Backups game={game}/>}
+      </div>
     </div>
   </dialog>
 }
