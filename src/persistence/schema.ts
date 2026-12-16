@@ -1,0 +1,147 @@
+import { z } from 'zod'
+import { badgeIds, eventIds, hireIds } from '../content/company.ts'
+import { charterSchema } from '../content/companies.ts'
+import { engineIds, freight, industryIds, rulesHash, rulesVersion, siteIds, stopIds } from '../content/freight.ts'
+import { buildId } from '../content/table.ts'
+import { Session, type Snapshot } from '../session/session.ts'
+import { fingerprint } from '../sim/seed.ts'
+import type { Railway } from '../sim/day.ts'
+import type { Receipt } from '../sim/receipt.ts'
+import { profileSchema, runIdSchema, type Profile } from './profile.ts'
+
+export const maxBytes = 4 * 1024 * 1024
+const metadata = { schema: 1, build: buildId, rules: rulesVersion, contentHash: rulesHash } as const
+const speed = z.literal([1, 2, 4])
+const index = z.int().nonnegative()
+const rail = z.string().regex(/^[a-z][a-z0-9]{0,47}$/)
+const point = z.strictObject({ x: z.int().min(-40000).max(40000), y: z.int().min(-20000).max(20000) })
+const target = z.union([rail, point, z.strictObject({ edge: rail, index })])
+const bend = z.int().min(-8000).max(8000)
+const command = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('build'), from: target, to: target, bend, controls: z.array(point).max(95).optional() }),
+  z.strictObject({ kind: z.literal('reshape'), id: rail, bend }),
+  z.strictObject({ kind: z.literal('remove'), id: rail }),
+  z.strictObject({ kind: z.literal('mill'), site: z.enum(siteIds) }),
+  z.strictObject({ kind: z.literal('industry'), industry: z.enum(industryIds), site: z.enum(siteIds) }),
+  z.strictObject({ kind: z.literal(['engine', 'wagon', 'rebuild']), buy: z.boolean() }),
+  z.strictObject({ kind: z.literal('order'), engine: z.enum(engineIds), stops: z.array(z.enum(stopIds)).max(stopIds.length) }),
+  z.strictObject({ kind: z.literal('route'), choice: index }),
+  z.strictObject({ kind: z.literal('hire'), item: z.enum(hireIds), buy: z.boolean() }),
+  z.strictObject({ kind: z.literal('swap'), from: index, to: index }),
+  z.strictObject({ kind: z.literal('event'), id: z.enum(eventIds) }),
+  z.strictObject({ kind: z.literal('draft'), id: z.enum(badgeIds).optional(), replace: index.optional() }),
+  z.strictObject({ kind: z.literal('rescue'), sacrifice: z.enum([...badgeIds, 'auction', 'mortgage']) }),
+  z.strictObject({ kind: z.literal('dispatch'), speed }),
+  z.strictObject({ kind: z.literal(['undo', 'redo', 'reset', 'reroll', 'rewind', 'accept', 'newspaper']) }),
+])
+const journal = z.strictObject({
+  ...charterSchema.shape, seed: z.int(), content: z.literal(rulesHash), edits: z.array(command).max(12000),
+  tick: index.max(freight.dayTicks),
+  phase: z.enum(['event', 'planning', 'draft', 'running', 'receipt', 'newspaper', 'rescue', 'victory', 'defeat']),
+  speed,
+})
+export const cursorSchema = z.strictObject({
+  attemptId: z.string().min(1).max(128), tick: index.max(freight.dayTicks - 1), speed,
+})
+export type Cursor = z.infer<typeof cursorSchema>
+
+export type Campaign = {
+  runId: string; decisionId: string; acceptanceId?: string; journal: Snapshot
+  state: Railway; rewinds: number; rescues: number
+}
+export type Recovery = { cursor?: Cursor; departure?: Railway; pending?: Receipt }
+export type Save = { campaign: Campaign; profile: Profile; recovery: Recovery }
+export type Envelope = Save & typeof metadata & { checksum: string }
+export type Restored = { session: Session; runId: string; profile: Profile }
+
+export function cursorFor(session: Session, runId: string): Cursor {
+  return { attemptId: runId + '/' + session.state.day + '/' + session.decisionNumber, tick: session.ticks, speed: session.speed }
+}
+
+// Confirmed commands reconstruct the full undo and redo stacks, including
+// branch cuts and unselected routes. The frozen state also
+// preserves all actual offers, balances, service, cargo and RNG streams.
+export function capture(s: Session, runId: string, profile: Profile): Save {
+  const journal = s.snapshot(), edits = journal.edits
+  const last = edits.findLastIndex(cmd => cmd.kind === 'accept')
+  const campaign: Campaign = {
+    runId, decisionId: runId + '/' + edits.length + '/' + (s.lastDecision ?? 'start'),
+    ...(last < 0 ? {} : { acceptanceId: runId + '/' + (last + 1) + '/accept' }),
+    journal, state: structuredClone(s.state), rewinds: s.rewinds, rescues: s.rescues,
+  }
+  const recovery: Recovery = {}
+  if (s.run && !s.completed) {
+    // The departure never advances. Only the cursor moves.
+    campaign.state = structuredClone(s.departureState!)
+    journal.tick = 0
+    journal.phase = 'running'
+    journal.speed = 1
+    recovery.cursor = cursorFor(s, runId)
+  } else if (s.completed) {
+    recovery.departure = structuredClone(s.departureState!)
+    recovery.pending = structuredClone(s.paper!)
+  }
+  return { campaign, profile, recovery }
+}
+
+export class IncompatibleSave extends Error {
+  constructor() { super('This railway needs a different build or rules pack. The original is protected.') }
+}
+
+const object = z.record(z.string(), z.unknown())
+const envelope = z.strictObject({
+  schema: z.literal(metadata.schema), build: z.literal(buildId), rules: z.literal(rulesVersion), contentHash: z.literal(rulesHash),
+  campaign: z.strictObject({
+    runId: runIdSchema, decisionId: z.string().max(128), acceptanceId: z.string().max(128).optional(),
+    journal, state: object, rewinds: index.max(2), rescues: index.max(2),
+  }),
+  profile: profileSchema,
+  recovery: z.strictObject({ cursor: cursorSchema.optional(), departure: object.optional(), pending: object.optional() }),
+  checksum: z.string().regex(/^[a-f0-9]{8}$/),
+})
+export function seal(save: Save): Envelope {
+  const body = { ...metadata, campaign: save.campaign, profile: save.profile, recovery: save.recovery }
+  return { ...body, checksum: fingerprint(body) }
+}
+
+function bounded(json: string) {
+  if (json.length > maxBytes || new TextEncoder().encode(json).length > maxBytes) {
+    throw new Error('The backup exceeds the 4 MiB limit.')
+  }
+  return json
+}
+export const exportJSON = (save: Save) => bounded(JSON.stringify(seal(save)))
+
+// Read into a new session before letting an import touch the live game.
+// Only typed commands drive replay. Derived railway/receipt objects must
+// match it byte for byte and never get assigned to the simulation.
+export function restore(raw: unknown, durableCursor?: Cursor): Restored {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid Ironwood backup.')
+  const { checksum, ...body } = raw as Record<string, unknown>
+  if (fingerprint(body) !== checksum) throw new Error('The backup checksum does not match.')
+  if (body.schema !== metadata.schema || body.rules !== rulesVersion ||
+    body.contentHash !== rulesHash || body.build !== buildId) throw new IncompatibleSave()
+  const parsed = envelope.safeParse(raw)
+  if (!parsed.success) throw new Error('Invalid backup data at ' + parsed.error.issues[0]!.path.join('.') + '.')
+  const { campaign, profile, recovery } = parsed.data
+  const { runId, journal } = campaign
+  const cursor = durableCursor ?? recovery.cursor
+  if (!!cursor !== (journal.phase === 'running') || (cursor && (journal.tick !== 0 || !recovery.cursor ||
+    cursor.attemptId !== recovery.cursor.attemptId || cursor.tick < recovery.cursor.tick))) {
+    throw new Error('Invalid departure cursor.')
+  }
+  const session = Session.recover(cursor ? { ...journal, tick: cursor.tick, speed: cursor.speed } : journal)
+  const expected = capture(session, runId, profile)
+  if (JSON.stringify(campaign) !== JSON.stringify(expected.campaign) ||
+    JSON.stringify({ ...recovery, cursor }) !== JSON.stringify(expected.recovery)) {
+    throw new Error('The decisions do not match the saved railway or receipt.')
+  }
+  return { session, runId, profile }
+}
+
+export function importJSON(json: string): Restored {
+  bounded(json)
+  let raw: unknown
+  try { raw = JSON.parse(json) } catch { throw new Error('Choose an Ironwood JSON backup.') }
+  return restore(raw)
+}
