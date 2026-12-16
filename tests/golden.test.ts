@@ -308,10 +308,13 @@ describe('Rules 5 recovery', () => {
     const current = session.paper!.badgeReport.find(b => b.id === id)!
     expect(current.count).toBe(0)
     expect(current.reason).toBeTruthy()
-    expect(current.reason).not.toBe(miss.reason)
+    if (id === 'master') {
+      expect(current.reason).toBe('No Prestige effect fired immediately to the left.')
+      expect(current.reason).toBe(miss.reason)
+    } else expect(current.reason).not.toBe(miss.reason)
     expect(roundTrip(session).paper).toEqual(session.paper)
     // A resealed but invented sentence is still not a valid D1 receipt.
-    miss.reason = current.reason
+    miss.reason = id === 'master' ? 'Neither adjacent Prestige multiplier fired.' : current.reason
     const { checksum: _sum, ...body } = old
     expect(() => restore({ ...body, checksum: fingerprint(body) })).toThrow(/protected/)
   })

@@ -137,12 +137,11 @@ const d1Misses: Partial<Record<Badge, string>> = {
   export: 'No lumber reached a buyer.',
   junction: 'No qualifying delivery after the other engine.',
   history: 'No profitable service with a Pioneer veteran.',
-  master: 'No Prestige effect fired immediately to the left.',
 }
 function previousReceipt(paper: Receipt) {
   const { fares: _fares, ...old } = paper
   const badgeReport = old.badgeReport.map(b => {
-    if (!b.reason || b.id === 'master' && b.rank === 3) return b
+    if (!b.reason) return b
     return { ...b, reason: d1Misses[b.id] ?? b.reason }
   })
   const { millwork: _m, passengers: _p, ...units } = old.units

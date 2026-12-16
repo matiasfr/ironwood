@@ -160,7 +160,7 @@ export const company = z.object({
       ],
     },
     master: {
-      name: 'Station Master', group: 'Prestige', rarity: 'Rare', miss: 'No neighbouring Prestige multiplier to repeat.',
+      name: 'Station Master', group: 'Prestige', rarity: 'Rare', miss: 'No Prestige effect fired immediately to the left.',
       ranks: [
         { value: 1, rule: 'Repeat the Prestige multiplier immediately to the left.' },
         { value: 2, rule: 'Repeat the left Prestige multiplier with +1 (×2 becomes ×3).' },

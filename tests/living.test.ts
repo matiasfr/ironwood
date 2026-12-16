@@ -22,7 +22,7 @@ const restore = (s: Session) => Session.recover(JSON.parse(JSON.stringify(s.snap
 
 describe('D37 and D48 · signed charters', () => {
   it('pins the three company outcomes and preserves the original C+ failure and restart comparisons', () => {
-    expect(compareRoutes(1830).map(r => r.finalHash)).toEqual(['bd2bc9b1', '2568932b', '30513892'])
+    expect(compareRoutes(1830).map(r => r.finalHash)).toEqual(['9fd8ee4d', '37a4f95b', '1f4718ad'])
     expect(compareRecovery().map(r => [r.finalHash, r.restartHash])).toEqual([
       ['0c5dbd64', 'e6236697'], ['181aa412', 'e6236697'],
     ])
