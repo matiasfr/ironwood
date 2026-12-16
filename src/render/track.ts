@@ -34,15 +34,17 @@ export class Track {
   private changed = true
   dirty = 0
 
-  constructor(scene: Scene, daylight: Vector3, terrace = false) {
-    // Allocate the extra western columns only while the leaf is in use.
-    const columns = terrace ? 11 : 8
+  constructor(scene: Scene, daylight: Vector3, westernLeaf = false) {
+    // The two textures meet exactly at x = -16. Adding just the three
+    // western columns preserves the Industrial rails and their GPU page.
+    const columns = westernLeaf ? 3 : 8
+    const right = westernLeaf ? -16 : 32
     this.width = columns * side
     this.page = pixels(this.width, height * top)
     this.batch = new LayerBatch(this.page.texture, rows * columns * top, daylight, false)
     scene.add(this.batch.mesh)
     for (let j = 0; j < rows; ++j) for (let i = 0; i < columns; ++i) {
-      const x = (i - columns) * span + 32, y = (j - rows / 2) * span
+      const x = (i - columns) * span + right, y = (j - rows / 2) * span
       this.chunks.push({
         x, y, box: new Box3(new Vector3(x, y, -0.1), new Vector3(x + span, y + span, 0.4)),
         members: [], layers: Array.from({ length: top }, (_, k) => [i * side, j * side + k * height, side, side]),
@@ -89,7 +91,6 @@ export class Track {
   }
 
   cull(frustum: Frustum) {
-    // The full table has 44 chunks, beyond a single 32-bit bitmask.
     for (const chunk of this.chunks) {
       const visible = !!chunk.members.length && frustum.intersectsBox(chunk.box)
       if (visible !== chunk.visible) this.changed = true

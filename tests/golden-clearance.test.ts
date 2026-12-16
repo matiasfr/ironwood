@@ -1,12 +1,44 @@
+import { createHash } from 'node:crypto'
+import { Scene, Vector3 } from 'three'
 import { it, expect } from 'vitest'
 import { type Blocks } from '../src/render/blocks.ts'
 import { eastViaduct, landmarks, wharf } from '../src/render/landmarks.ts'
-import { railHeight } from '../src/render/track.ts'
+import { railHeight, Track } from '../src/render/track.ts'
 import { pavilionLinks } from '../src/sim/network.ts'
 import { chainage, frontLength } from '../src/sim/traffic.ts'
 import { bodies, separation } from './clearance.ts'
 import { goldenMorning } from './golden.ts'
 import stock from '../art/rolling-stock.json' with { type: 'json' }
+
+it('opens the western rail page without repainting the original line or changing a texel', () => {
+  const scene = new Scene(), light = new Vector3(1, 1, 1)
+  const original = new Track(scene, light), west = new Track(scene, light, true)
+  const { plan } = goldenMorning('planning')
+  original.rebuild({ ...plan, terrace: false, edges: plan.edges.filter(e => e.id !== 'excursion') })
+  original.rebuild(plan)
+  west.rebuild(plan)
+  expect(original.dirty).toBe(0)
+  expect(west.dirty).toBeGreaterThan(0)
+  expect(original.bytes + west.bytes).toBe(21_415_680)
+  // Read in world order across the seam. The hashes were measured on the
+  // single 11-column page before splitting the western three columns off.
+  const digest = () => {
+    const hash = createHash('sha256')
+    const pages = [west, original].map(rails => rails.mesh.material.uniforms.atlas!.value.image as
+      { data: Uint8Array; width: number; height: number })
+    for (let j = 0; j < pages[0]!.height; j++) for (const { data, width } of pages) {
+      hash.update(data.subarray(j * width * 4, (j + 1) * width * 4))
+    }
+    return hash.digest('hex')
+  }
+  expect(digest()).toBe('92415842335e730a494fd395ee5db169eb8d7da0d1be018c7418f6fe67b41749')
+  const full = goldenMorning()
+  for (const page of [original, west]) page.rebuild({ ...full.plan, edges: [...full.plan.edges, ...full.service!.sidings] })
+  expect(digest()).toBe('7523c29489e048e765a97414a2272ea79c8afccc8d1c447c544ce54d1552b529')
+  west.dispose()
+  expect(scene.children).toEqual([original.mesh])
+  original.dispose()
+})
 
 // Capture the very same planks, beams and posts the renderer submits.
 // Use the full rectangular pilot to include overhang into either bank.

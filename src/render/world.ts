@@ -62,6 +62,7 @@ export class World {
   private screen = { x: 0, y: 0 }
   private focus = new Vector3()
   private track: Track
+  private terraceTrack?: Track
   private engineBatch: LayerBatch
   private wagons: LayerBatch
   private stations: LayerBatch
@@ -215,10 +216,10 @@ export class World {
     this.expanded = expanded
     if (west !== this.terrace) {
       this.terrace = west
-      this.metrics.bytes -= this.track.bytes
-      this.track.dispose()
-      this.track = new Track(this.scene, this.daylight, west)
-      this.metrics.bytes += this.track.bytes
+      this.metrics.bytes -= this.terraceTrack?.bytes ?? 0
+      this.terraceTrack?.dispose()
+      this.terraceTrack = west ? new Track(this.scene, this.daylight, true) : undefined
+      this.metrics.bytes += this.terraceTrack?.bytes ?? 0
     }
     this.plinth.dispose()
     this.table.batch.count = 0
@@ -256,8 +257,9 @@ export class World {
       const plan = paired && session.service
         ? { ...base, edges: [...base.edges, ...session.service.sidings] } : base
       this.track.rebuild(plan)
+      this.terraceTrack?.rebuild(plan)
       this.greenery.rebuild(plan, site, shop)
-      this.metrics.dirty = this.track.dirty
+      this.metrics.dirty = this.track.dirty + (this.terraceTrack?.dirty ?? 0)
     }
     const view = this.view
     // Camera-independent positions for all trains. The reference atlas
@@ -310,6 +312,7 @@ export class World {
     view.update()
     this.visible.setFromProjectionMatrix(this.matrix.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse))
     this.track.cull(this.visible)
+    this.terraceTrack?.cull(this.visible)
     this.overview = view.zoom < (this.terrace ? .5 : this.expanded ? (this.overview ? .68 : .62) : (this.overview ? .78 : .68))
     this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
     const progress = session.run ? ('ticks' in session.run ? session.run.ticks / freight.dayTicks
@@ -400,7 +403,8 @@ export class World {
     }
     this.metrics.draws = this.renderer.info.render.calls
     this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
-      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5 * (1 + Number(this.expanded) + Number(this.terrace) + Number(!!this.folding))
+      this.yard.layers + this.track.layers + (this.terraceTrack?.layers ?? 0) + this.detail.batch.count + this.table.batch.count +
+      decorLayers + 5 * (1 + Number(this.expanded) + Number(this.terrace) + Number(!!this.folding))
   }
 
   // These placements are copied into the instance buffer immediately.
@@ -441,6 +445,7 @@ export class World {
     this.life.dispose()
     this.greenery.dispose()
     this.yard.dispose()
+    this.terraceTrack?.dispose()
     for (const layer of [this.engineBatch, this.wagons, this.stations, this.track, this.detail, this.table]) layer.dispose()
     for (const page of this.pages) page.dispose()
     this.renderer.dispose()
