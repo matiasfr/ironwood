@@ -6,6 +6,7 @@ import { trainStatus } from '../session/journey.ts'
 import { capacity, expected, orderError, upkeep } from '../sim/day.ts'
 import { quantity } from '../sim/ledger.ts'
 import { planningError, salePrice, type Manage } from '../sim/planning.ts'
+import { ServiceBook } from './service.tsx'
 import { Icon } from './icons.tsx'
 import { money, rates, stopIcon, stopDetails } from './working.tsx'
 
@@ -85,6 +86,12 @@ export function Orders({ game }: { game: Controls }) {
       <span>{money(engine.costPerM)} per m</span>
       <span>{(engine.speed / 1000).toFixed(2).replace(/0$/, '')} m/s</span>
     </div>
+    <details class="service-history" key={t.id}>
+      <summary><Icon name="history" size={18}/>{engine.name} service history
+        <span>{t.history.distanceMeters} m · {t.history.deliveries} deliveries</span>
+      </summary>
+      <ServiceBook book={t.history}/>
+    </details>
     <div class="order-title">
       <b>Calling order</b>
       <span>{s.planning ? 'Next · ' + stopNames[t.next] : trainStatus(t, state, true, s.service)}</span>

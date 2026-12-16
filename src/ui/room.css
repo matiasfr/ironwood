@@ -1,0 +1,303 @@
+/* The accounts plate opens the room without adding another toolbar. */
+button.accounts { pointer-events: auto; min-height: 48px; text-align: left }
+@media (min-width: 1000px) and (min-height: 551px) {
+  button.accounts { top: calc(var(--top) + 70px); left: var(--left); border-radius: 10px }
+}
+button.accounts:hover, button.accounts:focus-visible { filter: brightness(1.13) }
+button.accounts .room-key { display: flex; flex-direction: column; align-items: center; gap: 3px; padding-left: 6px; border-left: 1px solid #917044 }
+.accounts .room-key small { font-size: 9px; letter-spacing: .03em }
+.launch-links, .room-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center }
+.launch-links { margin-top: .7em; border-top: 1px dotted #b08f55; padding-top: .45em }
+.launch-links button { min-width: 9em; border: 1px solid #966b37; color: #523215; background: #fff7df69 }
+.launch-links button:hover { background: #fff9e2 }
+.news-footer { flex-wrap: wrap }
+.fleet { flex-wrap: wrap }
+
+.save-banner {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 12px;
+  font: bold min(1em,15px)/1.3 "Trebuchet MS", sans-serif; color: #502416; text-align: center;
+  border: 2px solid #904223; border-radius: 6px; background: #ffedc0
+}
+.save-banner .choice, .room-actions .choice, .loading .choice { margin: 0; gap: .5em }
+main > .save-banner { position: absolute; z-index: 5; top: calc(var(--top) + 118px);
+  left: 50%; transform: translateX(-50%); width: max-content; max-width: min(75%, 860px); box-shadow: 0 4px 12px #2b180d80 }
+dialog .save-banner { margin: 6px }
+.receipt .save-banner { margin-right: 58px }
+.loading { gap: 12px }
+
+dialog.hobby-room {
+  --wood: linear-gradient(#96512014, #170b0780), url('../../assets/baked/walnut.png') center / 340px auto;
+  --paper-ink: #283d33;
+  width: min(1000px, 95vw); height: min(670px, 94dvh); max-height: calc(100dvh - 16px);
+  max-width: calc(100vw - var(--left) - var(--right)); overflow: hidden;
+  background: #51311e; border: 3px solid #431f0f; border-radius: 14px;
+  box-shadow: 0 0 0 1px #ffe5ae, 0 0 0 4px #422311, 0 20px 55px #190800ad; font-size: min(1em, 18px)
+}
+.hobby-room[open] { display: flex; flex-direction: column }
+.hobby-room::backdrop { background: #1b0f08a1; backdrop-filter: blur(3px) }
+.hobby-room header { position: relative; flex: none; justify-content: flex-start; gap: .85em; padding: 9px 22px 14px }
+.hobby-room header .crest { width: 47px }
+.hobby-room header h2 { font: bold 1.75em/1.15 Georgia,serif; letter-spacing: .015em }
+.hobby-room header .continue {
+  margin-left: auto; width: auto; padding: 0 14px; gap: 8px; border: 1px solid #cdab65; border-radius: 6px; background: #163128;
+  color: #ffe6a9; font-weight: bold; text-shadow: 0 1px 1px #142318; font-size: .88em
+}
+.hobby-room header .continue span { margin-left: -.28em }
+.hobby-room header .continue:hover { background: #3c6052 }
+.hobby-room button, .service-history summary { min-height: 44px; min-width: 44px }
+.hobby-room nav {
+  flex: none; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; padding: 10px 17px 12px;
+  background: var(--wood); border-bottom: 1px solid #321609; box-shadow: inset 0 -3px #42210e, inset 0 -5px #ac7839
+}
+.hobby-room nav button {
+  gap: .6em; padding: 3px; color: #ffeac0; border-radius: 6px; font: bold 1em/1.12 Georgia, serif;
+  box-shadow: inset 0 0 0 1px #3c1e0e, inset 0 0 0 2px #ba874e, 0 2px #221208;
+  background: linear-gradient(#63351dba,#301608cb)
+}
+.hobby-room nav button[aria-pressed=true] { background: var(--brass); color: #38220f; box-shadow: inset 0 0 0 2px #683b18, inset 0 0 0 3px #ffebae, 0 2px #1a0c05 }
+.hobby-room button:focus-visible, .service-history summary:focus-visible { outline: 3px solid #156d76; outline-offset: -4px }
+.hobby-room :is(nav,header,.pin-board) button:focus-visible { outline-color: #fff; box-shadow: inset 0 0 0 5px #0d6269 }
+.hobby-room button:hover:not(:disabled) { filter: brightness(1.09) }
+.room-paper {
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 22px 26px;
+  background: repeating-linear-gradient(1deg,#8b481909 0 1px,transparent 1px 4px),linear-gradient(115deg,#f2dfb4,#fff3d2 45%,#f3dfb2);
+  box-shadow: inset 0 0 0 5px #edd9a1, inset 0 0 0 6px #a97a40, inset 0 0 0 8px #fff3cd, inset 0 0 0 9px #b88c53;
+  color: var(--paper-ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums
+}
+.room-paper h3 { margin: 0 0 .5em; font-size: 1.32em; color: #40311f }
+.room-paper p { margin: .75em 0; line-height: 1.38 }
+.room-paper .letterpress, .save-contents > small, .service-book dt {
+  font: bold .73em/1.2 "Trebuchet MS",sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #744428
+}
+.room-paper .room-error { color: #8c3017; font-weight: bold }
+.room-actions { justify-content: flex-start }
+.room-actions label { display: flex; justify-content: flex-start; width: auto; min-height: 44px; gap: 10px; font-weight: bold; border: none; padding: 0 }
+.room-actions input { width: 13em; max-width: 35vw; font-variant-numeric: tabular-nums }
+
+.launch-page fieldset { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; min-inline-size: 0 }
+.launch-page legend { padding: 0; width: 100%; margin-bottom: 7px; font: bold 1.16em Georgia,serif; color: #513619 }
+.company-cards { grid-template-columns: repeat(3, minmax(0,1fr)) }
+.mode-cards { grid-template-columns: repeat(4, minmax(0,1fr)) }
+.launch-page fieldset button {
+  position: relative; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 10px;
+  border-radius: 8px; border: 1px solid #93602d; background: linear-gradient(156deg,#fff9e8,#ecd7a3);
+  box-shadow: inset 0 0 0 2px #fff1ce, inset 0 0 0 3px #c3a478, 0 2px #967044
+}
+.launch-page fieldset button[aria-pressed=true] { color: #ffefc9; background: var(--sheen),var(--enamel);
+  box-shadow: inset 0 0 0 2px #17332b, inset 0 0 0 4px #edca7c, 0 2px #4a2614 }
+.launch-page fieldset button[aria-pressed=true]::before { content: '✓'; position: absolute; right: 11px; top: 8px; font-weight: bold; color: #ffdc83 }
+.launch-page fieldset strong { font: bold 1.14em Georgia,serif }
+.company-stamp { display: grid; place-items: center; width: 45px; height: 45px; background: #27503f; color: #ffdf90;
+  border: 3px double #bd8a3d; border-radius: 50%; box-shadow: 0 2px 2px #32170960 }
+.blackstone .company-stamp { background: #4c4843 }
+.crown .company-stamp { background: #7e3424 }
+.launch-page .charter-card b { font-size: .93em; color: #803b22 }
+.launch-page .charter-card[aria-pressed=true] b { color: #ffc864 }
+.launch-page fieldset button > span:last-child { font-size: .86em; line-height: 1.27; text-wrap: balance }
+.launch-page .terms { text-align: center; padding: .52em; font-size: .93em; font-weight: bold; border-block: 3px double #ab8755 }
+.launch-page .room-actions { justify-content: flex-end }
+.launch-page .room-actions label { margin-right: auto }
+.launch-page > small { display: block; font-size: .8em; margin-top: .8em; color: #644023 }
+
+.album-page { display: grid; grid-template-columns: 1.85fr 1fr; gap: 20px; min-height: 100% }
+.pin-board, .cabinet-drawers, .display-case, .empty-shelf {
+  border-radius: 9px; background: var(--wood); padding: 14px; color: #fff4d4;
+  box-shadow: inset 0 0 0 2px #371a0b, inset 0 0 0 4px #c48d4b, inset 0 0 0 6px #461d0a, inset 0 0 27px #160901a8, 0 2px #bf9359
+}
+.pin-board { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px }
+.album-pin {
+  background: linear-gradient(145deg,#173d35,#142822); color: #fff1c8; font-weight: bold; border-radius: 7px;
+  box-shadow: inset 0 2px 6px #180c06, 0 1px 0 #eeb97282; flex-direction: column; gap: .34em; padding: .6em .28em
+}
+.album-pin .enamel-pin { width: 55px; height: 55px; border-width: 4px; margin-bottom: 4px; box-shadow: 0 2px 0 3px #0c1916, 0 2px 0 4px #886133 }
+.album-pin.undiscovered .enamel-pin { filter: grayscale(1); opacity: .52 }
+.album-pin.undiscovered .rank-pips { display: none }
+.album-pin > span:nth-child(2) { font: bold .92em/1.1 Georgia,serif; text-wrap: balance }
+.album-pin small { color: #e9c477; font-size: .73em }
+.album-pin[aria-pressed=true] { outline: 2px solid #ffda75; outline-offset: -3px; background: #3a5041 }
+.badge-detail { align-self: center; padding-right: 6px }
+.badge-detail h3 { margin: .4em 0 .2em }
+.badge-detail p { font-size: .9em; color: #734424; margin: 0 }
+.badge-detail ol { margin: .8em 0 0; padding: 0; list-style: none }
+.badge-detail li { display: grid; gap: 4px; font-size: .94em; border-top: 1px dotted #a47c45; padding: .65em 0 }
+.badge-detail .collected { color: #185841 }
+.badge-detail li strong { font-family: Georgia, serif }
+.cabinet-page { display: grid; grid-template-columns: minmax(190px, .54fr) minmax(0,1fr); gap: 18px; align-items: start }
+.cabinet-drawers { display: grid; gap: 8px; max-height: 455px; overflow-y: auto; touch-action: pan-y }
+.cabinet-drawers button {
+  justify-content: flex-start; text-align: left; gap: 12px; border-radius: 5px; padding: 12px;
+  background: #3c1c0ed9; border: 1px solid #ab824c; box-shadow: 0 2px 2px #1b0b04
+}
+.cabinet-drawers [aria-pressed=true] { color: #382313; background: var(--brass); border-color: #53311c }
+.cabinet-drawers button span, .display-case div, .room-ledger li span, .save-contents { display: grid; gap: .26em }
+.display-case { display: flex; gap: 1em; align-items: center; padding: 12px 20px; background: linear-gradient(#0c201cbb,#0d1c19ba), var(--wood) }
+.engraving-train { width: min(230px, 45%); height: auto; filter: drop-shadow(0 3px 2px #190e0b88) }
+.display-case strong { color: #ffcf73; font: bold 1.48em Georgia,serif }
+.empty-shelf { text-align: center; padding: 3em 1em }
+.empty-shelf h3 { color: #ffedbc }
+.empty-shelf p { max-width: 38em; margin-inline: auto }
+
+.service-history { margin: 0 0 6px; border-block: 1px dotted #ac8757 }
+.service-history summary { display: flex; align-items: center; gap: .4em; font-weight: bold; cursor: pointer; font-size: .94em }
+.service-history summary span { margin-left: auto; color: #6f4124; font-size: .88em }
+.service-history summary::after { content: '+'; font-size: 1.35em }
+.service-history[open] summary::after { content: '−' }
+.service-book dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6em; margin: .76em 0 }
+.service-book dl > div { border-left: 3px double #ac8245; padding-left: .55em }
+.service-book dd { margin: .12em 0 0; font: bold 1.18em Georgia,serif }
+.service-book p { margin: .5em 0; font-size: .92em }
+.trait-list li { display: flex; align-items: center; gap: .7em; border-top: 1px dotted #ab8452; font-size: .93em; padding: .57em 0 }
+.trait-list li svg { color: #854025; flex: none }
+.honour { font: .8em/1.25 "Trebuchet MS",sans-serif; margin: .3em 0; border-left: 3px solid #36715a; padding-left: .5em }
+.room-ledger ul { margin-bottom: 1.6em }
+.trophy-shelf, .save-columns { display: grid; gap: .75em; grid-template-columns: repeat(2,minmax(0,1fr)) }
+.trophy-shelf li { display: flex; gap: .85em; align-items: center; padding: 1em; color: #ffebbe; background: var(--enamel);
+  border: 3px double #d6b46b; border-radius: 6px; box-shadow: 0 3px #442816 }
+.trophy-shelf strong { font: bold 1.38em Georgia,serif }
+.trophy-shelf svg { flex: none; color: #f5c36b }
+.record { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: .7em; padding: .57em 0; border-bottom: 1px dotted #905532 }
+.record span, .trophy-shelf span { font-size: .92em }
+.save-contents { align-content: start; padding: 1em; border: 3px double #af8859; background: #fffae74f; border-radius: 5px }
+.save-contents strong { font: bold 1.22em Georgia, serif }
+.backups-page > p { max-width: 60ch }
+.backups-page .room-actions { margin-top: 1em }
+
+/* Keep the navigation visible above a single scrolling page. */
+@media (max-width: 999px), (max-height: 550px) {
+  button.accounts .room-key { padding: 0; border: none }
+  button.accounts .room-key small, button.accounts .cash svg, button.accounts .worth svg { display: none }
+  button.accounts .worth, button.accounts .cash { grid-template-columns: auto !important }
+  button.accounts .worth { min-width: 0 }
+  button.accounts .worth small { letter-spacing: -.03em; font-size: 9px }
+  button.accounts .cash, button.accounts .worth { font-size: 11.5px }
+  button.accounts .cash b, button.accounts .worth b { font-size: 11.5px }
+  dialog.hobby-room { width: calc(100vw - 16px); height: calc(100dvh - 16px); font-size: min(1em, 15.5px) }
+  .hobby-room header { padding: 2px 12px 6px; gap: 8px }
+  .hobby-room header h2 { font-size: 1.28em }
+  .hobby-room header .crest { width: 33px }
+  .hobby-room header .continue { padding: 0 8px }
+  .hobby-room nav { gap: 4px; padding: 4px 6px 6px }
+  .hobby-room nav button { font-size: .94em; gap: .3em }
+  .room-paper { padding: 12px 14px }
+  .room-paper h3 { font-size: 1.14em; margin: 0 0 .28em }
+  .room-actions { gap: 6px }
+  .album-page { gap: 12px; grid-template-columns: 1.72fr 1fr }
+  .pin-board { gap: 4px; padding: 8px }
+  .album-pin { gap: 2px; padding: 5px 3px }
+  .album-pin .enamel-pin { width: 38px; height: 38px; border-width: 3px; margin-bottom: 1px }
+  .cabinet-page { gap: 9px }
+  .cabinet-drawers { max-height: calc(100dvh - 160px); padding: 9px }
+  .cabinet-drawers button { padding: 6px 8px; gap: 5px; font-size: .91em }
+  .display-case { gap: .65em; padding: 8px 12px }
+  .display-case strong { font-size: 1.24em }
+  .display-case .engraving-train { width: 34% }
+  .service-book dl { gap: .44em; margin: .42em 0 }
+  .service-book dt { letter-spacing: .018em }
+  .service-book dd { font-size: 1.06em }
+  .service-book p, .trait-list li { font-size: .87em; line-height: 1.22 }
+  .trait-list li { padding-block: .36em }
+  .room-ledger ul { margin-bottom: .6em }
+  .trophy-shelf li { padding: .6em }
+  .save-contents { padding: .6em; font-size: .92em }
+  .backups-page p, .backups-page .room-actions { margin: .45em 0; font-size: .92em }
+  .room-actions .choice { padding: .42em .75em }
+  .launch-page fieldset { gap: 6px; margin-bottom: 6px }
+  .launch-page fieldset button { padding: 8px; gap: 4px }
+  .launch-page fieldset strong { font-size: 1.02em }
+  .launch-page .terms { margin: 6px 0; padding: .25em; font-size: .86em }
+  .launch-page fieldset button[aria-pressed=true]::before { top: 4px; right: 6px; font-size: .87em }
+  .launch-page .company-stamp { width: 32px; height: 32px }
+  .launch-page .company-stamp svg { width: 20px }
+  .empty-shelf { padding: .75em 1em }
+  .empty-shelf .engraving-train { width: 140px }
+  .launch-links { margin-top: 6px; padding-top: 3px }
+  .launch-links .ink-link { font-size: .9em; min-height: 44px }
+  .save-banner, main > .save-banner { font-size: 13px; padding: 5px 7px }
+  main > .save-banner { max-width: 90%; top: 32% }
+  .save-banner .ink-link, .save-banner .choice { padding: 3px 6px }
+}
+@media (min-width: 551px) and (max-width: 735px), (max-height: 450px) {
+  button.accounts { gap: 2px; padding-inline: 5px; min-width: 167px; max-width: 171px }
+  button.accounts .room-key svg { width: 13px }
+  button.accounts .worth small { font-size: 8px }
+  button.accounts .day-no { padding-right: 2px }
+  button.accounts > i { display: none }
+  .hobby-room nav button svg { display: none }
+  .hobby-room nav button { font-size: .88em }
+  .hobby-room header .continue { padding: 0 8px; font-size: .84em }
+  .album-page { grid-template-columns: 1.95fr 1fr; gap: 10px }
+  .album-pin { padding: 5px 1px 3px; gap: 2px; min-height: 64px !important }
+  .album-pin .enamel-pin { width: 27px; height: 27px; border-width: 2px; margin-bottom: 1px }
+  .album-pin .rank-pips { top: -3px; padding: 1px }
+  .album-pin .rank-pips i { width: 3px; height: 3px }
+  .album-pin > span:nth-child(2) { font-size: 12px; line-height: 1.02 }
+  .album-pin small { font-size: 10px; line-height: 1.05 }
+  .badge-detail { padding: 0; font-size: 13.5px }
+  .badge-detail h3 { margin-top: .24em }
+  .badge-detail ol { margin-top: .4em }
+  .badge-detail li { padding: .28em 0; line-height: 1.17; gap: 1px }
+  .launch-page fieldset legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .launch-page fieldset button { padding: 6px 5px; gap: 2px; font-size: 14px; line-height: 1.13; justify-content: center }
+  .launch-page fieldset button > span:last-child { line-height: 1.15 }
+  .launch-page fieldset .company-stamp { display: none }
+  .launch-page fieldset button[aria-pressed=true]::before { top: 5px }
+  .launch-page > small { margin-top: .2em; font-size: .76em }
+  .launch-page .terms { margin: 4px 0; font-size: 13px }
+  .launch-page .room-actions { font-size: 14px }
+  .launch-page input { width: 10.8em }
+  .decision.event .banner { padding-block: 6px 11px }
+  .decision.event .charter-body { padding-block: 7px 11px }
+  .decision.event .funding { margin-top: 5px }
+  .decision.event .brief { margin-block: 3px 6px }
+  .decision.event .tender { padding: 7px 9px; gap: 4px }
+  .decision.event .offer-copy { gap: 3px }
+  .decision.event .tender-head { font-size: 1.02em; padding-bottom: .12em }
+  .decision:is(.victory,.defeat) .news-footer { gap: 5px; font-size: .92em }
+  .cabinet-page .service-book { font-size: .92em }
+  .cabinet-page .service-book dl { gap: 5px }
+  .cabinet-page .service-book p { margin: 3px 0 6px }
+  .cabinet-page .display-case { font-size: .91em }
+  .cabinet-page .trait-list li { padding-block: 5px }
+  .backups-page { font-size: 14px }
+  .backups-page .save-contents { gap: .16em }
+  .backups-page .room-actions { gap: 4px }
+  .backups-page .ink-link { padding-inline: 5px }
+  .receipt .honour { font-size: .77em }
+}
+/* Landscape phone. One row for both the tabs and the way back. */
+@media (min-width: 551px) and (max-height: 450px) {
+  dialog.hobby-room[open] { display: grid; grid-template-columns: 1fr 94px; grid-template-rows: auto minmax(0,1fr) }
+  .hobby-room header { grid-column: 2; grid-row: 1; padding: 4px 6px 6px 0; background: var(--wood);
+    border-bottom: 1px solid #321609; box-shadow: inset 0 -3px #42210e, inset 0 -5px #ac7839 }
+  .hobby-room header h2, .hobby-room header .crest, .hobby-room header .continue span { display: none }
+  .hobby-room header .continue { width: 100%; padding: 0 2px; gap: 1px }
+  .hobby-room nav { grid-column: 1; grid-row: 1 }
+  .hobby-room nav { grid-template-columns: 1.25fr 1.18fr 1fr .9fr 1fr }
+  .hobby-room nav button { font-size: 13px }
+  .room-paper { grid-column: 1/-1 }
+  .cabinet-page { grid-template-columns: 172px minmax(0,1fr); grid-template-rows: auto 1fr }
+  .cabinet-page article { display: contents }
+  .cabinet-page .cabinet-drawers { grid-area: 2/1; max-height: 120px }
+  .cabinet-page .cabinet-drawers button { padding-inline: 5px }
+  .cabinet-page .cabinet-drawers button svg { display: none }
+  .cabinet-page .display-case { grid-area: 1/1; flex-direction: column; gap: 0; text-align: center; padding: 8px }
+  .cabinet-page .display-case small { font-size: 12px }
+  .cabinet-page .engraving-train { width: 110px }
+  .cabinet-page .service-book { grid-area: 1/2/3/3 }
+  .cabinet-page .service-book dl { margin-top: 0 }
+  .cabinet-page .trait-list li { padding-block: 4px; font-size: .91em }
+  .backups-page .room-actions { margin: 0 }
+  .backups-page p { max-width: none }
+}
+@media (max-width: 550px) {
+  .hobby-room header .crest { display: none }
+  .hobby-room nav button { font-size: 12px }
+  .hobby-room nav button svg { display: none }
+  .album-page, .cabinet-page, .save-columns, .trophy-shelf { grid-template-columns: 1fr }
+  .pin-board { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .company-cards { grid-template-columns: 1fr }
+  .mode-cards { grid-template-columns: 1fr 1fr }
+  .cabinet-drawers { max-height: 138px }
+  .record { grid-template-columns: 1fr auto }
+  .record .ink-link { grid-column: 1/-1 }
+}

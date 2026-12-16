@@ -1,5 +1,6 @@
 import { type Controls } from '../input/controls.ts'
 import { delay } from '../sim/day.ts'
+import { rulesVersion } from '../content/freight.ts'
 import { slotCount } from '../content/company.ts'
 import { eraValue } from '../sim/company.ts'
 import { quantity } from '../sim/ledger.ts'
@@ -7,10 +8,12 @@ import { hashRun, replay } from '../sim/replay.ts'
 
 // Read-only verification probe. Keep live controls and mutable state out
 // of the test page's hands. The production build drops this export.
-export function inspectTable({ session, view }: Controls) {
+export function inspectTable({ session, view, saves }: Controls) {
   const { x, y, zoom, yaw, follow } = view
   return {
     camera: { x, y, zoom, yaw, follow },
+    storage: { generation: saves.version.generation, pending: saves.pending, tick: saves.durableTick, error: saves.error,
+      fallback: saves.fallback, awaitingDeparture: session.awaitingDeparture },
     simulation: {
       state: structuredClone(session.state), journal: session.snapshot(),
       resultHash: session.resultHash, lastHash: session.lastHash, runHash: session.run && hashRun(session.run),
@@ -132,7 +135,10 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
   const { session } = game, { company, era, state } = session
   return {
     app: 'ironwood',
-    milestone: 'C+',
+    milestone: 'D1',
+    build: check.buildId, contentHash: check.contentHash, rules: rulesVersion,
+    storage: { generation: game.saves.version.generation, pending: game.saves.pending, tick: game.saves.durableTick,
+      fallback: game.saves.fallback, failed: !!game.saves.error },
     timestamp: new Date().toISOString(),
     url: location.origin + location.pathname,
     device: {
@@ -169,10 +175,12 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
       levels: { ...game.sound.levels },
     },
     simulation: {
-      phase: game.session.phase,
+      phase: game.session.phase, seed: game.session.seed,
       planning: game.session.planning,
       workingDay: state.day,
       company: {
+        ...session.charter, name: session.operator.name, grant: session.grant, unlimited: session.sandbox,
+        rewinds: session.rewinds, rescues: session.rescues,
         era: era.name, year: era.year, day: company.day, event: company.event,
         growth: eraValue(state).toString(), target: era.target, stretch: company.stretch,
         rewindAvailable: session.watch, rescueAvailable: session.rescueAvailable, rescue: company.rescue,
@@ -189,7 +197,7 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
         demand: state.demand, quayOrders: state.quayOrders, quayStock: state.quayStock },
       cash: game.session.state.cash, valuation: game.session.state.valuation,
       trains: game.session.trains.map(t => ({
-        id: t.id, wagons: t.wagons, next: t.next, activity: t.activity, order: [...t.order],
+        id: t.id, history: structuredClone(t.history), wagons: t.wagons, next: t.next, activity: t.activity, order: [...t.order],
         distanceMm: t.distance, reserved: t.block, wait: delay(t, game.session.state),
         cargo: t.cargo[0]?.stage, bundles: quantity(t.cargo),
       })),

@@ -35,17 +35,25 @@ export function siteLegs(s: Session, site: Site) {
   }
 }
 
-export function Accounts({ session: s }: { session: Session }) {
+export function Accounts({ game }: { game: Controls }) {
+  const s = game.session
   const value = eraValue(s.state), target = s.era.target
   const percent = Math.min(100, Math.max(0, Number(value * 100n / BigInt(target))))
-  return <aside class="accounts plaque" aria-label="Railway accounts">
-    <span class="day-no"><small>{s.company.rescue ? 'Extra' : 'Day'}</small><b>{s.company.rescue ? 'R' : s.company.day + '/3'}</b></span><i/>
-    <span class="cash"><Icon name="cash" size={20}/><small>Cash</small><b>{money(s.state.cash)}</b></span><i/>
+  const name = s.operator.name + ' · ' + s.mode.name
+  return <button class="accounts plaque" aria-label="Hobby Room" aria-describedby="account-detail"
+    title={'Hobby Room · ' + name} onClick={() => game.openRoom()}>
+    <span class="day-no"><small>{s.company.rescue ? 'Extra' : 'Day'}</small><b>{s.company.rescue ? 'R' :
+      s.sandbox && s.company.day > s.era.days ? s.company.day : s.company.day + '/' + s.era.days}</b></span><i/>
+    <span class="cash"><Icon name="cash" size={20}/><small>{game.saves.offline ? 'Unsaved' : 'Cash'}</small><b>{money(s.state.cash)}</b></span><i/>
     <span class={'worth' + (value >= target ? ' passed' : '')}><Icon name="valuation" size={20}/>
-      <small><span class="long">Valuation</span><span class="short">Goal</span> · {number(target)}</small><b>{number(value.toString())}</b>
+      <small>{s.mode.name}{!s.sandbox && ' · ' + number(target)}</small><b>{number(value.toString())}</b>
       <span class="meter" aria-hidden="true"><span style={{ width: percent + '%' }}/></span>
     </span>
-  </aside>
+    <span class="room-key"><Icon name="cup" size={16}/><small>Room</small></span>
+    <span class="sr" id="account-detail">{name} · {money(s.state.cash)} available · {number(value.toString())} valuation
+      {s.sandbox ? ' · Unlimited rewinds' : ' of ' + number(target) + ' · ' + s.rewinds +
+        (s.rewinds === 1 ? ' rewind · ' : ' rewinds · ') + s.rescues + (s.rescues === 1 ? ' rescue' : ' rescues')}</span>
+  </button>
 }
 
 export function clockTime(tick: number) {

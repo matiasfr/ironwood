@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
 import { company } from '../content/company.ts'
 import { engineName } from '../content/freight.ts'
+import { SaveBanner } from './backup.tsx'
 import { CompanyBook } from './company.tsx'
 import { Orders } from './orders.tsx'
 import { ReceiptSlip } from './receipt.tsx'
@@ -64,6 +65,8 @@ function Settings({ game }: { game: Controls }) {
       game.updateUI()
     }}/></label>
     <label>Dusk lamps<input type="checkbox" checked={game.world.dusk} onChange={() => game.dusk()}/></label>
+    <button class="row" onClick={() => game.openRoom('backups')}>Save &amp; export <Icon name="receipt"/></button>
+    <button class="row" onClick={() => game.openRoom()}>Hobby Room <Icon name="cup"/></button>
     <h3>Sound</h3>
     {!game.sound.available ? <p>This browser has no audio output. You can still play using the visual cues.</p> : <>
     <label>Mute all<input type="checkbox" checked={game.sound.muted} onChange={() => game.mute()}/></label>
@@ -139,8 +142,11 @@ function Help({ game }: { game: Controls }) {
       and shared upkeep comes off once at sunset. New purchases refund in full during planning. Older equipment sells for 75%.</p>
     <p>{key('follow')} follows the selected engine. Rotate with {key('left')} and {key('right')}, Shift-drag or twist two fingers.
       Pinch or scroll to zoom. Pan with the hand tool, middle mouse or arrows in Pan mode. Use {key('home')} to fit the table.</p>
-    <p>Before accepting a receipt you can rewind to the same plan once per era. A missed target allows
-      one emergency dispatch per campaign in exchange for a sacrifice. Rescue has no new grant, draft or event.</p>
+    <p>Open the Hobby Room from the accounts plate to change company, review service records or back up the game.
+      Confirmed actions save locally. Reopening a trip pauses near the last saved tick.</p>
+    <p>{game.session.sandbox ? 'Sandbox has unlimited rewinds and no defeat.' :
+      game.session.mode.name + ' allows ' + game.session.mode.rewinds + (game.session.mode.rewinds === 1 ? ' rewind' : ' rewinds') +
+      ' per era and ' + game.session.mode.rescues + (game.session.mode.rescues === 1 ? ' rescue' : ' rescues') + ' per campaign. A rescue has no new grant, draft or event.'}</p>
     <h3>Visit a station</h3>
     <p>Tap a station, its platform or its nameplate to open its plaque. <b>Watch platform</b> frames the arrival,
       <b> Peek inside</b> lifts the roof and <b>Ring bell</b> does what it says. Tap an engine for a whistle, and again to follow.
@@ -155,7 +161,7 @@ function Help({ game }: { game: Controls }) {
 
 export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!
     const before = document.activeElement
     d.showModal()
@@ -185,6 +191,7 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
     game.togglePanel()
   }} onClick={e => { if (e.target === ref.current) game.togglePanel() }}>
     <section>
+      <SaveBanner game={game}/>
       {panel === 'receipt' ? <>
         <button class="close-slip" aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close" size={18}/></button>
         <ReceiptSlip game={game}/>

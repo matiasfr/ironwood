@@ -4,7 +4,8 @@ import { clamp, dist2, point, type Point } from '../sim/geometry.ts'
 import { type World } from '../render/world.ts'
 import { RailwaySound } from '../render/sound.ts'
 import { railHeight } from '../render/track.ts'
-import { Session, type Speed } from '../session/session.ts'
+import type { Speed } from '../session/session.ts'
+import { SaveManager } from '../persistence/manager.ts'
 import { Editor, type Handle, marker, nearestEdges } from './editor.ts'
 import { FrameProbe, inspectTable } from '../ui/diagnostics.ts'
 import { millSites, type EngineId, type Site, type Stop } from '../content/freight.ts'
@@ -21,6 +22,7 @@ export const defaults = {
   snap: 'KeyN', handle: 'KeyG', routing: 'KeyD', network: 'KeyL', settings: 'Comma',
 }
 export type Binding = keyof typeof defaults
+export type RoomPage = 'company' | 'album' | 'cabinet' | 'ledger' | 'backups'
 export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt' | 'catalogue' | 'badges'
 export const actionNames: Record<Binding, string> = {
   left: 'Rotate left', right: 'Rotate right', follow: 'Follow train', home: 'Fit table',
@@ -38,7 +40,9 @@ type Gesture = {
 }
 
 export class Controls {
-  session = new Session()
+  readonly saves: SaveManager
+  get session() { return this.saves.session }
+  room?: RoomPage
   sound = new RailwaySound()
   probe = new FrameProbe()
   panel?: Panel
@@ -87,7 +91,9 @@ export class Controls {
   }
   get selected() { return this.session.trains.find(t => t.id === this.world.selected) ?? this.session.trains[0]! }
 
-  constructor(canvas: HTMLCanvasElement, world: World, update: () => void) {
+  constructor(canvas: HTMLCanvasElement, world: World, update: () => void, saves = new SaveManager()) {
+    this.saves = saves
+    saves.refresh = update
     this.canvas = canvas
     this.world = world
     this.updateUI = update
@@ -95,7 +101,7 @@ export class Controls {
     if (import.meta.env?.MODE === 'verification') {
       Object.assign(window, { __inspectTable: () => inspectTable(this) })
     }
-    this.session.onChange = cue => {
+    this.saves.onChange = cue => {
       if (cue) this.sound.cue(cue, this.session.company.rebuilt)
       const connected = this.session.routes.length > 0
       if (connected && !this.connected && this.session.planning) this.celebrate('complete')
@@ -164,6 +170,7 @@ export class Controls {
     this.observer = new ResizeObserver(this.resize)
     this.observer.observe(canvas)
     this.resize()
+    if (this.session.decisionNumber) this.restoreTable()
     this.frame = requestAnimationFrame(this.loop)
   }
 
@@ -261,13 +268,15 @@ export class Controls {
 
   private suspend() {
     this.interrupt()
-    this.session.pause()
+    if (this.session.phase === 'paused') this.saves.flushCursor()
+    else this.session.pause()
   }
 
   destroy() {
     cancelAnimationFrame(this.frame)
     clearTimeout(this.flourishTimer)
     this.events.abort()
+    this.saves.refresh = this.saves.onChange = () => {}
     document.documentElement.removeAttribute('data-page-zoomed')
     this.observer.disconnect()
     this.sound.dispose()
@@ -398,17 +407,46 @@ export class Controls {
     this.updateUI()
   }
 
+  openRoom(page: RoomPage = 'album') {
+    this.interrupt()
+    this.session.pause()
+    this.rebinding = undefined
+    this.panel = undefined
+    this.room = page
+    this.sound.cue('switch')
+    this.updateUI()
+  }
+
+  closeRoom() {
+    this.room = undefined
+    this.updateUI()
+    requestAnimationFrame(() => {
+      if (!this.session.decision && !this.panel) this.canvas.focus({ preventScroll: true })
+    })
+  }
+
   restart() {
-    if (!this.session.restart()) return
+    if (this.session.restart()) this.restoreTable()
+  }
+
+  restoreTable() {
+    this.room = undefined
     clearTimeout(this.flourishTimer)
     this.flourish = this.selectedPlace = this.watch = this.world.previewSite = this.lastHail = undefined
     this.panel = undefined
     this.cameraOpen = this.offer = false
-    this.world.selected = 'chestnut'
-    this.view.expanded = this.world.peek.alderbrook = this.world.peek.pineridge = this.world.dusk = false
+    const s = this.session
+    this.connected = !!s.routes.length
+    this.world.selected = s.trains[0]!.id
+    this.view.expanded = !!s.plan.expanded
+    this.world.peek.alderbrook = this.world.peek.pineridge = this.world.dusk = false
     this.world.resetEffects()
     this.hailed = -Infinity
-    this.editor = new Editor(this.session, this.updateUI)
+    this.editor = new Editor(s, this.updateUI)
+    if (this.connected || !s.planning) this.editor.mode = 'view'
+    this.offer = s.planning && !!s.records.length && !s.company.rescue
+    if (s.completed) this.panel = 'receipt'
+    this.sound.sync(s)
     this.home()
   }
 
@@ -877,7 +915,7 @@ export class Controls {
   }
 
   private key = (e: KeyboardEvent) => {
-    if (this.session.decision) return
+    if (this.session.decision || this.room) return
     if (this.rebinding) {
       e.preventDefault()
       if (e.code !== 'Escape' && /^(Key[A-Z]|Digit[0-9]|Space|Minus|Equal|Comma|Period|Slash|BracketLeft|BracketRight)$/.test(e.code)) {

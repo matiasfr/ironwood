@@ -272,6 +272,13 @@ export class RailwaySound {
     }
   }
 
+  // A replayed ledger must not sing its old badge strikes on first render.
+  sync(session: Session) {
+    this.book = session.run?.ledger
+    this.charges = this.book?.entries.length ?? 0
+    this.uses = this.book?.operations?.length ?? 0
+  }
+
   update(session: Session, scale: number) {
     if (session.run) this.strikes(session.run.ledger)
     else this.book = undefined

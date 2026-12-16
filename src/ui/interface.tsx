@@ -2,6 +2,8 @@ import { type Controls, keyName } from '../input/controls.ts'
 import { type Mode, modeNames } from '../input/editor.ts'
 import { MapLayer } from './map.tsx'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
+import { HobbyRoom } from './room.tsx'
+import { SaveBanner } from './backup.tsx'
 import { Drawer } from './panels.tsx'
 import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
 import { BadgeTray, Decision } from './company.tsx'
@@ -258,6 +260,7 @@ function MillPlaque({ game, site }: { game: Controls; site: Site }) {
 
 export function Interface({ game }: { game: Controls }) {
   const s = game.session, e = game.editor, v = game.view
+  if (game.room) return <HobbyRoom game={game} page={game.room}/>
   if (s.decision) return <Decision key={s.decision + s.company.picks} game={game} phase={s.decision}/>
   const warning = (e.preview && !e.preview.ok) || game.siteError
   const active = !s.planning && !s.completed
@@ -273,8 +276,8 @@ export function Interface({ game }: { game: Controls }) {
       {keyName(game.bindings.mill)} previews a mill. Use the arrows and Enter to place it.{' '}
       {keyName(game.bindings.orders)} edits train orders. {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
     <MapLayer game={game}/>
-    <header class="brand plaque"><Crest/><div><h1>Ironwood</h1><small>{s.era.name} · {s.era.year}</small></div></header>
-    <Accounts session={s}/>
+    <header class="brand plaque"><Crest/><div><h1>{s.operator.name.split(' ')[0]}</h1><small>{s.era.name} · {s.era.year}</small></div></header>
+    <Accounts game={game}/>
     <BadgeTray game={game}/>
     <nav class="menus plaque" aria-label="Table menu">
       {s.paper && !s.completed && <Tool icon="receipt" label="Last receipt" run={() => game.togglePanel('receipt')}/>}
@@ -345,6 +348,7 @@ export function Interface({ game }: { game: Controls }) {
     </nav>}
     <Lever game={game} unlocked={unlocked}/>
     {game.panel && <Drawer key={game.panel} game={game} panel={game.panel}/>}
+    {!game.panel && <SaveBanner game={game}/>}
     {game.lost && <div class="loading plaque" role="alert">Graphics paused. Restoring the table…</div>}
   </>
 }

@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { badges, company, eras, events, hires, effectOf, rankOf, slotCount, picksPerDay, numerals, type Badge, type EventId, type Rank } from '../content/company.ts'
 
+import { targetFor } from '../content/companies.ts'
+import { SaveBanner } from './backup.tsx'
+import { companyRule } from './service.tsx'
 import type { Controls } from '../input/controls.ts'
 import type { DecisionPhase, Session } from '../session/session.ts'
 import { eligible, scenic } from '../sim/badges.ts'
@@ -68,12 +71,13 @@ function Charter({ game }: { game: Controls }) {
   return <>
     <div class="banner">
       <Crest/>
-      <div><small>Ironwood Railway · Era {numerals[s.company.era]}</small>
+      <div><small>{s.operator.name} · {s.mode.name} · Era {numerals[s.company.era]}</small>
         <h2 id="decision-title">{s.era.name} · {s.era.year}</h2></div>
     </div>
     <div class="charter-body">
-      <p class="mandate">Grow valuation by <strong>{number(s.era.target)}</strong> over <strong>3 days</strong>.</p>
-      <p class="brief">Choose an optional day 3 contract. Only valuation decides survival.</p>
+      <p class="mandate">{s.sandbox ? 'Build freely · No charter defeat' :
+        <>Grow valuation by <strong>{number(s.era.target)}</strong> over <strong>{s.era.days} days</strong>.</>}</p>
+      <p class="brief">Choose an optional day {s.era.days} contract. {s.sandbox ? 'Keep playing after the last era.' : 'Only valuation decides survival.'}</p>
       <div class="tenders">
         {s.era.events.map(id => {
           const event = events[id]
@@ -81,14 +85,19 @@ function Charter({ game }: { game: Controls }) {
             onClick={() => { if (s.selectEvent(id)) game.beginPlanning() }}>
             <span class="tender-head"><Icon name={eventMark[id]} size={25}/>{event.name}</span>
             <span id={'event-' + id} class="offer-copy">
-              <i>{event.headline}</i><span>{event.objective} on day 3.</span>
+              <i>{event.headline}</i><span>{event.objective} on day {s.era.days}.</span>
               <strong>{cashDelta(event.reward)} cash <Icon name="chevron" size={14}/></strong>
             </span>
           </button>
         })}
       </div>
       <div class="funding"><Icon name="cash" size={19}/>{money(s.state.cash)} to invest
-        <span>·</span><Icon name="pocket" size={20}/>One rewind this era</div>
+        <span>·</span><Icon name="pocket" size={20}/>{s.sandbox ? 'Unlimited rewinds' :
+          s.rewinds + (s.rewinds === 1 ? ' rewind' : ' rewinds') + ' this era'}</div>
+      {!s.company.era && <div class="launch-links">
+        <button class="ink-link" onClick={() => game.openRoom('company')}><Icon name="contract" size={17}/>New company</button>
+        <button class="ink-link" onClick={() => game.openRoom()}><Icon name="cup" size={17}/>Hobby Room</button>
+      </div>}
     </div>
   </>
 }
@@ -142,8 +151,9 @@ function Draft({ game }: { game: Controls }) {
 function Gazette({ game }: { game: Controls }) {
   const s = game.session, record = s.records.at(-1)!
   return <article class="newsprint">
-    <div class="press-line"><span>Special edition</span><span>Willowmere · 1870</span><span>One penny</span></div>
+    <div class="press-line"><span>Special edition</span><span>Willowmere · {s.era.year}</span><span>One penny</span></div>
     <h2 id="decision-title">The Willowmere Gazette</h2>
+    {s.era.leaf === 'harbor' && !s.records.some(r => eras[r.era]?.leaf === 'harbor') ? <>
     <p class="gazette-lead">Copper Quay opens for trade</p>
     <div class="press-columns">
       <div class="engraving"><Icon name="quay" size={72}/><strong>Pioneer · {number(record.growth)}</strong></div>
@@ -152,8 +162,10 @@ function Gazette({ game }: { game: Controls }) {
       <p><b>Slot IV unlocked!</b> Take two picks each morning. Keep your Pioneer loop or open a long-haul route.
         Chestnut can become <b>Monarch</b> for {money(company.rebuild.price)}.</p>
     </div>
-    <div class="news-footer"><b>Industrial target · +{number(s.era.target)}</b>
-      <button class="choice" onClick={() => s.readNews()}>Open the eastern leaf<Icon name="chevron" size={16}/></button></div>
+    </> : <p class="gazette-lead">The {s.era.name} era begins · {s.era.slots} badge slots · {s.era.picks} picks each morning</p>}
+    <div class="news-footer"><b>{s.sandbox ? 'Sandbox · Free play' : s.era.name + ' target · +' + number(s.era.target)}</b>
+      <button class="choice" onClick={() => s.readNews()}>{s.era.leaf === 'harbor' && !s.records.some(r => eras[r.era]?.leaf === 'harbor')
+        ? 'Open the eastern leaf' : 'Read the new charter'}<Icon name="chevron" size={16}/></button></div>
   </article>
 }
 
@@ -164,7 +176,7 @@ function Restructure({ game }: { game: Controls }) {
       <h2 id="decision-title">Emergency restructuring</h2></div></div>
     <div class="charter-body">
       <p class="mandate">The railway is <strong>{number(short.toString())}</strong> short.</p>
-      <p class="brief">Trade one asset for the campaign’s only extra dispatch. No grant, draft or event this time.</p>
+      <p class="brief">Trade one asset for an extra dispatch. {s.rescues === 1 ? 'One rescue remains.' : s.rescues + ' rescues remain.'} No grant, draft or event this time.</p>
       <div class="sacrifices">{s.sacrifices.map(item => {
         const option = item.kind === 'badge' ? 'Surrender ' + badges[item.id as Badge].name :
           item.kind === 'auction' ? 'Auction Kestrel' : 'Mortgage the railway'
@@ -184,22 +196,23 @@ function Ending({ game }: { game: Controls }) {
   const s = game.session, won = s.phase === 'victory'
   return <>
     <div class="banner"><Icon name={won ? 'cup' : 'stop'} size={44}/>
-      <div><small>Ironwood Railway · Final accounts</small><h2 id="decision-title">{won ? 'Victory' : 'Defeat'}</h2></div>
+      <div><small>{s.operator.name} · {s.mode.name} · Final accounts</small><h2 id="decision-title">{won ? 'Victory' : 'Defeat'}</h2></div>
     </div>
     <div class="charter-body">
-      <p class="mandate">{won ? 'Two eras of profitable rail.' : 'The railway missed its ' + s.era.name + ' target.'}</p>
+      <p class="mandate">{won ? 'All ' + eras.length + ' eras completed.' : 'The railway missed its ' + s.era.name + ' target.'}</p>
       <div class="final-book">{eras.map((era, i) => {
         const record = s.records.findLast(r => r.era === i)
         const contract = s.records.find(r => r.era === i && r.event)?.event
         if (!record) return null
         return <div key={i}>
-          <div><b>{era.name} · {era.year}</b><strong>{number(record.growth)} / {number(era.target)}</strong></div>
+          <div><b>{era.name} · {era.year}</b><strong>{number(record.growth)} / {number(targetFor(s.state.difficulty, i))}</strong></div>
           <small>{record.rescue ? 'Extra dispatch · ' : ''}{contract && events[contract.id].name}
             {contract && (contract.reward ? ' · ' + cashDelta(contract.reward) : ' · Reward missed')}</small>
         </div>
       })}</div>
       <p class="final-capital"><b>{number(s.state.valuation)}</b> lifetime valuation · <b>{money(s.state.cash)}</b> cash</p>
       <div class="news-footer"><small>{s.records.length} dispatches · Replay <code>{s.resultHash}</code></small>
+        <button class="ink-link" onClick={() => game.openRoom('ledger')}><Icon name="cup" size={18}/>Hobby Room</button>
         <button class="choice" onClick={() => game.restart()}><Icon name="reset" size={18}/>Restart</button></div>
     </div>
   </>
@@ -218,7 +231,7 @@ export function Decision({ game, phase }: { game: Controls; phase: DecisionPhase
     }
   }, [])
   return <dialog ref={ref} class={'decision ' + phase} aria-labelledby="decision-title" onCancel={e => e.preventDefault()}>
-    <section>{phase === 'event' ? <Charter game={game}/> : phase === 'draft' ? <Draft game={game}/> :
+    <section><SaveBanner game={game}/>{phase === 'event' ? <Charter game={game}/> : phase === 'draft' ? <Draft game={game}/> :
       phase === 'newspaper' ? <Gazette game={game}/> : phase === 'rescue' ? <Restructure game={game}/> :
         <Ending game={game}/>}</section>
   </dialog>
@@ -230,12 +243,16 @@ function Arrangement({ game, editing, commit }: {
   const s = game.session, c = s.company, contract = events[c.event!]
   return <>
     <div class="company-target">
-      <b>{s.era.name} · {c.rescue ? 'Rescue' : 'Day ' + c.day + ' of 3'}</b>
-      <strong>{number(eraValue(s.state).toString())} / {number(s.era.target)} valuation</strong>
-      <span>{targetMet(s.state) ? 'Target reached · play on for extra offers.' :
-        'Extra choice at ' + number(s.era.target * 1.5) + ' · premium at ' + number(s.era.target * 2.5)}</span>
-      {!c.rescue && <span>{contract.name} · {contract.objective} on day 3 for {cashDelta(contract.reward)}.</span>}
-      <span>{s.watch ? '1 rewind' : 'Watch spent'} · {s.rescueAvailable ? '1 rescue' : 'Rescue spent'} · {number(s.state.valuation)} lifetime</span>
+      <b>{s.operator.name} · {s.mode.name}</b>
+      <span>{companyRule(s.state.companyId)}</span>
+      <b>{s.era.name} · {c.rescue ? 'Rescue' : 'Day ' + c.day + (s.sandbox ? '' : ' of ' + s.era.days)}</b>
+      <strong>{number(eraValue(s.state).toString())}{!s.sandbox && ' / ' + number(s.era.target)} valuation</strong>
+      <span>{s.sandbox ? 'Free play · No charter defeat.' : targetMet(s.state) ? 'Target reached · play on for extra offers.' :
+        'Extra choice at ' + number(Math.ceil(s.era.target * 1.5)) + ' · premium at ' + number(Math.ceil(s.era.target * 2.5))}</span>
+      {!c.rescue && c.day <= s.era.days && <span>{contract.name} · {contract.objective} on day {s.era.days} for {cashDelta(contract.reward)}.</span>}
+      <span>{s.sandbox ? 'Unlimited rewinds' : <>
+        {s.rewinds} {s.rewinds === 1 ? 'rewind' : 'rewinds'} · {s.rescues} {s.rescues === 1 ? 'rescue' : 'rescues'}
+      </>} · {number(s.state.valuation)} lifetime</span>
     </div>
     <h3>Badge order</h3>
     <p class="fine-print">Triggers run from left to right. A tick means the current plan can qualify.</p>
@@ -261,13 +278,13 @@ function Arrangement({ game, editing, commit }: {
 }
 
 function Lines({ game, commit }: { game: Controls; commit: (cmd: Manage, notice: string) => boolean }) {
-  const s = game.session, c = s.company, road = s.service?.roads.chestnut
+  const s = game.session, road = s.service?.roads.chestnut
   const edge = game.alignment, site = s.state.mill, rate = site && rates(site)
-  const sights = road && scenic(road), rank = rankOf(c.badges, 'scenic')
+  const sights = road && scenic(road), rank = rankOf(s.company.badges, 'scenic')
   if (!s.routes.length) return null
   return <>
     <h3>Survey the line</h3>
-    {c.era === 1 && <>
+    {s.plan.expanded && <>
       <div class="route-book">{s.routes.map((r, choice) => {
         const port = r.edges.includes('wharf'), label = port ? 'Copper Quay' : 'Brook bridge'
         return <button key={choice} aria-pressed={s.choice === choice} class="tender"
