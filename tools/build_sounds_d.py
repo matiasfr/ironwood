@@ -354,11 +354,11 @@ def trait_earned():
     m.add(lift, horns(A5, 0.33, "trait/a5", bright=0.80, **held), 0.27)
     m.add(lift + 0.007, horns(Fs5, 0.33, "trait/fs5", bright=0.85, **held), 0.19)
     m.add(lift + 0.012, horns(D5, 0.33, "trait/d5-held", bright=0.85, **held), 0.16)
-    # The pin, on the downbeat of the lift: a click, then the enamel face ringing above the horns.
-    pin = lift + 0.016
+    # The pin, right at the onset of the lift: speaks clearly before the horns reach full strength.
+    pin = lift + 0.002
     enamel = [(2349, 1.0, .034), (3610, .62, .024), (4980, .36, .015), (6480, .16, .009)]
-    m.add(pin, burst(0.012, "trait/pin", band(2200, 7200), 0.0002, 0.0022), 0.30)
-    m.add(pin, modes(0.16, enamel, attack=0.0004), 0.105)
+    m.add(pin, burst(0.012, "trait/pin", band(1600, 4900), 0.0002, 0.0022), 0.48)
+    m.add(pin, modes(0.16, enamel, attack=0.0004), 0.16)
     m.add(pin, modes(0.05, [(880, 1.0, .010), (1390, .6, .007)], attack=0.0005), 0.10)     # the plate it lands on
     m.add(pin + 0.033, burst(0.008, "trait/clasp", band(2600, 7000), 0.0002, 0.0015), 0.10)
     return master(room(m.x, 0.14, 0.28, "trait/room"), seconds, drive=0.9, fade_out=0.13)
