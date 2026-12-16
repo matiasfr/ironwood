@@ -36,12 +36,18 @@ export async function lakeEnds(page: Page) {
   return [project(point(0, -4500)), project(point(9700, 1700))] as const
 }
 
-export async function eastReturn(page: Page, touch: boolean) {
+export async function eastReturn(page: Page, touch: boolean, end: 'bridge' | 'curve' = 'curve') {
   const { button, status } = controls(page)
   const select = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
   const project = await projection(page)
   await select(...await centre(page.locator('[data-pin="quay"]')))
-  await select(...project(section(startingPlan(), 'upper').samples[32]!))
+  const curve = section(startingPlan(), 'upper')
+  await select(...project(curve.samples[end === 'bridge' ? 0 : 32]!))
+  if (end === 'bridge') {
+    await expect(status).toHaveText('Try East curve farther toward Pine Ridge.')
+    await expect(button('Confirm track')).toBeDisabled()
+    return
+  }
   await expect(status).toHaveText('Kestrel returns to Pine Ridge with cargo intact')
   await expect(button('Confirm track')).toBeEnabled()
 }

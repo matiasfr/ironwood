@@ -123,11 +123,13 @@ test.describe('iPad', () => {
     await expect(board.status).toHaveText('Chestnut returns to Pine Ridge with cargo intact')
     await tap('Cancel edit')
     await tap('Pan')
-    // Start in Pan. The first connection is directly under Chestnut's
-    // guard van. Cutting the rail leaves both occupied alignments intact.
+    // Start in Pan. An exact snap to the fixed bridge leaves no room to
+    // turn. Drag that end along East curve under Chestnut's guard van.
     const underVan = async () => (await projection(page))(section(startingPlan(), 'upper').samples[44]!)
-    await page.touchscreen.tap(...await centre(page.locator('[data-pin="quay"]')))
-    await page.touchscreen.tap(...await underVan())
+    await eastReturn(page, true, 'bridge')
+    await clearTools(page)
+    await board.drag(await bridge(), await underVan())
+    await expect(board.button('Confirm track')).toBeEnabled()
     await tap('Confirm track')
     const split = await inspect(page)
     expect(split.journal.edits.at(-1)).toMatchObject({ kind: 'build', from: 'quay', to: { edge: 'upper', index: 44 } })

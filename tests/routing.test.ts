@@ -210,6 +210,19 @@ describe('Assisted drawing', () => {
     expect(route(s, 'rise', 'quay').edit).toEqual({ ...gap, from: 'rise', to: 'quay', bend: 200 })
   })
 
+  it('keeps both ends and suggests moving along East curve when the bridge throat leaves no room to turn', () => {
+    const s = atBrookBridge()
+    expect(s.commit(quayLinks[0])).toBeUndefined()
+    for (const end of ['head', { edge: 'upper', index: 16 }]) {
+      for (const [from, to] of [['quay', end], [end, 'quay']] as const) {
+        const { edit, preview } = drawTrack(s.revision, from, to)
+        expect(edit).toEqual({ ...gap, from, to })
+        expect(preview).toMatchObject({ ok: false, reason: 'Try East curve farther toward Pine Ridge.' })
+        expect(drawTrack(s.revision, from, to, false).preview).toEqual(s.quote(edit))
+      }
+    }
+  })
+
   it.each([20, 24, 32, 40, 44, 48])('closes a usable two-train return at East curve sample %i', index => {
     const s = atBrookBridge()
     expect(s.commit(quayLinks[0])).toBeUndefined()

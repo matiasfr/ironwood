@@ -358,6 +358,9 @@ function drawingViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await openEasternLeaf(page, { bridge: true, touch })
     await tap('Connect quay')
     await board.join(touch)
+    await eastReturn(page, touch, 'bridge')
+    if (await save(name('bridge-end'))) return
+    await tap('Cancel edit')
     await eastReturn(page, touch)
     if (await save(name('occupied-track'))) return
     await tap('Cancel edit')
@@ -366,7 +369,7 @@ function drawingViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await board.button('Confirm route').waitFor()
     await save(name('occupied-route'))
   }
-  return ['routing', 'auto-route', 'manual', 'occupied-track', 'occupied-route'].map(shot => ({
+  return ['routing', 'auto-route', 'manual', 'bridge-end', 'occupied-track', 'occupied-route'].map(shot => ({
     name: name(shot), width, height, dpr: touch ? 2 : 1, touch, run,
   }))
 }

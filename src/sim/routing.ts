@@ -320,6 +320,14 @@ export function drawTrack(rev: Revision, from: Target, to: Target, auto = true):
     const result = preview(cmd)
     return result.preview.ok ? result : undefined
   }
-  return single(edit, a, b, clear, accept, direct.preview.edge?.base) ??
-    multi(rev, edit, plan, a, b, clear, accept) ?? direct
+  const found = single(edit, a, b, clear, accept, direct.preview.edge?.base) ??
+    multi(rev, edit, plan, a, b, clear, accept)
+  if (found) return found
+  // At the bridge throat the return would have to approach through
+  // the river. The straight chord's first obstacle is misleading here.
+  const landing = from === 'quay' ? to : to === 'quay' ? from : undefined
+  if (landing === 'head' || (typeof landing === 'object' && 'edge' in landing && landing.edge === 'upper')) {
+    return { edit, preview: { ...direct.preview, reason: 'Try East curve farther toward Pine Ridge.' } }
+  }
+  return direct
 }
