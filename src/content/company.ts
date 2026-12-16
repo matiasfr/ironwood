@@ -8,13 +8,11 @@ export type Badge = typeof badgeIds[number]
 export const hireIds = ['blades', 'tackle', 'coal', 'porters', 'insurance', 'patent'] as const
 export type Rank = 1 | 2 | 3
 export type Pin = Readonly<{ id: Badge; rank: Rank }>
-export const numerals = ['I', 'II', 'III', 'IV'] as const
-export const slotCount = (era: Era) => era === 0 ? 3 : 4
-export const picksPerDay = (era: Era) => era === 0 ? 1 : 2
+export const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const
 export type Hire = typeof hireIds[number]
 export const eventIds = ['canal', 'fair', 'steamship', 'roof'] as const
 export type EventId = typeof eventIds[number]
-export type Era = 0 | 1
+export type Era = number
 const price = z.int().positive().max(10000)
 const text = z.string().min(1)
 const effect = z.object({ value: price, rule: text }).strict().readonly()
@@ -29,14 +27,16 @@ const event = z.object({
   goal: price, reward: price, objective: text,
 }).readonly()
 const era = z.object({
-  name: text, year: price, target: z.int().positive().max(1000000),
+  name: text, year: price, target: z.int().positive(),
+  days: z.int().min(1).max(9), slots: z.int().min(1).max(numerals.length), picks: z.int().min(1).max(3),
+  leaf: z.enum(['willowmere', 'harbor']),
   events: z.tuple([z.enum(eventIds), z.enum(eventIds)]).readonly(),
 }).readonly()
 const equipment = z.object({ name: text, price, value: price, rule: text }).readonly()
 const vista = z.object({ name: text, x: z.int(), y: z.int(), radius: price }).readonly()
 
 export const company = z.object({
-  version: z.literal(2), eras: z.tuple([era, era]).readonly(),
+  version: z.literal(2), eras: z.array(era).min(1).readonly(),
   badges: z.record(z.enum(badgeIds), badge).readonly(),
   events: z.record(z.enum(eventIds), event).readonly(),
   hires: z.record(z.enum(hireIds), equipment).readonly(),
@@ -44,12 +44,14 @@ export const company = z.object({
   rebuild: z.object({ price, speed: price, acceleration: price, costPerM: price }).readonly(),
   quay: z.object({ x: z.int(), y: z.int(), halfBerth: price, radius: price, orders: price, premium: price, supply: price }).readonly(),
   vistas: z.tuple([vista, vista]).readonly(), scenicBend: price,
-}).refine(c => new Set(c.eras.flatMap(e => e.events)).size === eventIds.length, 'Duplicate event')
+}).refine(c => c.eras.length * 2 === eventIds.length &&
+  new Set(c.eras.flatMap(e => e.events)).size === eventIds.length, 'Missing or duplicate event')
+  .refine(c => c.eras.every((e, i) => !i || (e.year > c.eras[i - 1]!.year && e.slots >= c.eras[i - 1]!.slots)), 'Invalid era sequence')
   .readonly().parse({
   version: 2, skipCash: 120, reroll: 65, rescueCost: 350,
   eras: [
-    { name: 'Pioneer', year: 1830, target: 7400, events: ['canal', 'fair'] },
-    { name: 'Industrial', year: 1870, target: 75000, events: ['steamship', 'roof'] },
+    { name: 'Pioneer', year: 1830, target: 7400, days: 3, slots: 3, picks: 1, leaf: 'willowmere', events: ['canal', 'fair'] },
+    { name: 'Industrial', year: 1870, target: 75000, days: 3, slots: 4, picks: 2, leaf: 'harbor', events: ['steamship', 'roof'] },
   ],
   events: {
     canal: { name: 'Canal timber tender', headline: 'Oak for the new lock gates',
@@ -176,6 +178,14 @@ export const company = z.object({
 })
 
 export const { badges, events, eras, hires } = company
+export function eraAt(index: Era) {
+  const entry = eras[index]
+  if (!entry) throw new Error('Unknown era')
+  return entry
+}
+export const lastEra = (index: Era) => index === eras.length - 1
+export const slotCount = (index: Era) => eraAt(index).slots
+export const picksPerDay = (index: Era) => eraAt(index).picks
 
 export const effectOf = (pin: Pin) => badges[pin.id].ranks[pin.rank - 1]!
 export function rankOf(strip: readonly Pin[], id: Badge) {

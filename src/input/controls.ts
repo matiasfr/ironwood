@@ -80,7 +80,7 @@ export class Controls {
   get site() { return this.world.previewSite }
   get places() {
     const { company, plan, state } = this.session
-    return activePlaces({ era: company.era, expanded: plan.expanded, mill: state.mill })
+    return activePlaces({ ...state, era: company.era, expanded: plan.expanded })
   }
   get siteError() {
     return this.site && planningError(this.session.revision, { kind: 'mill', site: this.site })

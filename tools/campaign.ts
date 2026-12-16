@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { Session, type Speed } from '../src/session/session.ts'
-import { company, eras, rankOf, slotCount, type Badge } from '../src/content/company.ts'
+import { company, eraAt, rankOf, slotCount, type Badge } from '../src/content/company.ts'
 import { rulesHash } from '../src/content/freight.ts'
 import { buildId } from '../src/content/table.ts'
 import { fingerprint } from '../src/sim/seed.ts'
@@ -96,7 +96,7 @@ export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind
     assert.equal(s.accept(), false)
     days.push({ ...day, ...s.records.at(-1)!, length, quay, exports, slots: slotCount(c.era), drafts, nextOffers: fingerprint(s.company) })
   }
-  return { buildId, contentHash: rulesHash, seed, route: scenic ? 'scenic' : 'direct',
+  return { buildId, contentHash: rulesHash, ...s.charter, seed, route: scenic ? 'scenic' : 'direct',
     days, branch, result: s.phase, finalHash: s.resultHash, snapshot: s.snapshot() }
 }
 
@@ -132,8 +132,8 @@ export function sweepRoutes(first: number) {
     for (let i = 0; i < count; ++i) {
       const seed = first + i
       const { days, branch, result } = campaign(seed, scenic)
-      if (days.some(d => !d.rescue && d.era === 0 && d.eraDay === 3 && BigInt(d.growth) >= eras[0].target)) ++pioneer
-      if (days.some(d => !d.rescue && d.era === 1 && d.eraDay === 3 && BigInt(d.growth) >= eras[1].target)) ++industrial
+      if (days.some(d => !d.rescue && d.era === 0 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(0).target)) ++pioneer
+      if (days.some(d => !d.rescue && d.era === 1 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(1).target)) ++industrial
       if (result === 'defeat') defeats.push(seed)
       else if (days.some(d => d.rescue)) ++saved
       else ++sixDays
@@ -189,7 +189,7 @@ export function compareRecovery(seed = 1830) {
     const fresh = new Session(seed)
     assert.deepEqual(recovered.snapshot(), fresh.snapshot())
     assert.equal(recovered.resultHash, fresh.resultHash)
-    return { seed, wagon, sacrifice, days, outcome, finalHash, restartHash: recovered.resultHash }
+    return { ...s.charter, seed, wagon, sacrifice, days, outcome, finalHash, restartHash: recovered.resultHash }
   }
   return [false, true].map(wagon => {
     const normal = play(wagon, 1, false)

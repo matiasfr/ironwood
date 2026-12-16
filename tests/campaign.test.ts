@@ -267,7 +267,9 @@ describe('Milestone C · working companies', () => {
     for (const key of ['forest', 'logs', 'lumber', 'settled', 'town', 'elapsed', 'processing', 'growth'] as const) {
       expect(s.state[key]).toEqual(before[key])
     }
-    expect(s.trains).toEqual(before.trains.map(t => ({ ...t, veteran: true })))
+    expect(s.trains).toEqual(before.trains.map(t => ({ ...t, veteran: true,
+      history: { ...t.history, traits: [...t.history.traits, 'veteran'], earnedOn: { ...t.history.earnedOn, veteran: 3 } },
+    })))
     expect(s.commit(gap)).toBeTruthy()
     expect(s.dispatch()).toBe(false)
     expect(restore(s).resultHash).toBe(s.resultHash)
@@ -508,7 +510,9 @@ describe('One rescue, before any ordinary reward', () => {
     expect(result.days).toHaveLength(7)
     const sixth = result.days[5]!, extra = result.days[6]!
     expect(sixth).toMatchObject({ growth: '65941', grant: 0, event: { id: 'roof', reward: 0 } })
-    expect(extra).toMatchObject({ growth: '114478', grant: 0, rescue: true })
+    // Seed 52 crossed 500 m on day six. Iron Distance saves $10 on the
+    // rescue and the ten discounts add 198 valuation across the multipliers.
+    expect(extra).toMatchObject({ growth: '114676', net: 1112, grant: 0, rescue: true })
     expect(extra.event).toBeUndefined()
     expect(extra.cash).toBe(sixth.cash - company.rescueCost + extra.net)
     expect(campaign(52, false, 1).finalHash).toBe(result.finalHash)

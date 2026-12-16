@@ -1,5 +1,5 @@
 import { Frustum, LinearFilter, Matrix4, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type Texture } from 'three'
-import { type EngineId, type Site, freight } from '../content/freight.ts'
+import { type EngineId, type Site, engineIds, freight } from '../content/freight.ts'
 import { type Session } from '../session/session.ts'
 import { pose, wheels } from '../sim/motion.ts'
 import { type Plan } from '../sim/network.ts'
@@ -23,7 +23,7 @@ import { StationLife, type StationLifeManifest } from './stationLife.ts'
 import { type StationId, type VisitId, stationIds, stationInfo } from '../content/table.ts'
 import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
-import { FreightYard, kestrel, monarch, type Consist } from './yard.ts'
+import { FreightYard, stockModel, type Consist } from './yard.ts'
 import freightUrl from '../../assets/baked/freight.png'
 
 import lifeUrl from '../../assets/baked/station-life.png'
@@ -203,7 +203,7 @@ export class World {
     this.unfold(session, ms, reduced)
     this.metrics.dirty = 0
     const site = this.previewSite ?? session.state?.mill
-    const paired = session.state?.trains.length === 2
+    const paired = (session.state?.trains.length ?? 1) > 1
     const sidings = paired ? session.service?.sidings : undefined
     if (this.plan !== session.plan || site !== this.site || paired !== this.paired || this.sidings !== sidings) {
       this.sidings = sidings
@@ -227,7 +227,7 @@ export class World {
     const view = this.view
     // Camera-independent positions for both trains. The reference atlas
     // fixture supplies a single continuous path without a freight scenario.
-    // Retain the six vehicle poses across frames, even on the longer
+    // Retain vehicle poses across frames, even on the longer
     // harbor circuit. Only changes to the roster require new objects.
     const trains = this.consists
     trains.length = session.state?.trains.length ?? 1
@@ -248,8 +248,12 @@ export class World {
       }
       this.engines[id] = cars[0]!
     }
-    if (!paired) { delete this.engines.kestrel; this.selected = 'chestnut' }
-    const followed = trains[this.selected === 'kestrel' && paired ? 1 : 0]!
+    for (const id of engineIds) if (this.engines[id] && !trains.some(t => t.id === id)) {
+      delete this.engines[id]
+      this.driving.delete(id)
+    }
+    const followed = trains.find(t => t.id === this.selected) ?? trains[0]!
+    this.selected = followed.id
     const vehicles = followed.cars
     const p = vehicles[0]!, tail = vehicles.at(-1)!
     this.locomotive = p
@@ -323,7 +327,7 @@ export class World {
       session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight),
       this.overview, this.expanded, this.life.quayFlare)
     if (!this.overview) for (const { id, train, cars, mileage } of trains) {
-      const vehicle = id === 'kestrel' ? kestrel : session.state?.company.rebuilt ? monarch : engine
+      const vehicle = stockModel(id, session.state?.company.rebuilt) ?? engine
       const frame = wheels(mileage, vehicle.wheelRadius * 1000, vehicle.frames.length)
       const head = cars[0]!
       if (vehicle === engine) this.engineBatch.stack(this.frames[frame]!, head)

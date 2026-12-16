@@ -1,4 +1,4 @@
-import { badges, eras, events, numerals } from '../content/company.ts'
+import { badges, eraAt, lastEra, events, numerals } from '../content/company.ts'
 import { freight, stopNames } from '../content/freight.ts'
 import type { Controls } from '../input/controls.ts'
 import { goodsLabel, seconds, type Receipt } from '../sim/receipt.ts'
@@ -48,8 +48,8 @@ function Consignments({ paper }: { paper: Receipt }) {
 
 export function ReceiptSlip({ game }: { game: Controls }) {
   const s = game.session, paper = s.paper!
-  const era = eras[paper.era], due = paper.eraDay === 3, met = BigInt(paper.growth) >= era.target
-  const ending = due && (!met || paper.era === 1)
+  const era = eraAt(paper.era), due = paper.eraDay === era.days, met = BigInt(paper.growth) >= paper.target
+  const ending = due && !s.sandbox && (!met || lastEra(paper.era))
   const event = paper.event, unlocked = paper.stretch === 2 ? 'Extra offer + patent' : paper.stretch ? 'Extra offer' : ''
   return <div class="slip">
     <div class="masthead">
@@ -77,7 +77,7 @@ export function ReceiptSlip({ game }: { game: Controls }) {
           <small>{number(paper.closingValue)} cumulative</small></div>
       </div>
       <div class={'era-account' + (met ? ' met' : '')}>
-        <b>{number(paper.growth)} / {number(era.target)} · {met ? 'Target met' : due ? 'Target missed' : era.name + ' valuation'}</b>
+        <b>{number(paper.growth)} / {number(paper.target)} · {met ? 'Target met' : due ? 'Target missed' : era.name + ' valuation'}</b>
         {unlocked && !ending && <span>{unlocked} at sunrise</span>}
         {event && <span>{events[event.id].name} · {event.count}/{events[event.id].goal} · {event.reward ?
           cashDelta(event.reward) + (s.completed ? ' on acceptance' : ' awarded') : 'Reward missed'}</span>}
@@ -104,6 +104,6 @@ export function ReceiptSlip({ game }: { game: Controls }) {
         <button class="choice" onClick={() => game.nextDay()}>{due ? 'Accept day' : 'Plan day ' + (paper.day + 1)}<Icon name="chevron" size={15}/></button>
       </>}
     </div>
-    {s.completed && <small class="grant">{ending ? 'Accept to close the era' : 'Trains stay in place · ' + money(freight.dailyGrant) + ' grant at sunrise'}</small>}
+    {s.completed && <small class="grant">{ending ? 'Accept to close the era' : 'Trains stay in place · ' + money(s.grant) + ' grant at sunrise'}</small>}
   </div>
 }

@@ -1,12 +1,14 @@
-import { engineName, freight, millSites, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { engineName, freight, industries, industryIds, type IndustryId, resale, stopNames, trackPrice, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { eraAt } from '../content/company.ts'
 import { type Outfit, outfitError, outfit } from './company.ts'
 import { quantity } from './ledger.ts'
 import { type Railway, type Train, lumberBuyer, newTrain, nextBlock, orderError, startingRailway } from './day.ts'
 import { type Circuit, type Edge, type Edit, type Plan, type Proposal, circuits, propose, quayLinks, startingPlan, section, unfold } from './network.ts'
-import { type Road, type Service, inspectCircuit, millConflict, sidingConflict, survey, tailLength, wrap } from './traffic.ts'
+import { type Road, type Service, inspectCircuit, industryConflict, sidingConflict, survey, tailLength, wrap } from './traffic.ts'
 
 export type Manage = Outfit
-  | { kind: 'mill'; site: Site }
+  | { kind: 'mill'; site: Site } // C+ journal spelling
+  | { kind: 'industry'; industry: IndustryId; site: Site }
   | { kind: 'wagon'; buy: boolean }
   | { kind: 'engine'; buy: boolean }
   | { kind: 'order'; engine: EngineId; stops: Stop[] }
@@ -42,7 +44,7 @@ export function quayApproach(rev: Revision) {
 export function beginPlan(seed: number, previous?: Revision, resumed?: Railway): Revision {
   const state = resumed ?? startingRailway(seed)
   const original = previous?.plan ?? startingPlan()
-  const plan = state.company.era ? unfold(original) : original
+  const plan = eraAt(state.company.era).leaf === 'harbor' ? unfold(original) : original
   const routes = plan === original ? previous?.routes ?? [] : circuits(plan)
   const previousRoute = previous?.routes[previous.choice]
   const choice = previousRoute ? routes.findIndex(r => r.edges.join() === previousRoute.edges.join()) : 0
@@ -112,9 +114,15 @@ export function planningError(rev: Revision, cmd: Manage) {
   }
   switch (cmd.kind) {
     case 'mill':
-      if (!millSites.includes(cmd.site)) return 'Choose a marked plot beside the railway.'
-      if (!s.mill && s.cash < freight.millPrice) return 'Leave $' + freight.millPrice + ' for the sawmill.'
-      return millConflict(rev.plan, cmd.site)
+    case 'industry': {
+      const id = cmd.kind === 'mill' ? 'mill' : cmd.industry
+      if (!industryIds.includes(id) || industries[id].era > s.company.era) return 'These works are not available yet.'
+      const works = industries[id]
+      if (!works.sites.includes(cmd.site)) return 'Choose a marked plot beside the railway.'
+      if (industryIds.some(other => other !== id && s[other] === cmd.site)) return 'Another industry occupies that plot.'
+      if (!s[id] && s.cash < works.price) return 'Leave $' + works.price + ' for the ' + works.name + '.'
+      return industryConflict(rev.plan, id, cmd.site)
+    }
     case 'wagon':
       if (cmd.buy) {
         if (chestnut.wagons >= freight.engines.chestnut.maxWagons) return 'A longer train would foul the station points.'
@@ -258,8 +266,10 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
     if (!result.ok) return result
     const price = priceTrack(rev, cmd, result)
     if (price > state.cash && price > 0) return error('Not enough cash to lay this track.')
-    if (state.mill && cmd.kind !== 'remove') {
-      const reason = millConflict(result.plan, state.mill)
+    if (cmd.kind !== 'remove') for (const id of industryIds) {
+      const site = state[id]
+      if (!site) continue
+      const reason = industryConflict(result.plan, id, site)
       if (reason) return error(reason)
     }
     state.cash -= price
@@ -284,9 +294,12 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
     if (reason) return error(reason)
     switch (cmd.kind) {
       case 'mill':
-        if (!state.mill) state.cash -= freight.millPrice
-        state.mill = cmd.site
+      case 'industry': {
+        const id = cmd.kind === 'mill' ? 'mill' : cmd.industry
+        if (!state[id]) state.cash -= industries[id].price
+        state[id] = cmd.site
         break
+      }
       case 'wagon':
         state.trains[0]!.wagons += cmd.buy ? 1 : -1
         state.cash += cmd.buy ? -freight.wagonPrice : salePrice(rev, 'wagon')
@@ -295,7 +308,7 @@ export function changePlan(rev: Revision, cmd: Command, proposal?: Proposal): Re
       case 'engine':
         if (cmd.buy) {
           state.cash -= freight.enginePrice
-          const train = newTrain('kestrel')
+          const train = newTrain('kestrel', state.company.era)
           if (routes[choice]?.edges.includes('wharf')) train.order = ['alder', 'mill', 'quay']
           state.trains.push({ ...train, since: state.elapsed })
         } else {

@@ -1,6 +1,8 @@
-import { freight, order, stopNames, type EngineId, type Site, type Stop, type Goods } from '../content/freight.ts'
+import { byEngine, freight, openingCash, order, stopIds, stopNames, type EngineId, type Works, type Stop, type Goods } from '../content/freight.ts'
 import { applyBadges, used, validateStrip } from './badges.ts'
 import { company } from '../content/company.ts'
+import { charterSchema, classic, companies, traits, type Charter } from '../content/companies.ts'
+import { applyPremiums, commissioning, closeService, type History } from './history.ts'
 import { type Company, openCompany, performanceFor, transferTicks, processTicks } from './company.ts'
 import { advanceMotion } from './motion.ts'
 import { stream } from './seed.ts'
@@ -12,12 +14,12 @@ export type Train = {
   id: EngineId; wagons: number; order: Stop[]; next: Stop; at: Stop
   distance: number; travelled: number; speed: number; remainder: number
   activity: Activity; since: number; block?: Block; cargo: Lot[]
-  full: boolean; veteran: boolean
+  full: boolean; veteran: boolean; history: History
 }
-export type Railway = {
+export type Railway = Charter & Works & {
   company: Company; quayOrders: number; quayStock: number
   day: number; elapsed: number; cash: number; valuation: string; rng: number
-  mill?: Site; trains: Train[]; settled: Ledger['settled']
+  trains: Train[]; settled: Ledger['settled']
   forest: Lot[]; logs: Lot[]; lumber: Lot[]; nextLog: number
   demand: number; town: number; delivered: number; felled: number; growth: number; processing: number
 }
@@ -31,14 +33,15 @@ export type Run = {
   openingCash: number; openingValue: string; fullForest: number; fullYard: number
 }
 
-export const newTrain = (id: EngineId): Train => ({
+export const newTrain = (id: EngineId, era = 0): Train => ({
   id, wagons: 1, order: [...order], next: 'alder', at: 'alder', activity: 'platform',
-  full: false, veteran: false, since: 0, distance: 0, travelled: 0, speed: 0, remainder: 0, cargo: [],
+  full: false, veteran: false, since: 0, distance: 0, travelled: 0, speed: 0, remainder: 0, cargo: [], history: commissioning(era),
 })
-export function startingRailway(seed: number): Railway {
+export function startingRailway(seed: number, charter: Charter = classic): Railway {
   return {
+    ...charterSchema.parse(charter),
     company: openCompany(seed), quayOrders: 0, quayStock: 0,
-    day: 1, elapsed: 0, cash: freight.startingGrant, valuation: '0', rng: stream(seed, 'simulation'),
+    day: 1, elapsed: 0, cash: openingCash(charter), valuation: '0', rng: stream(seed, 'simulation'),
     trains: [newTrain('chestnut')], settled: {},
     forest: [{ first: 1, count: freight.stores.forest, origin: stationPoint('alder'), stage: 'logs', paid: [] }],
     logs: [], lumber: [], nextLog: freight.stores.forest + 1, demand: freight.stores.orders, town: 0, delivered: 0, felled: 0, growth: 0, processing: 0,
@@ -46,11 +49,11 @@ export function startingRailway(seed: number): Railway {
 }
 export const capacity = (train: Train) => freight.wagonCapacity * train.wagons
 export const forestLevel = (s: Railway) => Math.min(4, Math.floor(s.felled / 8))
-export const forestLimit = (s: Railway) => freight.stores.forest + 2 * forestLevel(s) + s.company.era * company.quay.supply
+export const forestLimit = (s: Railway) => freight.stores.forest + 2 * forestLevel(s) + Number(s.company.era > 0) * company.quay.supply
 export const demandLimit = (s: Railway) => Math.min(freight.stores.market, freight.stores.orders + 2 * Math.floor(s.delivered / 8))
 export const yardLimit = freight.stores.mill
 export const townLimit = freight.stores.market
-export const upkeep = (s: Railway) => freight.upkeep + freight.upkeepPerWagon * s.trains.reduce((n, t) => n + t.wagons, 0)
+export const upkeep = (s: Railway) => freight.upkeep + companies[s.companyId].upkeep + freight.upkeepPerWagon * s.trains.reduce((n, t) => n + t.wagons, 0)
 export const nextBlock = (t: Train): Block => (t.id === 'chestnut') === (t.at === 'alder') ? 'bridge' : 'tunnel'
 // Read-only details for the map, manifest and device report. The two
 // station loading crews and the two stretches have independent queues.
@@ -106,7 +109,7 @@ export function lumberBuyer(t: Train, stops = t.order) {
 }
 
 export function orderError(stops: Stop[], t: Train) {
-  if (stops.length < 2 || stops.length > 4 || stops.some(s => !order.includes(s) && s !== 'quay') ||
+  if (stops.length < 2 || stops.length > stopIds.length || stops.some(s => !stopIds.includes(s)) ||
     new Set(stops).size !== stops.length) return 'Choose at least two different stops.'
   if (!stops.includes('mill')) return 'Include the sawmill to carry freight.'
   const due = lumberBuyer(t)
@@ -132,7 +135,7 @@ export function startDay(railway: Railway, service: Service): Run {
   }
   return { state, service, ticks: 0, done: false, openingCash: state.cash, openingValue: state.valuation,
     ledger: { day: state.day, skipCash: state.company.skipCash, entries: [], settled: state.settled }, calls: [],
-    stats: { chestnut: counters(), kestrel: counters() }, fullForest: 0, fullYard: 0 }
+    stats: byEngine(counters), fullForest: 0, fullYard: 0 }
 }
 
 export function nextDay(run: Run, grant = freight.dailyGrant): Railway {
@@ -190,7 +193,7 @@ function serviceTrain(run: Run, t: Train) {
   const s = run.state, stats = run.stats[t.id]
   const age = s.elapsed - t.since
   if (t.activity === 'loading' || t.activity === 'unloading') {
-    if (age < transferTicks(s)) return
+    if (age < transferTicks(s, t)) return
     used(run.ledger, s.company.badges, t.id, run.ticks, 'hoist')
     if (t.activity === 'unloading') {
       const lot = take(t.cargo)
@@ -198,6 +201,7 @@ function serviceTrain(run: Run, t: Train) {
       const delivery = settle(run.ledger, run.ticks, t.id, lot, t.at, s.mill!)
       if (!delivery) throw new Error('Duplicate or invalid delivery')
       applyBadges(s, t, run.ledger, delivery, destination(t.at, s.mill!))
+      applyPremiums(s, t, delivery)
       if (!t.cargo.length) t.full = false
       delete lot.sights
       stats[lot.stage]++
@@ -270,7 +274,12 @@ function move(run: Run, t: Train) {
   t.travelled += step
   stats.distance += step
   const metres = Math.floor(t.travelled / 1000) - before
-  if (metres && engine.costPerM) cost(run.ledger, run.ticks, metres * engine.costPerM, t.id)
+  if (metres && engine.costPerM) {
+    const saving = t.history.traits.includes('distance')
+      ? (Math.floor((before + metres) / 10) - Math.floor(before / 10)) * traits.distance.amount : 0
+    const charge = metres * engine.costPerM - saving
+    if (charge > 0) cost(run.ledger, run.ticks, charge, t.id)
+  }
   if (t.distance !== target.at) return
   t.at = target.stop
   if (t.at !== 'mill' && t.at !== 'quay') {
@@ -330,6 +339,7 @@ export function tick(run: Run) {
   }
   if (run.ticks === freight.dayTicks) {
     cost(run.ledger, run.ticks, upkeep(s))
+    closeService(run)
     run.done = true
   }
   if (entries.length !== before) {

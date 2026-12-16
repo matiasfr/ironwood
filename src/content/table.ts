@@ -56,7 +56,7 @@ export const table = schema.parse({
 })
 
 export const contentHash = fingerprint(table)
-export const buildId = 'ironwood-c+/0.3.1'
+export const buildId = 'ironwood-d1/0.4.0'
 export const halfWidth = 15500
 export const halfHeight = 9250
 export const leafWidth = 16000

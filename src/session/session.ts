@@ -1,11 +1,13 @@
-import { company, eras, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
+import { company, eraAt, lastEra, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
+import { classic, companies, difficulties, targetFor, type Charter } from '../content/companies.ts'
+import { markVeterans } from '../sim/history.ts'
 import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
 import { fingerprint } from '../sim/seed.ts'
-import { freight, rulesHash, type EngineId } from '../content/freight.ts'
+import { dailyGrant, freight, rulesHash, type EngineId } from '../content/freight.ts'
 import { type Edit, dock } from '../sim/network.ts'
-import { type Train, type Railway, type Run, tick, demandLimit, nextDay, startDay } from '../sim/day.ts'
+import { type Train, type Railway, type Run, tick, demandLimit, nextDay, startDay, startingRailway } from '../sim/day.ts'
 import { tickMs } from '../sim/motion.ts'
-import { hashRun } from '../sim/replay.ts'
+import { hashRun, outcomeContent, outcomeState } from '../sim/replay.ts'
 import { type Revision, type Command, beginPlan, changePlan, routeIssue, previewTrack } from '../sim/planning.ts'
 import { receipt, type Receipt } from '../sim/receipt.ts'
 
@@ -20,7 +22,7 @@ type Decision =
   | { kind: 'rescue'; sacrifice: string }
   | { kind: 'dispatch'; speed: Speed }
   | { kind: 'accept' | 'rewind' | 'newspaper' | 'undo' | 'redo' | 'reset' }
-export type Snapshot = { seed: number; content: string; edits: (Decision | Command)[]; tick: number; phase: Phase; speed: Speed }
+export type Snapshot = Charter & { seed: number; content: string; edits: (Decision | Command)[]; tick: number; phase: Phase; speed: Speed }
 type RecordDay = Pick<Receipt, 'day' | 'era' | 'eraDay' | 'growth' | 'rescue' | 'event' | 'net' | 'valuation'> &
   { cash: number; skipCash: number; badges: Pin[]; hash: string; grant: number }
 
@@ -33,8 +35,10 @@ export class Session {
   private departure?: { revision: Revision; paper?: Receipt; hash: string; speed: Speed }
   private actions: Snapshot['edits'] = []
   readonly records: RecordDay[] = []
-  watch = true
-  rescueAvailable = true
+  rewinds: number
+  rescues: number
+  // Only a platform with durable storage attaches a departure barrier.
+  awaitingDeparture = false
   private accumulator = 0
   private previous = new Map<EngineId, number>()
   private resting = dock(beginPlan(0).plan)
@@ -45,17 +49,34 @@ export class Session {
   lastHash = ''
   onChange: (cue?: Cue) => void = () => {}
 
-  constructor(seed = 1830) {
+  constructor(seed = 1830, charter: Charter = classic) {
+    if (!Number.isSafeInteger(seed)) throw new Error('Invalid seed')
     this.seed = seed
-    this.active = this.initial = beginPlan(seed)
+    this.active = this.initial = beginPlan(seed, undefined, startingRailway(seed, charter))
+    this.rewinds = this.mode.rewinds
+    this.rescues = this.mode.rescues
   }
+
+  get charter(): Charter { return { companyId: this.state.companyId, difficulty: this.state.difficulty } }
+  get operator() { return companies[this.state.companyId] }
+  get mode() { return difficulties[this.state.difficulty] }
+  get sandbox() { return this.state.difficulty === 'sandbox' }
+  get watch() { return this.sandbox || this.rewinds > 0 }
+  get rescueAvailable() { return this.rescues > 0 }
+  get grant() { return dailyGrant(this.state.difficulty) }
+  get decisionNumber() { return this.actions.length }
+  get lastDecision() { return this.actions.at(-1)?.kind }
+  get departureState() { return this.departure?.revision.state }
 
   get decision(): DecisionPhase | undefined {
     const phase = this.phase
     if (phase !== 'planning' && phase !== 'running' && phase !== 'paused' && phase !== 'receipt') return phase
   }
   get company() { return this.state.company }
-  get era() { return eras[this.company.era] }
+  get era() {
+    const era = this.company.era
+    return { ...eraAt(era), target: targetFor(this.state.difficulty, era) }
+  }
   get revision() { return this.active }
   get plan() { return this.active.plan }
   get choice() { return this.active.choice }
@@ -168,7 +189,7 @@ export class Session {
   rewind() {
     if (!this.completed || !this.departure || !this.watch) return false
     this.actions.push({ kind: 'rewind' })
-    this.watch = false
+    if (!this.sandbox) this.rewinds--
     this.active = this.departure.revision
     this.paper = this.departure.paper
     this.lastHash = this.departure.hash
@@ -199,10 +220,10 @@ export class Session {
     const c = run.state.company
     const event = eventResult(c, paper)
     const reward = event?.reward ?? 0
-    const due = c.day === 3
+    const due = c.day === this.era.days
     const passed = targetMet(run.state)
-    const closing = due && (!passed || c.era === 1)
-    const grant = closing ? 0 : freight.dailyGrant
+    const closing = due && !this.sandbox && (!passed || lastEra(c.era))
+    const grant = closing ? 0 : this.grant
     this.actions.push({ kind: 'accept' })
     this.records.push({ day: paper.day, era: c.era, eraDay: c.day, rescue: c.rescue, event,
       net: paper.net, growth: paper.growth, valuation: paper.valuation, skipCash: paper.skipCash, badges: [...c.badges],
@@ -210,28 +231,29 @@ export class Session {
     if (closing) {
       const state = structuredClone(run.state)
       state.cash += reward
-      this.openDay(state, passed ? 'victory' : this.rescueAvailable && !c.rescue ? 'rescue' : 'defeat',
+      this.openDay(state, passed ? 'victory' : this.rescueAvailable ? 'rescue' : 'defeat',
         passed ? 'victory' : 'restructure')
       return true
     }
 
     const state = nextDay(run, grant), next = state.company
     state.cash += reward
-    next.stretch = Math.max(c.era === 1 && c.day === 1 ? 0 : c.stretch, stretch(run.state))
-    if (due) {
-      next.era = 1
+    next.stretch = Math.max(c.era > 0 && c.day === 1 ? 0 : c.stretch, stretch(run.state))
+    const changingEra = due && !lastEra(c.era)
+    if (changingEra) {
+      next.era++
       next.base = state.valuation
       next.day = 1
       next.rescue = false
       delete next.event
       state.quayOrders = company.quay.orders
-      for (const t of state.trains) t.veteran = t.travelled > 0
-      this.watch = true
+      markVeterans(state)
+      this.rewinds = this.mode.rewinds
     } else next.day++
     rotate(next)
     next.picks = picksPerDay(next.era)
     draw(state)
-    this.openDay(state, due ? 'newspaper' : 'draft', due ? 'newspaper' : 'reset')
+    this.openDay(state, changingEra ? 'newspaper' : 'draft', changingEra ? 'newspaper' : 'reset')
     return true
   }
 
@@ -309,6 +331,7 @@ export class Session {
       this.active = sale.revision
       state.trains = sale.revision.state.trains
     } else if (option.kind === 'badge') {
+      if (c.surrendered) (c.earlierSurrenders ??= []).push(c.surrendered)
       c.surrendered = c.badges.find(p => p.id === sacrifice)?.id
       c.badges = c.badges.filter(p => p.id !== sacrifice)
     } else state.cash -= company.rescueCost
@@ -318,7 +341,7 @@ export class Session {
     c.skipCash = 0
     c.rescue = true
     delete c.hire
-    this.rescueAvailable = false
+    this.rescues--
     this.actions.push({ kind: 'rescue', sacrifice })
     this.openDay(state, 'planning', 'restructure')
     return true
@@ -326,13 +349,14 @@ export class Session {
 
   restart() {
     if (this.phase !== 'victory' && this.phase !== 'defeat') return false
-    this.initial = this.active = beginPlan(this.seed)
+    this.initial = this.active = beginPlan(this.seed, undefined, startingRailway(this.seed, this.charter))
     this.records.length = 0
     this.actions = []
     this.undoStack = []
     this.redoStack = []
     this.paper = undefined
-    this.watch = this.rescueAvailable = true
+    this.rewinds = this.mode.rewinds
+    this.rescues = this.mode.rescues
     this.lastHash = ''
     this.clearRun('event')
     this.onChange('reset')
@@ -342,13 +366,21 @@ export class Session {
   get resultHash() {
     // Include unused construction too. Two same-price curves can leave the
     // active service identical while creating different future railways.
-    return fingerprint([rulesHash, this.seed, this.phase, this.records, this.state,
+    return fingerprint([outcomeContent(this.state), this.seed, this.phase, this.records, outcomeState(this.state),
       this.plan.anchors, this.plan.edges.map(e => [e.id, e.a, e.b, e.bend, e.samples]),
       this.trains.map(t => this.service?.roads[t.id].key)])
   }
 
+  private sunset(run: Run) {
+    this.phase = 'receipt'
+    this.accumulator = 0
+    this.lastHash = hashRun(run)
+    this.paper = receipt(run, this.paper)
+    this.onChange('finish')
+  }
+
   advance(elapsedMs: number) {
-    if (!this.run || this.phase !== 'running') return
+    if (!this.run || this.phase !== 'running' || this.awaitingDeparture) return
     let factor: number = this.speed
     let until = freight.dayTicks
     if (import.meta.env?.MODE === 'verification') {
@@ -366,36 +398,31 @@ export class Session {
       this.accumulator -= tickMs
       for (const t of this.trains) this.previous.set(t.id, t.travelled)
       const calls = run.calls.length, entries = run.ledger.entries.length
-      const loaded = run.stats.chestnut.loaded + run.stats.kestrel.loaded
+      const loaded = this.trains.reduce((n, t) => n + run.stats[t.id].loaded, 0)
       tick(run)
-      if (run.done) {
-        this.phase = 'receipt'
-        this.accumulator = 0
-        this.lastHash = hashRun(run)
-        this.paper = receipt(run, this.paper)
-        this.onChange('finish')
-        return
-      }
+      if (run.done) return this.sunset(run)
       if (run.calls.length > calls) cue = 'stop'
       else if (run.ledger.entries.length > entries && run.ledger.entries.at(-1)!.kind === 'freight') cue = 'delivery'
-      else if (run.stats.chestnut.loaded + run.stats.kestrel.loaded > loaded) cue ??= 'load'
+      else if (this.trains.reduce((n, t) => n + run.stats[t.id].loaded, 0) > loaded) cue ??= 'load'
       if (run.ticks % 5 === 0 || this.trains.some(t => t.since === this.state.elapsed)) refresh = true
     }
     if (cue || refresh || run.ticks === until) this.onChange(cue)
   }
 
   snapshot(): Snapshot {
-    return { seed: this.seed, content: rulesHash, edits: structuredClone(this.actions), tick: this.ticks, phase: this.phase, speed: this.speed }
+    return { ...this.charter, seed: this.seed, content: rulesHash, edits: structuredClone(this.actions), tick: this.ticks, phase: this.phase, speed: this.speed }
   }
 
-  // In-memory recovery replays decisions, not gestures or frames. A rewind
+  // Replay only confirmed commands. No playback clock, presentation or test speed hook. A rewind
   // and its consumed allowance remain in this journal. No GPU or clock needed.
   static recover(snapshot: Snapshot) {
     if (snapshot.content !== rulesHash || ![1, 2, 4].includes(snapshot.speed) || !Number.isSafeInteger(snapshot.tick) || snapshot.tick < 0 ||
       snapshot.tick > freight.dayTicks || !Number.isSafeInteger(snapshot.seed)) throw new Error('Invalid departure')
-    const s = new Session(snapshot.seed)
-    const until = (tick: number) => {
-      while (s.phase === 'running' && s.ticks < tick) s.advance(tickMs / s.speed)
+    const s = new Session(snapshot.seed, { companyId: snapshot.companyId, difficulty: snapshot.difficulty })
+    const until = (cursor: number) => {
+      if (s.phase !== 'running' || !s.run) return
+      while (!s.run.done && s.run.ticks < cursor) tick(s.run)
+      if (s.run.done) s.sunset(s.run)
     }
     for (const cmd of snapshot.edits) {
       let ok: boolean

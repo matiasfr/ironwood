@@ -10,8 +10,7 @@ import { trainStatus } from '../session/journey.ts'
 import { delay, nextBlock } from '../sim/day.ts'
 import { seconds } from '../sim/receipt.ts'
 import { cashDelta, serviceIcon, signed, stopDetails } from './working.tsx'
-import { harbor } from '../content/table.ts'
-import { type ActivePlace, type PlaceSpec, unknownPlace } from '../content/places.ts'
+import { paymentAnchors, type ActivePlace, type PlaceSpec, unknownPlace } from '../content/places.ts'
 import { Icon, type SymbolName } from './icons.tsx'
 
 const screenPoint = () => ({ x: 0, y: 0 })
@@ -87,14 +86,16 @@ export function MapLayer({ game }: { game: Controls }) {
   const destinations = game.places
   const preview = ed.curve
   const plots = game.site ? millSites : []
-  const mill = s.state.mill && freight.sites[s.state.mill]
-  // Keep one recent payment per receiving yard. Both can settle on the
-  // same tick. Only the ledger decides what was received and how much.
-  const payments = s.run && !s.completed ? (['mill', 'pine', 'quay'] as const).flatMap(to => {
-    const payment = s.run!.ledger.entries.findLast((e): e is Delivery =>
-      e.kind === 'freight' && e.to === to && s.ticks - e.tick <= Math.max(23, s.speed * 14))
-    return payment ? [payment] : []
-  }) : []
+  // Settlements identify their own yards. Show the latest at each one.
+  const payments: Delivery[] = []
+  if (s.run && !s.completed) {
+    const entries = s.run.ledger.entries
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const payment = entries[i]!
+      if (s.ticks - payment.tick > Math.max(23, s.speed * 14)) break
+      if (payment.kind === 'freight' && !payments.some(p => p.to === payment.to)) payments.push(payment)
+    }
+  }
   // Quote the after-cost valuation from the same trace as the receipt.
   // A factor alongside gross cash would imply it multiplies the whole fare.
   const trace: Settlement[] = []
@@ -174,7 +175,7 @@ export function MapLayer({ game }: { game: Controls }) {
       seen = 0
       track(v.width); track(v.height); track(v.x); track(v.y); track(v.zoom); track(v.scale); track(v.yaw); track(v.follow)
       track(overview); track(game.world.quayVisible); track(moving.x); track(moving.y); track(moving.yaw)
-      track(engines.chestnut?.x); track(engines.chestnut?.y); track(engines.kestrel?.x); track(engines.kestrel?.y)
+      for (const t of s.trains) { track(engines[t.id]?.x); track(engines[t.id]?.y) }
       track(ed.hover)
       track(ed.hoverDrawing)
       if (!changed) return
@@ -199,8 +200,8 @@ export function MapLayer({ game }: { game: Controls }) {
       notices.length = 0
       paymentEls.forEach((el, i) => {
         const payment = payments[i]!
-        const p = payment.to === 'quay' ? v.project(harbor.x / 1000 - .68, -2.88, 3.6) :
-          payment.to === 'pine' ? v.project(7.68, 6.98, 2.68) : v.project(mill!.x / 1000, mill!.y / 1000, 3.26)
+        const [x, y, z] = paymentAnchors[payment.to](s.state)
+        const p = v.project(x, y, z)
         const show = roomFor(p, payment.hits?.length ? 88 : 48)
         if (show) notices.push(p)
         layout.mark(el, show ? p : undefined)

@@ -1,5 +1,6 @@
-import { badges } from '../content/company.ts'
-import { eraValue, eventResult, stretch } from './company.ts'
+import { badges, eraAt, lastEra } from '../content/company.ts'
+import { targetFor, type Trait } from '../content/companies.ts'
+import { eraValue, eventResult, stretch, targetMet } from './company.ts'
 import { capacity, lumberBuyer, type Run } from './day.ts'
 import { engineName, freight, type Goods, type Site } from '../content/freight.ts'
 import { blockName } from './traffic.ts'
@@ -78,7 +79,9 @@ export function receipt(run: Run, previous?: Comparison) {
     return { id, rank, slot, uses, count: activations.length + uses, cash: activations.reduce((n, h) => n + h.cash, 0),
       factor: hit?.factor ?? 1, repeats, reason: !hit && !uses ? missed : undefined }
   })
+  const changeEra = c.day === eraAt(c.era).days && targetMet(state) && !lastEra(c.era)
   return {
+    companyId: state.companyId, difficulty: state.difficulty, target: targetFor(state.difficulty, c.era),
     era: c.era, eraDay: c.day, rescue: c.rescue, growth: eraValue(state).toString(), stretch: stretch(state),
     badgeReport, skipCash: ledger.skipCash ?? 0, event: eventResult(c, { units: summary.units, deliveries }),
     ...summary, day: state.day, site: state.mill!, forestToMill: run.service.roads.chestnut.stops.mill,
@@ -88,6 +91,8 @@ export function receipt(run: Run, previous?: Comparison) {
     freight: { logs: takings('logs'), lumber: takings('lumber') },
     engines: state.trains.map(t => ({
       id: t.id, name: engineName(state, t.id), ...run.stats[t.id],
+      earned: t.history.traits.filter(id => t.history.earnedOn[id] === state.day)
+        .concat(changeEra && !t.veteran && t.history.daysWorked ? ['veteran' as Trait] : []),
       running: ledger.entries.reduce((n, e) => n + (e.kind === 'running' && e.engine === t.id ? e.amount : 0), 0),
       net: summary.earned[t.id],
     })).sort((a, b) => b.net - a.net),

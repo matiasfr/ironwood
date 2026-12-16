@@ -1,6 +1,6 @@
 import { company } from '../content/company.ts'
 import { eraValue } from '../sim/company.ts'
-import { engineName, freight, stopNames, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { engineName, freight, stopNames, type Site, type Stop } from '../content/freight.ts'
 import { type Controls } from '../input/controls.ts'
 import { type Session } from '../session/session.ts'
 import { type Train, capacity, currentGoods } from '../sim/day.ts'
@@ -76,11 +76,12 @@ export function serviceIcon(t: Train): SymbolName {
 
 export function TrainTicket({ game }: { game: Controls }) {
   const s = game.session
-  return <div class={'objective service-ticket' + (s.trains.length === 2 ? ' pair' : '')}>
+  const roster = s.trains.length > 2 ? [game.selected] : s.trains
+  return <div class={'objective service-ticket' + (roster.length > 1 ? ' pair' : '')}>
     <span class="sr" aria-live="polite">{s.phase === 'paused' ? 'Paused' : 'Running'} · {s.speed}× · {engineName(s.state, game.selected.id)}</span>
     <span role="status" aria-live={s.phase === 'paused' ? 'polite' : 'off'} aria-atomic="true" class="train-lines">
       {s.phase === 'paused' && <span class="paused">Paused</span>}
-      {s.trains.map(t => <span key={t.id} class={'train-line ' + t.activity + ' ' + t.id}>
+      {roster.map(t => <span key={t.id} class={'train-line ' + t.activity + ' ' + t.id}>
         <span class="operator"><Icon name={serviceIcon(t)} size={18}/>{engineName(s.state, t.id)}</span>{' '}
         <span>{trainStatus(t, s.state, false, s.service)}</span>{' '}
         <span class="tonnage"><Icon name={t.cargo[0]?.stage ?? (t.activity === 'loading' ? currentGoods(t) : 'wagon')} size={17}/>
@@ -108,8 +109,9 @@ export function stopDetails(s: Session, stop: Stop, stock = false) {
 }
 
 export function ServiceToggle({ game }: { game: Controls }) {
-  const id: EngineId = game.selected.id === 'chestnut' ? 'kestrel' : 'chestnut'
-  if (game.session.trains.length === 1) return null
+  const fleet = game.session.trains
+  if (fleet.length < 2) return null
+  const id = fleet[(fleet.indexOf(game.selected) + 1) % fleet.length]!.id
   return <button class={'tool engine-select ' + id} onClick={() => game.follow(id)}
     aria-label={'Follow ' + engineName(game.session.state, id) + ' instead'} title={'Follow ' + engineName(game.session.state, id)}>
     <Icon name="train"/><span>{engineName(game.session.state, id)}</span>

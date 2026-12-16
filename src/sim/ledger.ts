@@ -1,6 +1,6 @@
 import { company } from '../content/company.ts'
 import type { Operation, Trigger } from './badges.ts'
-import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
+import { byEngine, freight, type EngineId, type Goods, type Stop, type Site } from '../content/freight.ts'
 import { table } from '../content/table.ts'
 import { mmLength, type Point } from './geometry.ts'
 
@@ -30,8 +30,8 @@ export function storeLot(lots: Lot[], lot: Lot) {
 }
 
 export type Delivery = {
-  kind: 'freight'; id: string; tick: number; engine: EngineId; lot: Lot; to: 'mill' | 'pine' | 'quay'
-  hits?: Trigger[]; premium?: number
+  kind: 'freight'; id: string; tick: number; engine: EngineId; lot: Lot; to: Exclude<Stop, 'alder'>
+  hits?: Trigger[]; premium?: number; charter?: number; wharf?: number
   base: number; distance: number; demand: number; completion: number; amount: number; factor: number
 }
 export type Cost = {
@@ -59,7 +59,7 @@ export function tariff(stage: Goods, from: Point, to: Point) {
 export const destination = (to: Delivery['to'], site: Site) =>
   to === 'mill' ? millPoint(site) : to === 'quay' ? company.quay : stationPoint('pine')
 
-export function settle(book: Ledger, tick: number, engine: EngineId, lot: Lot, to: 'mill' | 'pine' | 'quay', site: Site) {
+export function settle(book: Ledger, tick: number, engine: EngineId, lot: Lot, to: Exclude<Stop, 'alder'>, site: Site) {
   if (!Number.isSafeInteger(lot.first) || lot.first < 1 || !Number.isSafeInteger(lot.first + lot.count) ||
       lot.stage !== (to === 'mill' ? 'logs' : 'lumber') || !Number.isSafeInteger(lot.count) || lot.count <= 0 ||
       lot.paid.length !== (to === 'mill' ? 0 : 1) || (to !== 'mill') !== !!lot.processedAt) return
@@ -96,8 +96,8 @@ export type Settlement = { delivery: Delivery; running: number; valuation: strin
 export function totals(entries: Entry[], trace?: Settlement[]) {
   let revenue = 0, running = 0, upkeep = 0, valuation = 0n
   const units = { logs: 0, lumber: 0 }
-  const pending = { chestnut: 0, kestrel: 0 }
-  const earned = { chestnut: 0, kestrel: 0 }
+  const pending = byEngine(() => 0)
+  const earned = byEngine(() => 0)
   for (const e of entries) {
     if (e.kind === 'freight') {
       revenue += e.amount
@@ -115,6 +115,6 @@ export function totals(entries: Entry[], trace?: Settlement[]) {
       earned[e.engine!] -= e.amount
     }
   }
-  valuation -= BigInt(upkeep + pending.chestnut + pending.kestrel)
+  valuation -= BigInt(upkeep + Object.values(pending).reduce((sum, value) => sum + value, 0))
   return { revenue, running, upkeep, units, net: revenue - running - upkeep, earned, valuation: valuation.toString() }
 }

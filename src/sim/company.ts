@@ -1,4 +1,5 @@
-import { badgeIds, badges, company, eras, events, hireIds, hires, rankOf, slotCount, type Pin, type Badge, type Era, type EventId, type Hire } from '../content/company.ts'
+import { badgeIds, badges, company, eraAt, events, hireIds, hires, rankOf, slotCount, type Pin, type Badge, type Era, type EventId, type Hire } from '../content/company.ts'
+import { targetFor, traits } from '../content/companies.ts'
 import { freight } from '../content/freight.ts'
 import { next, stream } from './seed.ts'
 import type { Railway, Train } from './day.ts'
@@ -8,7 +9,7 @@ export type Company = {
   era: Era; day: number; event?: EventId; rescue: boolean; base: string
   badges: Pin[]; draft: Badge[]; picks: number; skipCash: number
   offers: Hire[]; hire?: Hire; rebuilt: boolean
-  draftRng: number; shopRng: number; stretch: number; surrendered?: Badge
+  draftRng: number; shopRng: number; stretch: number; surrendered?: Badge; earlierSurrenders?: Badge[]
 }
 
 export function openCompany(seed: number): Company {
@@ -21,14 +22,14 @@ export function openCompany(seed: number): Company {
 }
 
 export const eraValue = (s: Railway) => BigInt(s.valuation) - BigInt(s.company.base)
-export const targetMet = (s: Railway) => eraValue(s) >= eras[s.company.era].target
+export const targetMet = (s: Railway) => s.difficulty === 'sandbox' || eraValue(s) >= targetFor(s.difficulty, s.company.era)
 export function stretch(s: Railway) {
-  const target = BigInt(eras[s.company.era].target), growth = eraValue(s)
+  const target = BigInt(targetFor(s.difficulty, s.company.era)), growth = eraValue(s)
   return growth * 2n >= 5n * target ? 2 : growth * 2n >= 3n * target ? 1 : 0
 }
 
 export function eventResult(c: Company, receipt: { units: { logs: number; lumber: number }; deliveries: Delivery[] }) {
-  if (!c.event || c.day !== 3 || c.rescue) return
+  if (!c.event || c.day !== eraAt(c.era).days || c.rescue) return
   const event = events[c.event]
   const count = event.measure === 'quay' ? receipt.deliveries.reduce((n, d) => n + (d.to === 'quay' ? d.lot.count : 0), 0)
     : receipt.units[event.measure]
@@ -55,7 +56,7 @@ export function rotate(c: Company) {
 // an unrestricted pull and a rarer invitation to build something different.
 export function draw(s: Railway) {
   const c = s.company
-  const pool = badgeIds.filter(id => id !== c.surrendered && !rankOf(c.badges, id))
+  const pool = badgeIds.filter(id => id !== c.surrendered && !c.earlierSurrenders?.includes(id) && !rankOf(c.badges, id))
   const take = (choices: Badge[]) => {
     c.draftRng = next(c.draftRng)
     const ids = choices.length ? choices : pool
@@ -140,10 +141,11 @@ export function outfit(s: Railway, cmd: Outfit) {
 
 export const processTicks = (s: Railway) => (s.company.hire === 'blades' ? hires.blades.value : freight.processTicks) -
   (rankOf(s.company.badges, 'hoist') === 3 ? badges.hoist.ranks[2].bonus : 0)
-export function transferTicks(s: Railway) {
+export function transferTicks(s: Railway, train?: Train) {
   const rank = rankOf(s.company.badges, 'hoist')
-  return freight.transferTicks - (s.company.hire === 'tackle' ? hires.tackle.value : 0) -
-    (rank ? badges.hoist.ranks[rank - 1]!.value : 0)
+  const handling = s.company.hire && train?.history.traits.includes('workhorse') ? traits.workhorse.amount : 0
+  return Math.max(1, freight.transferTicks - (s.company.hire === 'tackle' ? hires.tackle.value : 0) -
+    (rank ? badges.hoist.ranks[rank - 1]!.value : 0) - handling)
 }
 export function performanceFor(s: Railway, train: Train) {
   const c = s.company

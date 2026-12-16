@@ -1,12 +1,19 @@
 import { z } from 'zod'
 import { company } from './company.ts'
+import { companies, difficulties, traits, type Charter, type Difficulty } from './companies.ts'
 import { table } from './table.ts'
 import { fingerprint } from '../sim/seed.ts'
 
-export type EngineId = 'chestnut' | 'kestrel'
-export type Stop = 'alder' | 'mill' | 'pine' | 'quay'
+export const engineIds = ['chestnut', 'kestrel'] as const
+export type EngineId = typeof engineIds[number]
+export const stopIds = ['alder', 'mill', 'pine', 'quay'] as const
+export type Stop = typeof stopIds[number]
 export type Goods = 'logs' | 'lumber'
-export type Site = 'meadow' | 'orchard' | 'hollow'
+export const siteIds = ['meadow', 'orchard', 'hollow'] as const
+export type Site = typeof siteIds[number]
+export const industryIds = ['mill'] as const satisfies readonly Stop[]
+export type IndustryId = typeof industryIds[number]
+export type Works = Partial<Record<IndustryId, Site>>
 
 const price = z.int().min(1).max(10000)
 const engine = z.object({
@@ -29,7 +36,7 @@ export const freight = z.object({
   startingGrant: price, dailyGrant: price, millPrice: price, enginePrice: price, wagonPrice: price,
   trackPerM: price, upkeep: price, upkeepPerWagon: price, resalePercent: z.int().min(0).max(100),
   transferTicks: price, growthTicks: price, consumptionTicks: price, processTicks: price, supplyTimeout: price,
-  engines: z.object({ chestnut: engine, kestrel: engine }).readonly(),
+  engines: z.record(z.enum(engineIds), engine).readonly(),
   relief: z.object({ south: siding, north: siding }).readonly(),
   stores: z.object({ forest: price, mill: price, orders: price, market: price }).readonly(),
   sites: z.object({ meadow: lot, orchard: lot, hollow: lot }).readonly(),
@@ -72,6 +79,22 @@ export const engineName = (state: { company: { rebuilt: boolean } }, id: EngineI
 export const millSites = Object.keys(freight.sites) as Site[]
 export const stopNames: Record<Stop, string> = { alder: 'Alderbrook', mill: 'Sawmill', pine: 'Pine Ridge', quay: 'Copper Quay' }
 export const order: readonly Stop[] = ['alder', 'mill', 'pine']
-export const rulesHash = fingerprint([table, freight, company])
+// The planning catalogue owns the footprint clearances. Artwork and
+// interaction live in places.ts, outside the headless rules pack.
+export const industries = z.record(z.enum(industryIds), z.strictObject({
+  name: z.string(), era: z.int().nonnegative(), price,
+  sites: z.array(z.enum(siteIds)).nonempty().readonly(), halfWidth: price, halfDepth: price,
+}).readonly()).readonly().parse({
+  mill: { name: 'sawmill', era: 0, price: freight.millPrice, sites: millSites, halfWidth: 3520, halfDepth: 1720 },
+})
+export const availableWorks = (era: number) => industryIds.filter(id => industries[id].era <= era)
+export const rulesVersion = 4
+export const rulesHash = fingerprint([table, freight, company, companies, difficulties, traits, industries])
+export const openingCash = ({ companyId, difficulty }: Charter) =>
+  freight.startingGrant + companies[companyId].capital + difficulties[difficulty].capital
+export const dailyGrant = (difficulty: Difficulty) => freight.dailyGrant + difficulties[difficulty].grant
+export function byEngine<T>(create: () => T): Record<EngineId, T> {
+  return Object.fromEntries(engineIds.map(id => [id, create()])) as Record<EngineId, T>
+}
 export const resale = (amount: number) => Math.floor(amount * freight.resalePercent / 100)
 export const trackPrice = (length: number) => Math.round(length * freight.trackPerM / 1000)

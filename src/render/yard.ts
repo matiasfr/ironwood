@@ -1,5 +1,5 @@
 import type { Scene, Texture, Vector3 } from 'three'
-import { freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
+import { byEngine, freight, type EngineId, type Goods, type Site } from '../content/freight.ts'
 import { company } from '../content/company.ts'
 import { visitInfo } from '../content/table.ts'
 import { processTicks, transferTicks } from '../sim/company.ts'
@@ -26,6 +26,8 @@ export const monarch = {
   ...page.rebuild,
   frames: page.poses.map(i => model(('monarch' + i) as keyof typeof page.models)),
 }
+const fleet = { chestnut: undefined, kestrel } satisfies Record<EngineId, typeof kestrel | undefined>
+export const stockModel = (id: EngineId, rebuilt = false) => id === 'chestnut' && rebuilt ? monarch : fleet[id]
 export type Consist = { id: EngineId; train?: Train; cars: Pose[]; mileage: number }
 const camp = { x: -9.57, y: -1.89, z: .015, yaw: .13 }
 const folly = { x: company.vistas[0].x / 1000, y: company.vistas[0].y / 1000, z: 0, yaw: .15 }
@@ -153,7 +155,7 @@ export class FreightYard {
   private stack = loadPose()
   private bed = loadPose()
   private boom = ground(0, 0)
-  private parcels = { chestnut: loadPose(), kestrel: loadPose() }
+  private parcels = byEngine(loadPose)
   private inventory: Record<Rack, number> = { forest: 0, in: 0, out: 0, town: 0, quay: 0 }
   private lifting: Partial<Record<Rack, Load>> = {}
 
@@ -248,7 +250,7 @@ export class FreightYard {
     for (const key of rackKeys) lifting[key] = undefined
     for (const { id, train, cars, mileage } of trains) {
       if (!train || overview) continue
-      const engine = id === 'kestrel' ? kestrel : s.company.rebuilt ? monarch : undefined
+      const engine = stockModel(id, s.company.rebuilt)
       if (engine) {
         const i = wheels(mileage, engine.wheelRadius * 1000, engine.frames.length)
         this.freight.stack(engine.frames[i]!, cars[0]!)
@@ -261,7 +263,7 @@ export class FreightYard {
         const goods = currentGoods(train)
         const bed = wagonSlot(cars, unloading ? --count : count, goods, this.bed)
         const stack = stackSlot(this.racks[key], unloading ? inventory[key] : --inventory[key], this.stack)
-        const u = clamp((s.elapsed - train.since + progress) / transferTicks(s), 0, 1)
+        const u = clamp((s.elapsed - train.since + progress) / transferTicks(s, train), 0, 1)
         const load = swing(stack, bed, unloading ? 1 - u : u, train.at === 'mill', this.parcels[id])
         lifting[key] = load
         this.freight.stack(models[goods], load, load.scale)

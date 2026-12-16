@@ -1,6 +1,6 @@
 import { harbor, obstruction } from '../content/table.ts'
 import { sightLines, type Sight } from './badges.ts'
-import { type EngineId, type Site, type Stop, freight } from '../content/freight.ts'
+import { type EngineId, type Site, type Stop, type IndustryId, industries, freight } from '../content/freight.ts'
 import { type Path, type Point, pathFrom, dist2, unit, sub, nearSamples, tooTight } from './geometry.ts'
 import { type Circuit, type Plan, type Edge, anchor, section } from './network.ts'
 import { centreOffset } from './motion.ts'
@@ -109,14 +109,15 @@ function clearApproaches(route: Circuit, relief: Edge) {
   return true
 }
 
-export function onPlot(p: Point, site: Site) {
+export function onPlot(p: Point, site: Site, id: IndustryId = 'mill') {
   const { x, y } = freight.sites[site]
-  return Math.abs(p.x - x) < 3520 && Math.abs(p.y - y) < 1720
+  return Math.abs(p.x - x) < industries[id].halfWidth && Math.abs(p.y - y) < industries[id].halfDepth
 }
 
-export function millConflict(plan: Plan, site: Site) {
-  if (plan.edges.some(edge => edge.samples.some(p => onPlot(p, site)))) {
-    return 'Rails cross ' + freight.sites[site].name + '. Move the mill or adjust the track.'
+export const millConflict = (plan: Plan, site: Site) => industryConflict(plan, 'mill', site)
+export function industryConflict(plan: Plan, id: IndustryId, site: Site) {
+  if (plan.edges.some(edge => edge.samples.some(p => onPlot(p, site, id)))) {
+    return 'Rails cross ' + freight.sites[site].name + '. Move the ' + industries[id].name + ' or adjust the track.'
   }
 }
 

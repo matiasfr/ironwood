@@ -1,11 +1,12 @@
-import { badges, company, effectOf, slotCount, type Badge, type Era, type Pin, type Rank } from '../content/company.ts'
+import { badges, company, effectOf, eras, slotCount, type Badge, type Era, type Pin, type Rank } from '../content/company.ts'
 import { destination, millPoint, stationPoint, type Delivery, type Ledger } from './ledger.ts'
 import type { Railway, Train } from './day.ts'
 import type { Road, Service } from './traffic.ts'
 import { dist2, mmLength, type Path, type Point } from './geometry.ts'
 import type { EngineId } from '../content/freight.ts'
 
-export const maxTriggers = slotCount(1) + 1
+const maxSlots = Math.max(...eras.map(e => e.slots))
+export const maxTriggers = maxSlots + 1
 export type Trigger = { slot: number; badge: Badge; rank: Rank; repeat?: Badge; cash: number; factor: number }
 export type Operation = { slot: number; badge: Badge; rank: Rank; tick: number; engine: EngineId }
 export type Sight = { from: number; to: number; bit: number }
@@ -30,7 +31,7 @@ export const scenic = (road: Pick<Road, 'sights'>) => road.sights.reduce((mask, 
 // results. Validate a whole graph before enforcing the one-hop limit.
 type Links = readonly (number | readonly number[] | null)[]
 export function checkCopies(links: Links) {
-  if (links.length > slotCount(1)) throw new Error('Too many badge slots')
+  if (links.length > maxSlots) throw new Error('Too many badge slots')
   const graph = links.map(to => to === null ? [] : typeof to === 'number' ? [to] : to)
   const visit = (slot: number, path: Set<number>) => {
     if (!Number.isInteger(slot) || !graph[slot]) throw new Error('Unknown badge slot')
