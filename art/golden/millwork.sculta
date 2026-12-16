@@ -1,0 +1,15 @@
+# One crate of fine millwork. Walnut frame, varnished oak panels, brass
+# straps and corners, and two ivory cornice lengths lashed on the lid.
+units("m")
+crate = box(1.42,0.70,0.45,z0=0) | bevel(vertical,0.02,segs=1)
+  | mat("walnut",color=(0.31,0.15,0.105))
+panels = box(0.30,0.725,0.27,at=[(0.43*i,0,0.225) for i in range(-1,2)])
+  | add(box(0.30,0.50,0.465,z0=0) | move(-0.43,0,0) | pattern_linear(3,step=(0.43,0,0)))
+  | mat("oak",color=(0.83,0.47,0.16))
+straps = box(0.075,0.739,0.478,z0=0) | move(-0.215,0,0) | pattern_linear(2,step=(0.43,0,0))
+  | add(box(0.054,0.054,0.478,at=[(0.688*(2*(i%2)-1),0.3425*(2*floor(i/2)-1),0.239) for i in range(4)]))
+  | mat("brass",color=(1,0.72,0.25),metallic=0.5)
+mouldings = box(1.30,0.105,0.08,at=[(0,-0.16,0.52),(0,0.16,0.52)]) | bevel(top_rim,0.03,segs=2)
+  | mat("ivory",color=(0.98,0.90,0.70))
+plaque = box(0.19,0.13,0.05,at=(0,0,0.485))
+  | mat("gold",color=(1,0.646,0.115),metallic=0.6)
