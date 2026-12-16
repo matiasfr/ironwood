@@ -123,9 +123,10 @@ export function onPlot(p: Point, site: Site, id: IndustryId = 'mill') {
 }
 
 export const millConflict = (plan: Plan, site: Site) => industryConflict(plan, 'mill', site)
-export function industryConflict(plan: Plan, id: IndustryId, site: Site) {
+export function industryConflict(plan: Plan, id: IndustryId, site: Site, placing = false) {
   if (plan.edges.some(edge => edge.samples.some(p => onPlot(p, site, id)))) {
-    return 'Rails cross ' + freight.sites[site].name + '. Move the ' + industries[id].name + ' or adjust the track.'
+    const message = 'Rails cross ' + freight.sites[site].name + '.'
+    return placing ? message : message + ' Move the ' + industries[id].name + ' or adjust the track.'
   }
 }
 

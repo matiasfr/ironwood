@@ -45,14 +45,15 @@ function Planning({ game }: { game: Controls }) {
   </nav>
   if (game.site) {
     const site = freight.sites[game.site], work = industries[game.industry], placed = s.state[game.industry]
+    const issue = game.siteError
     return <nav class="dock plaque edit-dock plot-dock" aria-label={stopNames[game.industry] + ' placement'}>
       <Tool icon="close" label="Cancel placement" run={() => game.cancelSite()}/>
       <Tool icon="previous" label="Previous site" run={() => game.stepSite(-1)}/>
       <span class="plot-choice"><b>{site.name}</b>
-        <small>{placed ? 'Free to move' : 'Build · ' + money(work.price)}</small></span>
+        <small>{issue ? 'Unavailable' : placed ? 'Free to move' : 'Build · ' + money(work.price)}</small></span>
       <Tool icon="chevron" label="Next site" run={() => game.stepSite(1)}/>
       <Tool icon="check" label={'Confirm ' + work.name} text={placed ? 'Confirm' : 'Build'}
-        disabled={!!game.siteError} run={() => game.confirmSite()} extra="confirm"/>
+        disabled={!!issue} run={() => game.confirmSite()} extra="confirm"/>
     </nav>
   }
   if (e.ambiguous.length) return <div class="dock plaque pick-list">

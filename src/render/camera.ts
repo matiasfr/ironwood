@@ -82,8 +82,18 @@ export class View {
     this.focus(this.x + before.x - after.x, this.y + before.y - after.y)
   }
 
-  home() {
-    const narrow = this.terrace && (this.width < 1000 || this.height < 551)
+  home(placing = false) {
+    const compact = this.width < 1000 || this.height < 551
+    // The Works plots stay on the original board as each leaf unfolds.
+    // Angle Hollow Hill below the badge strip and leave at least 44px
+    // between the Meadow and Orchard targets, 3.35m apart.
+    if (placing && (this.expanded || this.base < 14.1)) {
+      this.yaw = compact ? -.30 : .13
+      this.zoom = compact ? Math.max(1, 14.5 / this.base) : .89
+      this.focus(compact ? -.5 : 0, compact ? 3 : 0)
+      return
+    }
+    const narrow = this.terrace && compact
     this.yaw = narrow ? .12 : this.terrace ? .275 : initial
     this.zoom = this.terrace ? .53 : this.expanded ? .7 : 1
     this.focus(this.expanded && !this.terrace ? leafWidth / 2000 : 0, narrow ? 5.4 : 0)

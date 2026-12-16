@@ -199,7 +199,8 @@ export class Controls {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight
     const compact = h < 551 || w < 1000
     this.world.resize(w, h, compact ? 48 : 76, compact ? 60 : 96)
-    this.frameEdit()
+    if (this.site) this.view.home(true)
+    else this.frameEdit()
     this.updateUI()
   }
 
@@ -322,7 +323,7 @@ export class Controls {
   home() {
     this.rotation = 0
     this.glide = this.watch = undefined
-    this.view.home()
+    this.view.home(!!this.site)
     this.updateUI()
   }
 
@@ -362,19 +363,12 @@ export class Controls {
     this.selectedPlace = undefined
     this.cameraOpen = false
     this.offer = false
-    if (first) {
-      this.editor.select('view')
-      this.home()
-      if (this.session.plan.terrace) {
-        this.view.zoom = .89
-        this.view.yaw = .13
-        this.view.focus(0, 0)
-      }
-    }
+    if (first) this.editor.select('view')
     this.world.previewSite = site ?? this.session.state[industry] ?? this.plots.find(key =>
       !planningError(this.session.revision, { kind: 'industry', industry, site: key })) ?? this.plots[0]
     this.canvas.focus({ preventScroll: true })
-    this.updateUI()
+    if (first) this.home()
+    else this.updateUI()
   }
 
   stepSite(direction: number) {

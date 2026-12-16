@@ -135,11 +135,11 @@ export function plotError(s: Railway, id: IndustryId, site: Site) {
   for (const other of industryIds) {
     const current = s[other]
     if (other === id || !current) continue
-    if (current === site) return 'Another industry occupies that plot.'
+    if (current === site) return stopNames[other] + ' occupies this plot.'
     const q = freight.sites[current]
     if (Math.abs(p.x - q.x) < industries[id].halfWidth + industries[other].halfWidth &&
         Math.abs(p.y - q.y) < industries[id].halfDepth + industries[other].halfDepth) {
-      return 'The loading yards would overlap. Try Hollow Hill or move the other works.'
+      return 'Yards overlap. Try Hollow Hill.'
     }
   }
 }
@@ -158,7 +158,7 @@ export function planningError(rev: Revision, cmd: Manage) {
       const conflict = plotError(s, id, cmd.site)
       if (conflict) return conflict
       if (!s[id] && s.cash < works.price) return 'Leave $' + works.price + ' for the ' + works.name + '.'
-      return industryConflict(rev.plan, id, cmd.site)
+      return industryConflict(rev.plan, id, cmd.site, true)
     }
     case 'sellWorks': {
       const id = cmd.industry

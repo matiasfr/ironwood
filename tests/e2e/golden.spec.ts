@@ -7,6 +7,7 @@ import { visitInfo } from '../../src/content/table.ts'
 import { View } from '../../src/render/camera.ts'
 import { stopNames } from '../../src/content/freight.ts'
 import { goldenMorning } from '../golden.ts'
+import { auditDrawing } from '../visual/drawing.ts'
 import { auditNameplates } from '../visual/nameplates.ts'
 import { commissionExpress, goldenGazette, goldenPicks, importMorning, openTerrace } from './golden.ts'
 import { controls, expect, test } from './table.ts'
@@ -278,6 +279,31 @@ for (const [name, width, height, deviceScaleFactor] of [
     await expect(page.getByRole('dialog', { name: 'Works' })).toBeVisible()
     await expect(page.locator('.works-card')).toHaveCount(2)
     await board.choose('Move joinery', true)
+    const plots = page.locator('.plot-pin:visible')
+    await expect(plots).toHaveCount(3)
+    expect(await page.evaluate(auditDrawing)).toEqual([])
+    await board.choose('Preview Brook Meadow', true)
+    await expect(board.status).toContainText('occupies')
+    await expect(board.button('Confirm joinery')).toBeDisabled()
+    expect(await page.evaluate(auditDrawing)).toEqual([])
+    await board.choose('Preview Orchard Bank', true)
+    await expect(board.status).toContainText('overlap')
+    await expect(page.locator('.plot-choice')).toContainText('Unavailable')
+    if (width === 640) await board.choose('Camera tools', true)
+    await board.choose('Fit table', true)
+    if (width === 640) await board.choose('Camera tools', true)
+    await expect(plots).toHaveCount(3)
+    // Chromium retains the depress animation for a moment after a tap.
+    await expect.poll(() => page.evaluate(auditDrawing)).toEqual([])
+    await board.choose('Preview Hollow Hill', true)
+    await expect(board.button('Preview Hollow Hill')).toHaveAttribute('aria-pressed', 'true')
+    if (width === 1210) {
+      await page.setViewportSize({ width: 640, height: 360 })
+      await expect.poll(() => page.evaluate(auditDrawing)).toEqual([])
+      await expect(plots).toHaveCount(3)
+      await page.setViewportSize({ width, height })
+      await expect.poll(() => page.evaluate(auditDrawing)).toEqual([])
+    }
     await board.choose('Cancel placement', true)
     await board.choose('Hobby Room', true)
     const pins = page.locator('.album-pin')

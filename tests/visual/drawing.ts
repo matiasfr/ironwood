@@ -2,8 +2,22 @@
 // centre. Compare complete targets and keep long notices clear of the HUD.
 export function auditDrawing() {
   const problems: string[] = []
-  if (document.querySelector('dialog[open]') || !document.querySelector('.routing, .edit-dock, .end-pin.extend')) return problems
+  if (document.querySelector('dialog[open]') || !document.querySelector('.routing, .edit-dock, .end-pin.extend, .plot-pin')) return problems
   const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  // The three Works buttons sit over the 3D plots. Check the whole 44px
+  // square, even if a finger can still reach the centre under the strip.
+  const plots = [...document.querySelectorAll<HTMLElement>('.plot-pin')]
+  const hud = document.querySelectorAll<HTMLElement>('main > .plaque, .objective, .badge-tray, .lever')
+  for (const [i, plot] of plots.entries()) {
+    const r = plot.getBoundingClientRect()
+    if (r.width < 44 || r.height < 44 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) {
+      problems.push(plot.title + ' plot is small or off screen')
+    }
+    for (const other of [...plots.slice(0, i), ...hud]) {
+      const rect = other.getBoundingClientRect()
+      if (rect.width && rect.height && overlaps(r, rect)) problems.push(plot.title + ' overlaps ' + (other.title || other.className))
+    }
+  }
   const items = Array.from(document.querySelectorAll<HTMLElement>('.dock button, .lever, .camera-toggle, .rotation button, .camera button'))
     .map(el => ({ el, name: el.getAttribute('aria-label') || el.textContent, r: el.getBoundingClientRect() }))
     .filter(i => i.r.width && i.r.height)
