@@ -9,16 +9,20 @@ import { commissionExpress, goldenPicks, openTerrace } from '../tests/e2e/golden
 import { campaign } from './campaign.ts'
 import { sample } from './sample-day.ts'
 
-const out = '.local/measurements'
+const phone = process.argv.includes('--phone')
+const out = phone ? '.local/measurements/phone' : '.local/measurements'
+const runs = phone ? [
+  [webkit, 640, 360, 2, 'golden'], [chromium, 640, 360, 2, 'golden'],
+] as const : [
+  [webkit, 1210, 748, 2, true], [chromium, 1366, 768, 1, false],
+  [webkit, 1210, 748, 2, 'golden'], [chromium, 1366, 768, 1, 'golden'],
+] as const
 await mkdir(out, { recursive: true })
 const format = new Intl.NumberFormat('en-US')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   const base = server.resolvedUrls!.local[0]!
-  for (const [engine, width, height, dpr, strategy] of [
-    [webkit, 1210, 748, 2, true], [chromium, 1366, 768, 1, false],
-    [webkit, 1210, 748, 2, 'golden'], [chromium, 1366, 768, 1, 'golden'],
-  ] as const) {
+  for (const [engine, width, height, dpr, strategy] of runs) {
     const scenic = !!strategy, golden = strategy === 'golden'
     const expected = campaign(1830, strategy)
     const browser = await engine.launch({ args: engine === chromium && process.platform === 'darwin' ?
@@ -27,14 +31,25 @@ try {
       const touch = dpr > 1
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch })
       const board = controls(page), choose = (name: string) => board.choose(name, touch)
+      const camera = async (name: string) => {
+        if (phone) await choose('Camera tools')
+        await choose(name)
+        if (phone) await choose('Camera tools')
+      }
       const errors: string[] = []
       page.on('pageerror', e => errors.push(e.message))
       page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
       page.on('request', req => { if (/^https?:/.test(req.url()) && !req.url().startsWith(base)) errors.push(req.url()) })
       await page.goto(base)
+      assert.equal(await page.evaluate(() => '__inspectTable' in window || '__fastSim' in window), false)
       await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
       for (const name of ['New company', 'Entrepreneur', 'Start company']) await choose(name)
       await choose('Choose Pioneer fair')
+      if (phone) {
+        await choose('Settings')
+        await page.getByLabel('Interface size').selectOption('1.3')
+        await choose('Close panel')
+      }
       await board.build(touch)
       const days = []
       const orbits = []
@@ -43,7 +58,11 @@ try {
         if (day === 2) {
           await choose(scenic ? 'Take Scenic Route' : 'Take Quick Hoist')
           if (scenic) {
-            await choose('Scenic curve')
+            if (phone) {
+              await choose('Equipment catalogue')
+              await choose('Routes')
+              await choose('Preview scenic curve')
+            } else await choose('Scenic curve')
             await choose('Confirm track')
           }
           await choose('Train orders')
@@ -55,10 +74,13 @@ try {
           await choose(scenic ? 'Choose Steamship launch' : 'Choose Great station roof')
           await choose(scenic ? 'Take Heavy Hauler' : 'Take Station Master')
           await choose(scenic ? 'Take Night Express' : 'Take Living History')
-          await board.button('Visit Copper Quay').waitFor()
+          await board.button(phone ? 'Connect quay' : 'Visit Copper Quay').waitFor()
           if (scenic) {
-            await choose('Visit Copper Quay')
-            await choose('Show connection')
+            if (phone) await choose('Connect quay')
+            else {
+              await choose('Visit Copper Quay')
+              await choose('Show connection')
+            }
             await board.join(touch)
             await board.join(touch, true)
           }
@@ -68,7 +90,7 @@ try {
           if (scenic) await choose('Serve quay')
           // The harbor build leaves the camera at the wharf. Compare the
           // same expanded table framing with Monarch in view on both runs.
-          await choose('Fit table')
+          await camera('Fit table')
         } else if (day === 5) {
           await choose(scenic ? 'Rank up Station Master to II' : 'Rank up Heavy Hauler to II')
           await choose(scenic ? 'Rank up Heavy Hauler to II' : 'Rank up Station Master to II')
@@ -92,7 +114,7 @@ try {
             await choose('Take Long Haul')
             await choose(scenic ? 'Rank up Night Express to II' : 'Rank up Living History to III')
           }
-          await choose('Fit table')
+          await camera('Fit table')
         } else if (day > 7 && golden) await goldenPicks(page, day, touch)
         else if (day === 8) {
           await choose(scenic ? 'Rank up Heavy Hauler to III' : 'Rank up Station Master to III')
@@ -107,6 +129,7 @@ try {
           const spin = day === 4 || day === 7
           await choose(spin ? 'Run 5s spin check' : 'Copy diagnostics')
           const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
+          assert.equal(report.device.uiScale, phone ? 1.3 : 1)
           assert.equal(report.milestone, 'D2')
           assert.equal(report.rules, 5)
           assert.equal(report.build, expected.buildId)
@@ -136,7 +159,7 @@ try {
           }
           graphics = report.graphics.metrics
           // Nine decoded art sheets, two small palettes and five strata of
-          // rail chunks. The western leaf grows the rail page from 8 to 11 columns.
+          // rail chunks. The western leaf adds three columns to the existing eight.
           assert.equal(graphics.bytes, day >= 7 ? 49234400 : 43393760)
           assert.ok(graphics.draws > 0 && graphics.draws < 40, 'Unexpected table draw count: ' + graphics.draws)
           if (spin) {
@@ -147,8 +170,8 @@ try {
           }
           await choose('Close panel')
         }
-        if (day === 4) await choose('Follow Monarch')
-        if (day === 5 || (golden && day === 8)) await choose('Fit table')
+        if (day === 4) await camera('Follow Monarch')
+        if (day === 5 || (golden && day === 8)) await camera('Fit table')
         if (golden && day === 7) {
           await choose('Train orders')
           await choose('The Sovereign')
@@ -179,7 +202,7 @@ try {
       await board.pins.nth(1).waitFor()
       assert.equal(await board.pins.count(), 2)
       assert.deepEqual(errors, [])
-      const summary = { browser: engine.name(), version: browser.version(), width, height, dpr, speed: 4,
+      const summary = { browser: engine.name(), version: browser.version(), width, height, dpr, uiScale: phone ? 1.3 : 1, speed: 4,
         build: expected.buildId, content: expected.contentHash, seed: expected.seed, route: expected.route,
         companyId: expected.companyId, difficulty: expected.difficulty,
         days, orbits, hash, result: expected.result, restart: true, errors }

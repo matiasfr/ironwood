@@ -1,5 +1,6 @@
+import assert from 'node:assert/strict'
 import { freight } from '../src/content/freight.ts'
-import { type Train } from '../src/sim/day.ts'
+import { type Run, type Train } from '../src/sim/day.ts'
 import { type Road } from '../src/sim/traffic.ts'
 import { pose } from '../src/sim/motion.ts'
 import dimensions from '../art/rolling-stock.json' with { type: 'json' }
@@ -31,4 +32,40 @@ export function separation(a: Body, b: Body) {
     margin = Math.max(margin, delta - extent(a, -1) - extent(b, 1), -delta - extent(a, 1) - extent(b, -1))
   }
   return margin
+}
+
+// Share the independent envelope and reservation checks between the
+// edited campaign and the longer, uninterrupted Sandbox timetable.
+export class Clearance {
+  private royalBuffer = Infinity
+  private buffers = Infinity
+  private bodywork = Infinity
+
+  check({ state, service }: Run) {
+    const held = new Set<string>()
+    for (const t of state.trains) if (t.block) {
+      for (const key of service.roads[t.id].blocks[t.block].resources) {
+        assert.ok(!held.has(key), 'Two engines own ' + key)
+        held.add(key)
+      }
+    }
+    const stock = state.trains.flatMap(t => bodies(service.roads[t.id], t, state.company.rebuilt))
+    for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
+      const d = separation(stock[i]!, stock[j]!)
+      assert.ok(d > 0, 'Overlap between vehicles ' + i + ' and ' + j)
+      if (stock[i]!.id === stock[j]!.id) this.bodywork = Math.min(this.bodywork, d)
+      else {
+        this.buffers = Math.min(this.buffers, d)
+        if (stock[i]!.id === 'sovereign' || stock[j]!.id === 'sovereign') this.royalBuffer = Math.min(this.royalBuffer, d)
+      }
+    }
+  }
+
+  get millimetres() {
+    return {
+      minExpressClearanceMm: Math.floor(this.royalBuffer * 1000),
+      minBodyClearanceMm: Math.floor(this.bodywork * 1000),
+      minOpposingClearanceMm: Math.floor(this.buffers * 1000),
+    }
+  }
 }

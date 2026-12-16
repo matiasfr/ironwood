@@ -7,14 +7,14 @@ import { Session } from '../src/session/session.ts'
 import { baseline } from '../src/sim/replay.ts'
 import { closeDay } from '../tools/campaign.ts'
 import { Endurance } from './timber.ts'
-import { type Run, capacity, nextBlock, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
+import { capacity, nextBlock, orderError, receivingSpace, yardLimit } from '../src/sim/day.ts'
 import { tickMs } from '../src/sim/motion.ts'
 import { quantity } from '../src/sim/ledger.ts'
 import { type Command } from '../src/sim/planning.ts'
 import { type Target, gap, pavilionLinks, quayLinks } from '../src/sim/network.ts'
 import { drawTrack } from '../src/sim/routing.ts'
 import { next } from '../src/sim/seed.ts'
-import { bodies, separation } from './clearance.ts'
+import { Clearance } from './clearance.ts'
 import { goldenMorning } from './golden.ts'
 import { atBrookBridge } from './occupied.ts'
 
@@ -31,42 +31,23 @@ function pick<T>(options: readonly T[]) {
 }
 
 let ticks = 0, days = 0, deliveries = 0, edits = 0
-let fares = 0, excursions = 0, crates = 0, boards = 0, royalBuffer = Infinity
-let buffers = Infinity, bodywork = Infinity
+let fares = 0, excursions = 0, crates = 0, boards = 0
+const clearance = new Clearance()
 const longest = { traffic: 0, supply: 0, queued: 0 }
 const start = performance.now()
 let quayDeliveries = 0, quayDays = 0, kestrelExports = 0, branchBuilds = 0
-function checkClearance({ state, service }: Run) {
-  const held = new Set<string>()
-  for (const t of state.trains) if (t.block) {
-    for (const key of service.roads[t.id].blocks[t.block].resources) {
-      assert.ok(!held.has(key), 'Two engines own ' + key)
-      held.add(key)
-    }
-  }
-  const stock = state.trains.flatMap(t => bodies(service.roads[t.id], t, state.company.rebuilt))
-  for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
-    const d = separation(stock[i]!, stock[j]!)
-    assert.ok(d > 0, 'Overlap between vehicles ' + i + ' and ' + j)
-    if (stock[i]!.id === stock[j]!.id) bodywork = Math.min(bodywork, d)
-    else {
-      buffers = Math.min(buffers, d)
-      if (stock[i]!.id === 'sovereign' || stock[j]!.id === 'sovereign') royalBuffer = Math.min(royalBuffer, d)
-    }
-  }
-}
 
 function inspect(game: Session, ids: Set<string>, trial: number, day: number) {
   try {
     assert.ok(game.dispatch(), game.issue)
     const run = game.run!
-    checkClearance(run) // Include every returned train before the first tick.
+    clearance.check(run) // Include every returned train before the first tick.
     while (!run.done) {
       game.advance(tickMs)
       ticks++
       const { state: s, service } = run
       assert.ok(s.quayOrders >= 0 && s.quayStock >= 0 && s.quayStock <= freight.stores.market)
-      checkClearance(run)
+      clearance.check(run)
       const onboard = s.trains.reduce((n, t) => n + (t.id === 'sovereign' ? 0 : quantity(t.cargo)), 0)
       const g = s.golden
       if (g) {
@@ -305,5 +286,5 @@ assert.ok(fares > excursions && excursions > 0 && boards >= crates && crates > 0
 assert.ok(longest.traffic < freight.dayTicks)
 assert.ok(longest.supply < freight.supplyTimeout)
 console.log(JSON.stringify({ seed, days, timberDays, industrialDays, goldenDays: days - timberDays - industrialDays, fastDays, fares, excursions, boards, crates, branchBuilds, assistedReturns, displacements, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
-  minExpressClearanceMm: Math.floor(royalBuffer * 1000), minBodyClearanceMm: Math.floor(bodywork * 1000), minOpposingClearanceMm: Math.floor(buffers * 1000),
+  ...clearance.millimetres,
   seconds: Number(((performance.now() - start) / 1000).toFixed(2)) }, null, 2))
