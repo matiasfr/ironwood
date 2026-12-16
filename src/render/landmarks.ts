@@ -1,8 +1,8 @@
-import { harbor, stationInfo, type StationInfo, waterCrossing } from '../content/table.ts'
+import { harbor, visitInfo, stationInfo, type StationInfo, waterCrossing } from '../content/table.ts'
 import { sample } from '../sim/geometry.ts'
 import type { Plan } from '../sim/network.ts'
-import { type Blocks } from './blocks.ts'
-import { type Effects } from './effects.ts'
+import type { Blocks } from './blocks.ts'
+import type { Effects } from './effects.ts'
 
 // The platform anchors lie on the rails. Labels and map searches point
 // to the buildings on the far side of those platforms.
@@ -51,7 +51,8 @@ function lantern(b: Blocks, x: number, y: number, z: number) {
 
 function trestle(b: Blocks) {
   for (const sign of [-1, 1]) {
-    const x = 12.4 + sign * .675
+    // Include the swept pilot as it comes off a minimum-radius curve.
+    const x = 12.4 + sign * 1.045
     b.block(x, .05, -.2, .16, 2.43, .25, 0x593620)
     b.block(x, .05, .05, .17, 2.46, .1, 0x994927)
     for (let k = 0; k < 5; k++) {
@@ -63,7 +64,7 @@ function trestle(b: Blocks) {
     b.block(x, .05, .43, .081, 2.32, .045, 0xde9b50)
   }
   for (let i = 0; i < 12; i++) {
-    b.block(12.4, -.96 + i * .18, -.065, 1.56, .16, .136, i % 2 ? 0x945631 : 0xb26d36)
+    b.block(12.4, -.96 + i * .18, -.065, 2.28, .16, .136, i % 2 ? 0x945631 : 0xb26d36)
   }
 }
 
@@ -72,10 +73,10 @@ function footbridge(b: Blocks) {
   for (const side of [-1, 1]) {
     const u = x + side * 1.09
     b.block(u, y, 0, .42, .92, .26, 0x716356)
-    b.block(u, y, .26, .32, .87, 1.82, 0x9c856e)
-    for (let i = 0; i < 7; i++) b.block(u, y, .45 + i * .237, .345, .89, .055, 0x705c4f)
+    b.block(u, y, .26, .32, .87, 2.02, 0x9c856e)
+    for (let i = 0; i < 7; i++) b.block(u, y, .45 + i * .267, .345, .89, .055, 0x705c4f)
     for (let i = 0; i < 10; i++) {
-      const px = x + side * (1.37 + i * .171), z = 2.14 - i * .21
+      const px = x + side * (1.37 + i * .171), z = 2.34 - i * .232
       // An open staircase, with stepped rails rather than full-height infill.
       b.block(px, y, z - .195, .187, .87, .195, 0x693923)
       b.block(px, y, z, .189, .91, .065, i % 2 ? 0xd4924d : 0xbb753b)
@@ -86,16 +87,16 @@ function footbridge(b: Blocks) {
       }
     }
     for (let i = 0; i < 3; ++i) {
-      b.block(x + side * (1.44 + i * .53), y, 0, .135, .58, 2.05 - i * .65, 0x5a3526)
+      b.block(x + side * (1.44 + i * .53), y, 0, .135, .58, 2.25 - i * .72, 0x5a3526)
     }
     const v = y + side * .42
-    b.block(x, v, 1.97, 2.66, .12, .15, 0x523024)
-    b.block(x, v, 2.11, 2.66, .125, .14, 0x96331f)
-    for (let i = 0; i < 11; i++) b.block(x + (i - 5) * .235, v, 2.25, .08, .08, .51, 0xb84225)
-    b.block(x, v, 2.7, 2.65, .1, .09, 0xaa351e)
-    b.block(x, v, 2.79, 2.65, .12, .043, 0xffaa5a)
+    b.block(x, v, 2.17, 2.66, .12, .15, 0x523024)
+    b.block(x, v, 2.31, 2.66, .125, .14, 0x96331f)
+    for (let i = 0; i < 11; i++) b.block(x + (i - 5) * .235, v, 2.45, .08, .08, .51, 0xb84225)
+    b.block(x, v, 2.9, 2.65, .1, .09, 0xaa351e)
+    b.block(x, v, 2.99, 2.65, .12, .043, 0xffaa5a)
   }
-  for (let i = 0; i < 13; i++) b.block(x + (i-6) * .20, y, 2.04, .189, .9, .17, i % 2 ? 0xc78647 : 0xc17a42)
+  for (let i = 0; i < 13; i++) b.block(x + (i-6) * .20, y, 2.24, .189, .9, .17, i % 2 ? 0xc78647 : 0xc17a42)
 }
 
 function jetty(b: Blocks) {
@@ -126,14 +127,14 @@ export function landmarks(b: Blocks) {
   trestle(b)
   footbridge(b)
   jetty(b)
-  for (const [x, y] of posts) lantern(b, x, y, x < -11 ? 2.22 : .18)
+  for (const [x, y] of posts) lantern(b, x, y, x < -11 ? 2.42 : .18)
 }
 
 // The first two pairs of posts stand on the Alderbrook and Pine Ridge platforms.
 export function glows(fx: Effects, dusk: number, flare: readonly number[] = []) {
   posts.forEach(([x, y], i) => {
     const warm = dusk + (flare[i >> 1] ?? 0)
-    fx.glow(x, y, x < -11 ? 3.46 : 1.42, 1.42 + warm, Math.min(1, .46 + warm * .5))
+    fx.glow(x, y, x < -11 ? 3.66 : 1.42, 1.42 + warm, Math.min(1, .46 + warm * .5))
   })
   fx.shadow(12.56, .13, -.25, 2.52, 3.6, 0, .72)
   fx.shadow(3.66, -.81, -.25, 1.9, .98, .57, .47)
@@ -170,12 +171,44 @@ export function eastViaduct(b: Blocks, plan: Plan) {
       if (p.x < waterCrossing / 1000 || Math.abs(p.y - .19) > 1.98) continue
       const q = sample(edge, step * (i + .51))
       const at = { ...p, yaw: Math.atan2(q.y - p.y, q.x - p.x) }
-      for (const side of [-.745, .745]) {
+      for (const side of [-1.045, 1.045]) {
         b.local(at, 0, side, -.19, step * .001 + .06, .19, .31, 0x283f3d)
         b.local(at, 0, side, .12, .12, .12, .52, 0x324c49)
         b.local(at, 0, side, .61, step * .001 + .08, .15, .09, 0xe7a453)
         b.local(at, 0, side, .7, .17, .17, .065, 0xf4bd65)
       }
     }
+  }
+}
+
+// Broad ivory steps face the excursion road. A pair of sailing dinghies
+// and their mooring stand entirely inside the protected boating lake.
+export function terrace(b: Blocks) {
+  const { x, y, w, h } = visitInfo.pavilion.platform
+  b.block(x / 1000, y / 1000, 0, w / 1000, h / 1000, .11, 0xbc9566)
+  for (let i = -10; i <= 10; i++) b.block(x / 1000 + i * .259, y / 1000, .105, .251, 2.96, .035,
+    [0xf4d69f, 0xefc68e, 0xe5ba80][Math.abs(i) % 3]!)
+  b.block(x / 1000, y / 1000 - 1.41, .14, 5.46, .085, .035, 0xffea9c)
+  for (const side of [-1, 1]) {
+    const u = x / 1000 + side * 2.38
+    lantern(b, u, y / 1000 - 1, .14)
+    b.block(u, y / 1000 + .17, .14, .44, 1.25, .26, 0x985032)
+    b.block(u, y / 1000 + .17, .4, .49, 1.29, .12, 0x376a37)
+    for (let i = -2; i <= 2; i++) b.block(u + .04 * (i % 2), y / 1000 + .17 + i * .215, .5, .19, .14, .16, i % 2 ? 0xd12731 : 0xfff9c2)
+  }
+  for (const side of [-1, 1]) {
+    const boat = { x: -23.9 + side * .86, y: 1 + side * .42, z: -.24, yaw: side * .32 }
+    const colour = side > 0 ? 0xad3434 : 0x1a5f63
+    for (let i = -4; i <= 4; ++i) {
+      const w = .47 - .018 * i * i
+      b.local(boat, i * .135, 0, 0, .142, w, .135, colour)
+      b.local(boat, i * .135, 0, .135, .142, w, .065, 0xffdc94)
+    }
+    b.local(boat, .1, 0, .18, .054, .054, 1.13, 0x733b22)
+    for (let i = 0; i < 12; i++) {
+      const w = .57 - i * .044
+      b.local(boat, .06 - w / 2, -.03, .34 + i * .069, w, .054, .072, i === 3 ? colour : 0xffedbe)
+    }
+    b.local(boat, .005, 0, 1.19, .23, .075, .094, 0xcd412b)
   }
 }

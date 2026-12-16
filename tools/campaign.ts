@@ -4,7 +4,7 @@ import { company, eraAt, rankOf, slotCount, type Badge } from '../src/content/co
 import { rulesHash } from '../src/content/freight.ts'
 import { buildId } from '../src/content/table.ts'
 import { fingerprint } from '../src/sim/seed.ts'
-import { quayLinks } from '../src/sim/network.ts'
+import { pavilionLinks, quayLinks } from '../src/sim/network.ts'
 import { quayApproach } from '../src/sim/planning.ts'
 import { baseline } from '../src/sim/replay.ts'
 
@@ -21,7 +21,8 @@ export function closeDay(s: Session, speed: Speed) {
 
 // Use ordinary decisions throughout. On other seeds these priorities can
 // produce quite different drafts and results, including a failed company.
-export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind = false) {
+export function campaign(seed: number, strategy: boolean | 'golden', speed: Speed = 4, rewind = false) {
+  const scenic = !!strategy, golden = strategy === 'golden'
   const s = new Session(seed)
   const priority: Badge[] = scenic
     ? ['scenic', 'master', 'full', 'express', 'history', 'distance', 'hoist', 'boiler', 'contract']
@@ -29,16 +30,17 @@ export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind
   assert.ok(s.selectEvent('fair'))
   for (const cmd of baseline) assert.equal(s.commit(cmd), undefined)
   const days = []
-  let branch = 0
+  let branch = 0, terrace = 0
   const ids = new Set<string>()
   while (s.phase !== 'victory' && s.phase !== 'defeat') {
-    assert.ok(days.length < 7)
+    assert.ok(days.length < 11)
     if (s.phase === 'rescue') assert.ok(s.restructure('mortgage'))
     if (s.phase === 'newspaper') {
       assert.ok(s.readNews())
-      assert.ok(s.selectEvent(scenic ? 'steamship' : 'roof'))
+      assert.ok(s.selectEvent(s.company.era === 2 ? golden ? 'regatta' : 'exhibition' : scenic ? 'steamship' : 'roof'))
     }
     const c = s.company
+    if (golden && s.company.era === 2 && !priority.includes('excursion')) priority.splice(2, 0, 'excursion', 'joiner', 'timetable', 'comfort')
     const drafts = []
     while (s.phase === 'draft') {
       // First fill the strip with complementary badges. Then improve
@@ -78,6 +80,20 @@ export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind
         if (seed === 1830) assert.equal(error, undefined)
       }
     }
+    if (c.era === 2 && golden && !terrace) {
+      for (const link of pavilionLinks) {
+        const quote = s.quote(link)
+        if (!quote.ok || s.commit(link)) break
+        terrace += quote.price
+      }
+      const route = s.routes.findIndex(r => r.edges.includes('excursion') && r.edges.includes('wharf'))
+      if (route >= 0) assert.equal(s.choose(route), undefined)
+      for (const cmd of [{ kind: 'industry', industry: 'joinery', site: 'hollow' },
+        { kind: 'sovereign', buy: true }, { kind: 'coach', buy: true }, { kind: 'engine', buy: true }] as const) {
+        const error = s.commit(cmd)
+        if (seed === 1830) assert.equal(error, undefined)
+      }
+    }
     const watch = s.watch, before = fingerprint([s.state, s.records])
     const day = closeDay(s, speed)
     if (rewind && watch && (!c.era || c.day === 3)) {
@@ -91,17 +107,19 @@ export function campaign(seed: number, scenic: boolean, speed: Speed = 4, rewind
       ids.add(entry.id)
     }
     const length = s.path.length, quay = s.service!.roads.chestnut.stops.quay >= 0
+    const { units, fares } = s.paper!
+    const pavilion = s.paper!.deliveries.reduce((sum, d) => sum + (d.to === 'pavilion' ? d.lot.count : 0), 0)
     const exports = s.paper!.deliveries.filter(d => d.to === 'quay').length
     assert.ok(s.accept())
     assert.equal(s.accept(), false)
-    days.push({ ...day, ...s.records.at(-1)!, length, quay, exports, slots: slotCount(c.era), drafts, nextOffers: fingerprint(s.company) })
+    days.push({ ...day, ...s.records.at(-1)!, length, quay, exports, units, fares, pavilion, slots: slotCount(c.era), drafts, nextOffers: fingerprint(s.company) })
   }
-  return { buildId, contentHash: rulesHash, ...s.charter, seed, route: scenic ? 'scenic' : 'direct',
-    days, branch, result: s.phase, finalHash: s.resultHash, snapshot: s.snapshot() }
+  return { buildId, contentHash: rulesHash, ...s.charter, seed, route: golden ? 'golden' : scenic ? 'scenic' : 'direct',
+    days, branch, terrace, result: s.phase, finalHash: s.resultHash, snapshot: s.snapshot() }
 }
 
 export function compareRoutes(seed: number) {
-  return [false, true].map(scenic => {
+  return ([false, true, 'golden'] as const).map(scenic => {
     const normal = campaign(seed, scenic, 1)
     const fast = campaign(seed, scenic, 4)
     const repeated = campaign(seed, scenic, 4, true)
@@ -111,9 +129,9 @@ export function compareRoutes(seed: number) {
     }
     if (seed === 1830) {
       assert.equal(normal.result, 'victory')
-      assert.equal(normal.days.at(-1)!.badges.length, 4)
+      assert.equal(normal.days.at(-1)!.badges.length, 5)
       assert.ok(normal.days.some(day => day.badges.some(p => p.rank > 1)))
-      assert.equal(normal.days.some(day => day.exports > 0), scenic)
+      assert.equal(normal.days.some(day => day.exports > 0), !!scenic)
       assert.equal(Session.recover(repeated.snapshot).resultHash, normal.finalHash)
     }
     const { snapshot: _journal, ...report } = normal
@@ -121,28 +139,31 @@ export function compareRoutes(seed: number) {
   })
 }
 
-// Balance probe for the two fixed draft priorities. Count actual sales
+// Balance probe for all three strategies. Count actual sales
 // separately from choosing a route, and keep the misses reproducible.
 export function sweepRoutes(first: number) {
   const count = 100
   assert.ok(Number.isSafeInteger(first + count - 1), 'Sweep exceeds the safe seed range')
-  return [false, true].map(scenic => {
-    let pioneer = 0, industrial = 0, sixDays = 0, saved = 0, built = 0, exported = 0
+  return ([false, true, 'golden'] as const).map(scenic => {
+    let pioneer = 0, industrial = 0, golden = 0, excursions = 0, millwork = 0, nineDays = 0, saved = 0, built = 0, exported = 0
     const defeats = [], missedQuay = []
     for (let i = 0; i < count; ++i) {
       const seed = first + i
       const { days, branch, result } = campaign(seed, scenic)
       if (days.some(d => !d.rescue && d.era === 0 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(0).target)) ++pioneer
       if (days.some(d => !d.rescue && d.era === 1 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(1).target)) ++industrial
+      if (days.some(d => !d.rescue && d.era === 2 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(2).target)) ++golden
+      if (days.some(d => d.pavilion)) ++excursions
+      if (days.some(d => d.units.millwork)) ++millwork
       if (result === 'defeat') defeats.push(seed)
       else if (days.some(d => d.rescue)) ++saved
-      else ++sixDays
+      else ++nineDays
       if (branch) ++built
       if (days.some(d => d.exports)) ++exported
       else if (scenic && days.some(d => d.era)) missedQuay.push(seed)
     }
-    return { first, count, route: scenic ? 'scenic' : 'direct', pioneer, industrial,
-      sixDays, saved, victories: sixDays + saved, built, exported, missedQuay, defeats }
+    return { first, count, route: scenic === 'golden' ? 'golden' : scenic ? 'scenic' : 'direct', pioneer, industrial,
+      golden, excursions, millwork, nineDays, saved, victories: nineDays + saved, built, exported, missedQuay, defeats }
   })
 }
 
@@ -156,7 +177,7 @@ export function compareRecovery(seed = 1830) {
     const days = []
     let sacrifice = ''
     while (s.phase !== 'defeat' && s.phase !== 'victory') {
-      assert.ok(days.length < 7)
+      assert.ok(days.length < 11)
       if (s.phase === 'rescue') {
         sacrifice = wagon && rankOf(s.company.badges, 'boiler') ? 'boiler' : 'mortgage'
         assert.ok(s.restructure(sacrifice))

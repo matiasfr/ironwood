@@ -135,7 +135,7 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
   const { session } = game, { company, era, state } = session
   return {
     app: 'ironwood',
-    milestone: 'D1',
+    milestone: 'D2',
     build: check.buildId, contentHash: check.contentHash, rules: rulesVersion,
     storage: { generation: game.saves.version.generation, pending: game.saves.pending, tick: game.saves.durableTick,
       fallback: game.saves.fallback, failed: !!game.saves.error },
@@ -186,14 +186,17 @@ export async function buildDiagnostics(game: Controls, spinResult?: FrameSummary
         rewindAvailable: session.watch, rescueAvailable: session.rescueAvailable, rescue: company.rescue,
         slots: slotCount(company.era), skipCash: company.skipCash,
         quayConnected: game.quayRoute >= 0, servingQuay: game.servingQuay,
+        terrace: !!session.plan.terrace, pavilionConnected: game.pavilionRoute >= 0, servingPavilion: game.servingPavilion,
         badges: [...company.badges], offers: [...company.offers], hire: company.hire,
         rebuilt: company.rebuilt, expanded: !!session.plan.expanded, acceptedDays: session.records.length,
         route: session.choice, routeLengthMm: session.routes[session.choice]?.length,
       },
       tick: game.session.ticks,
-      sawmill: game.session.state.mill,
+      sawmill: state.mill, joinery: state.joinery,
       stock: { logsAtForest: quantity(game.session.state.forest), logsAtMill: quantity(game.session.state.logs),
         lumberAtMill: quantity(game.session.state.lumber), lumberInTown: game.session.state.town,
+        ...(state.golden && { boardsAtJoinery: quantity(state.golden.intake), millwork: quantity(state.golden.millwork),
+          crafted: state.golden.crafted, waiting: state.golden.waiting, arrivals: state.golden.arrived }),
         demand: state.demand, quayOrders: state.quayOrders, quayStock: state.quayStock },
       cash: game.session.state.cash, valuation: game.session.state.valuation,
       trains: game.session.trains.map(t => ({

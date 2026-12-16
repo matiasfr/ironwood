@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium, webkit } from '@playwright/test'
 import { preview } from 'vite'
 import { controls } from '../tests/e2e/table.ts'
+import { commissionExpress, goldenPicks, openTerrace } from '../tests/e2e/golden.ts'
 import { campaign } from './campaign.ts'
 import { sample } from './sample-day.ts'
 
@@ -14,10 +15,12 @@ const format = new Intl.NumberFormat('en-US')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   const base = server.resolvedUrls!.local[0]!
-  for (const [engine, width, height, dpr, scenic] of [
+  for (const [engine, width, height, dpr, strategy] of [
     [webkit, 1210, 748, 2, true], [chromium, 1366, 768, 1, false],
+    [webkit, 1210, 748, 2, 'golden'], [chromium, 1366, 768, 1, 'golden'],
   ] as const) {
-    const expected = campaign(1830, scenic)
+    const scenic = !!strategy, golden = strategy === 'golden'
+    const expected = campaign(1830, strategy)
     const browser = await engine.launch({ args: engine === chromium && process.platform === 'darwin' ?
       ['--use-gl=angle', '--use-angle=metal'] : [] })
     try {
@@ -34,7 +37,7 @@ try {
       await choose('Choose Pioneer fair')
       await board.build(touch)
       const days = []
-      let orbit
+      const orbits = []
       for (const result of expected.days) {
         const { day } = result
         if (day === 2) {
@@ -72,12 +75,40 @@ try {
         } else if (day === 6) {
           await choose(scenic ? 'Rank up Station Master to III' : 'Rank up Heavy Hauler to III')
           await choose(scenic ? 'Rank up Scenic Route to II' : 'Rank up Living History to II')
+        } else if (day === 7) {
+          if (golden) {
+            await openTerrace(page, touch)
+            await choose('Connect Pavilion')
+            await board.join(touch)
+            await board.join(touch)
+            await choose('Serve Pavilion')
+            await choose('Works')
+            await choose('Place joinery')
+            await choose('Confirm joinery')
+            await commissionExpress(page, touch)
+          } else {
+            await choose('Open the western terrace')
+            await choose('Choose Arts & Crafts exhibition')
+            await choose('Take Long Haul')
+            await choose(scenic ? 'Rank up Night Express to II' : 'Rank up Living History to III')
+          }
+          await choose('Fit table')
+        } else if (day > 7 && golden) await goldenPicks(page, day, touch)
+        else if (day === 8) {
+          await choose(scenic ? 'Rank up Heavy Hauler to III' : 'Rank up Station Master to III')
+          await choose(scenic ? 'Rank up Scenic Route to III' : 'Rank up Long Haul to II')
+        } else if (day === 9) {
+          await choose(scenic ? 'Rank up Night Express to III' : 'Rank up Long Haul to III')
+          await choose(scenic ? 'Rank up Long Haul to II' : 'Rank up Quick Hoist to II')
         }
+        let graphics
         if (day > 1) {
           await choose('Settings')
-          await choose(day === 4 ? 'Run 5s spin check' : 'Copy diagnostics')
+          const spin = day === 4 || day === 7
+          await choose(spin ? 'Run 5s spin check' : 'Copy diagnostics')
           const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
-          assert.equal(report.milestone, 'D1')
+          assert.equal(report.milestone, 'D2')
+          assert.equal(report.rules, 5)
           assert.equal(report.build, expected.buildId)
           assert.equal(report.contentHash, expected.contentHash)
           assert.equal(report.storage.failed, false)
@@ -93,16 +124,36 @@ try {
           assert.equal(report.simulation.company.servingQuay, result.quay)
           assert.equal(report.simulation.company.quayConnected, result.quay)
           assert.deepEqual(report.errors, [])
-          if (day === 4) {
+          const express = golden && day >= 7
+          assert.equal(report.simulation.company.terrace, day >= 7)
+          assert.equal(report.simulation.company.pavilionConnected, express)
+          assert.equal(report.simulation.company.servingPavilion, express)
+          assert.equal(report.simulation.trains.length, express ? 3 : 1)
+          if (express) {
+            assert.equal(report.simulation.joinery, 'hollow')
+            assert.equal(report.simulation.routes, 4)
+            assert.equal(report.simulation.trains.find((t: { id: string }) => t.id === 'sovereign').wagons, 2)
+          }
+          graphics = report.graphics.metrics
+          // Nine decoded art sheets, two small palettes and five strata of
+          // rail chunks. The western leaf grows the rail page from 8 to 11 columns.
+          assert.equal(graphics.bytes, day >= 7 ? 49234400 : 43393760)
+          assert.ok(graphics.draws > 0 && graphics.draws < 40, 'Unexpected table draw count: ' + graphics.draws)
+          if (spin) {
             assert.ok(report.simulation.company.expanded && report.simulation.company.rebuilt)
             assert.ok(report.frameTiming.spin5s.samples)
-            assert.equal(report.graphics.metrics.vehicles, 4, 'Fit Monarch, two wagons and the guard van in the orbit')
-            orbit = { ...report.frameTiming.spin5s, ...report.graphics.metrics, renderer: report.graphics.webgl2.renderer }
+            assert.equal(graphics.vehicles, express ? 9 : 4, 'Fit the entire fleet in the orbit')
+            orbits.push({ day, ...report.frameTiming.spin5s, ...graphics, renderer: report.graphics.webgl2.renderer })
           }
           await choose('Close panel')
         }
         if (day === 4) await choose('Follow Monarch')
-        if (day === 5) await choose('Fit table')
+        if (day === 5 || (golden && day === 8)) await choose('Fit table')
+        if (golden && day === 7) {
+          await choose('Train orders')
+          await choose('The Sovereign')
+          await choose('Follow The Sovereign on table')
+        }
         const [timing] = await Promise.all([sample(page), (async () => {
           await choose('Dispatch')
           await choose('4×')
@@ -110,7 +161,13 @@ try {
         assert.deepEqual(await page.locator('.receipt-totals b').allTextContents(),
           ['+$' + format.format(result.net), '+' + format.format(BigInt(result.valuation))])
         assert.ok((await page.locator('.era-account b').textContent())!.startsWith(format.format(BigInt(result.growth)) + ' / '))
-        days.push({ day, hash: result.hash, ...timing })
+        if (day >= 7) {
+          const charges = page.locator('.charges')
+          assert.equal(await charges.locator('div').filter({ hasText: 'Passenger fares × ' + result.units.passengers }).locator('dd').textContent(),
+            '$' + format.format(result.fares))
+          assert.equal(await charges.getByText('Fine Millwork × ' + result.units.millwork).count(), 1)
+        }
+        days.push({ day, hash: result.hash, ...timing, graphics, passengers: result.units.passengers, fares: result.fares, crates: result.units.millwork })
         console.log(engine.name(), expected.route, day, timing.seconds + 's', timing.fps + 'fps', result.hash)
         await choose(day % 3 === 0 ? 'Accept day' : 'Plan day ' + (day + 1))
       }
@@ -125,9 +182,9 @@ try {
       const summary = { browser: engine.name(), version: browser.version(), width, height, dpr, speed: 4,
         build: expected.buildId, content: expected.contentHash, seed: expected.seed, route: expected.route,
         companyId: expected.companyId, difficulty: expected.difficulty,
-        days, orbit, hash, result: expected.result, restart: true, errors }
-      console.log(engine.name(), 'Victory, restart', hash, orbit)
-      await writeFile(out + '/production-d1-' + engine.name() + '.json', JSON.stringify(summary, null, 2) + '\n')
+        days, orbits, hash, result: expected.result, restart: true, errors }
+      console.log(engine.name(), 'Victory, restart', hash, orbits)
+      await writeFile(out + '/production-d2-' + engine.name() + '-' + expected.route + '.json', JSON.stringify(summary, null, 2) + '\n')
     } finally { await browser.close() }
   }
 } finally { await server.close() }

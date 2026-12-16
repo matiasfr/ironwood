@@ -37,7 +37,7 @@ export const targetFor = (mode: Difficulty, era: Era) =>
 export const isClassic = ({ companyId, difficulty }: Charter) =>
   companyId === classic.companyId && difficulty === classic.difficulty
 
-export const traitIds = ['veteran', 'workhorse', 'distance', 'wharf'] as const
+export const traitIds = ['veteran', 'workhorse', 'distance', 'wharf', 'conductor'] as const
 export type Trait = typeof traitIds[number]
 export const traits = z.record(z.enum(traitIds), z.strictObject({
   name: z.string().min(1), reason: z.string().min(1), benefit: z.string().min(1),
@@ -46,5 +46,6 @@ export const traits = z.record(z.enum(traitIds), z.strictObject({
   veteran: { name: 'Veteran', threshold: 1, amount: 0, reason: 'Worked in a previous era.', benefit: 'Qualifies for Living History.' },
   workhorse: { name: 'Workhorse', threshold: 15, amount: 2, reason: 'Made 15 deliveries.', benefit: 'With any hire, lifts take 0.1 s less.' },
   distance: { name: 'Iron Distance', threshold: 500, amount: 1, reason: 'Ran 500 m.', benefit: 'Save $1 every tenth metre, down to $0.' },
+  conductor: { name: 'First Class', threshold: 24, amount: 3, reason: 'Brought 24 passengers home.', benefit: 'Earn $3 extra per passenger.' },
   wharf: { name: 'Wharf Regular', threshold: 6, amount: 10, reason: 'Exported 6 bundles at Copper Quay.', benefit: 'With a second engine in service, earn $10 more per export.' },
 })

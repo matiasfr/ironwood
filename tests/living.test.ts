@@ -15,14 +15,14 @@ function open(charter: Charter = firstVisit) {
   return s
 }
 function skip(s: Session) {
-  if (s.phase === 'newspaper') { s.readNews(); s.selectEvent('roof') }
+  if (s.phase === 'newspaper') { s.readNews(); s.selectEvent(s.era.events[1]) }
   while (s.phase === 'draft') expect(s.draft()).toBe(true)
 }
 const restore = (s: Session) => Session.recover(JSON.parse(JSON.stringify(s.snapshot())))
 
 describe('D37 and D48 · signed charters', () => {
-  it('keeps the archived C+ outcome projection for the complete 1830 comparisons', () => {
-    expect(compareRoutes(1830).map(r => r.finalHash)).toEqual(['ab9f10ab', '51564703'])
+  it('pins the three company outcomes and preserves the original C+ failure and restart comparisons', () => {
+    expect(compareRoutes(1830).map(r => r.finalHash)).toEqual(['385b83cf', '7b3a3d11', '02f18ce4'])
     expect(compareRecovery().map(r => [r.finalHash, r.restartHash])).toEqual([
       ['0c5dbd64', 'e6236697'], ['181aa412', 'e6236697'],
     ])
@@ -142,7 +142,8 @@ describe('D36 · service books', () => {
     expect(s.trains[0]!.history).toMatchObject({ deliveries: 0, daysWorked: 0, traits: [] })
     closeDay(s, 4)
     expect(s.trains[0]!.history).toEqual(book)
-    const full = Session.recover(campaign(1830, true, 4, true).snapshot)
+    const { snapshot } = campaign(1830, true, 4, true)
+    const full = Session.recover({ ...snapshot, phase: 'newspaper', edits: snapshot.edits.slice(0, snapshot.edits.findLastIndex(c => c.kind === 'newspaper')) })
     const engine = full.trains[0]!
     expect(full.company.rebuilt).toBe(true)
     expect(engine.history).toMatchObject({ daysWorked: 6, distanceMeters: 560, deliveries: 56, quayExports: 16,
@@ -152,7 +153,8 @@ describe('D36 · service books', () => {
 
   it('applies earned benefits on subsequent work, never to the lift that earned them', () => {
     const { snapshot } = campaign(1830, true)
-    const end = snapshot.edits.findLastIndex(cmd => cmd.kind === 'dispatch')
+    const end = snapshot.edits.slice(0, snapshot.edits.findLastIndex(c => c.kind === 'newspaper'))
+      .findLastIndex(cmd => cmd.kind === 'dispatch')
     const s = Session.recover({ ...snapshot, phase: 'planning', edits: snapshot.edits.slice(0, end) })
     const t = s.trains[0]!
     expect(t.history.traits).toContain('wharf')
@@ -168,7 +170,7 @@ describe('D36 · service books', () => {
 
   it('explains the Seed 52 rescue delta with a controlled mileage comparison', () => {
     const { snapshot } = campaign(52, false)
-    const opening = { ...snapshot, phase: 'planning', edits: snapshot.edits.slice(0, -2) } as const
+    const opening = { ...snapshot, phase: 'planning', edits: snapshot.edits.slice(0, snapshot.edits.findLastIndex(c => c.kind === 'newspaper') - 2) } as const
     const withRelief = Session.recover(opening), without = Session.recover(opening)
     expect(withRelief.trains[0]!.history.distanceMeters).toBe(512)
     without.trains[0]!.history.traits = without.trains[0]!.history.traits.filter(id => id !== 'distance')

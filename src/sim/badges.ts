@@ -1,5 +1,5 @@
-import { badges, company, effectOf, eras, slotCount, type Badge, type Era, type Pin, type Rank } from '../content/company.ts'
-import { destination, millPoint, stationPoint, type Delivery, type Ledger } from './ledger.ts'
+import { availableBadge, badges, company, effectOf, eras, slotCount, type Badge, type Era, type Pin, type Rank } from '../content/company.ts'
+import { destination, isDelivery, millPoint, stationPoint, type Delivery, type Ledger } from './ledger.ts'
 import type { Railway, Train } from './day.ts'
 import type { Road, Service } from './traffic.ts'
 import { dist2, mmLength, type Path, type Point } from './geometry.ts'
@@ -53,7 +53,7 @@ function neighbours(strip: readonly Pin[], slot: number) {
 }
 export function validateStrip(strip: readonly Pin[], era: Era) {
   if (strip.length > slotCount(era) || new Set(strip.map(p => p.id)).size !== strip.length ||
-      strip.some(p => !Object.hasOwn(badges, p.id) || ![1, 2, 3].includes(p.rank))) throw new Error('Invalid badge strip')
+      strip.some(p => !Object.hasOwn(badges, p.id) || !availableBadge(p.id, era) || ![1, 2, 3].includes(p.rank))) throw new Error('Invalid badge strip')
   checkCopies(strip.map((p, i) => p.id === 'master' ? neighbours(strip, i) : null))
 }
 
@@ -65,6 +65,10 @@ export function eligible(s: Railway, service: Service | undefined, slot: number)
   if (!pin || !s.mill || !service) return false
   const { id, rank } = pin
   switch (id) {
+    case 'excursion': return s.trains.some(t => t.id === 'sovereign' && t.order.includes('pavilion'))
+    case 'comfort': return s.trains.some(t => t.id === 'sovereign')
+    case 'joiner': return !!s.joinery && s.trains.some(t => t.order.includes('joinery'))
+    case 'timetable': return !!s.joinery || s.trains.some(t => t.id === 'sovereign')
     case 'scenic': return s.trains.some(t => scenic(service.roads[t.id]) || t.cargo.some(l => l.sights === 3))
     case 'junction':
       return s.trains.length > 1 && (rank === 3 ||
@@ -76,7 +80,7 @@ export function eligible(s: Railway, service: Service | undefined, slot: number)
       const yard = millPoint(s.mill)
       return s.trains.some(t => t.order.some(call =>
         call === 'alder' ? longHaul(stationPoint('alder'), yard, rank) :
-          call !== 'mill' && longHaul(yard, destination(call, s.mill!), rank)))
+          call !== 'mill' && longHaul(yard, destination(call, s.mill!, s.joinery), rank)))
     }
     case 'master': return neighbours(strip, slot).some(i => strip[i]!.id !== 'master' && eligible(s, service, i))
     default: return true
@@ -99,11 +103,11 @@ export function applyBadges(s: Railway, t: Train, book: Ledger, entry: Delivery,
   let running = 0, shared = false, other = false
   for (const item of book.entries) {
     if (item === entry) break
-    if (item.kind === 'freight' && item.engine !== t.id) {
+    if (isDelivery(item) && item.engine !== t.id) {
       other = true
       if (item.to === entry.to) shared = true
     }
-    if (item.engine === t.id) running = item.kind === 'freight' ? 0 : running + item.amount
+    if (item.engine === t.id) running = isDelivery(item) ? 0 : running + item.amount
   }
   const profitable = entry.amount > running
   const from = entry.lot.processedAt ?? entry.lot.origin
@@ -117,9 +121,16 @@ export function applyBadges(s: Railway, t: Train, book: Ledger, entry: Delivery,
     const gold = rank === 3, bonus = gold ? def.ranks[2].bonus : 0
     let fires = false, cash = 0
     switch (badge) {
-      case 'contract': fires = true; cash = value + (gold && longHaul(from, destination) ? bonus : 0); break
+      case 'excursion': fires = entry.kind === 'fare' && entry.to === 'pavilion'
+        cash = entry.lot.sights === 3 ? bonus : 0
+        break
+      case 'joiner': fires = entry.lot.stage === 'millwork' && entry.lot.paid.length === 3
+        cash = entry.to === 'quay' ? bonus : 0
+        break
+      case 'comfort': fires = entry.kind === 'fare'; cash = value + (t.full || t.wagons > 1 ? bonus : 0); break
+      case 'contract': fires = entry.kind === 'freight'; cash = value + (gold && longHaul(from, destination) ? bonus : 0); break
       case 'bounty': fires = (gold || t.full) && entry.lot.stage === 'logs'; cash = value; break
-      case 'export': fires = entry.lot.stage === 'lumber'; cash = value + (entry.to === 'quay' ? bonus : 0); break
+      case 'export': fires = entry.lot.stage === 'lumber' && entry.to !== 'joinery'; cash = value + (entry.to === 'quay' ? bonus : 0); break
       case 'full': fires = t.full || gold && t.wagons > 1; break
       case 'scenic': fires = entry.lot.sights === 3; cash = bonus; break
       case 'junction': fires = gold ? other : shared; break

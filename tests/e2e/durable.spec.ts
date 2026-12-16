@@ -147,7 +147,7 @@ test('portable backup previews both books, refuses damage, restores the run and 
   expect(replacement.simulation.state).toMatchObject({ companyId: 'crown', difficulty: 'tycoon', cash: 600 })
   expect(replacement.simulation.journal.seed).toBe(52)
   await b.choose('Hobby Room')
-  await expect(page.locator('.album-pin')).toHaveCount(12)
+  await expect(page.locator('.album-pin')).toHaveCount(16)
   await b.choose('Scenic Route · Bronze')
   await expect(page.locator('.badge-detail')).toContainText('Bronze ✓')
   await b.choose('Cabinet')
@@ -280,7 +280,7 @@ test('quota failure at the head write blocks tick one, offers export and permits
   await expect(b.button('Resume')).toBeVisible()
 })
 
-test('Blackstone Sandbox can repeat a day, miss both targets and continue into a seventh working day', async ({ page }) => {
+test('Blackstone Sandbox can repeat a day, miss all three targets and continue into a tenth working day', async ({ page }) => {
   const b = controls(page)
   await page.goto('/')
   await b.choose('New company')
@@ -300,21 +300,26 @@ test('Blackstone Sandbox can repeat a day, miss both targets and continue into a
   }
   await run()
   await b.choose('Rewind day')
-  for (let day = 1; day <= 6; day++) {
+  for (let day = 1; day <= 9; day++) {
     await run()
     await b.choose(day % 3 ? 'Plan day ' + (day + 1) : 'Accept day')
     if (day === 3) {
       await b.choose('Open the eastern leaf')
       await b.choose('Choose Great station roof')
+    } else if (day === 6) {
+      await b.choose('Open the western terrace')
+      await b.choose('Choose Arts & Crafts exhibition')
     }
     for (let pick = 0; pick < (day < 3 ? 1 : 2); pick++) await b.choose('Skip draft · +$120')
   }
+  await expect(page.locator('.strip .well')).toHaveCount(5)
+  await expect(page.locator('.day-no b')).toHaveText('10')
   const { simulation } = await roundTrip(page)
   expect(simulation.journal).toMatchObject({ difficulty: 'sandbox', companyId: 'blackstone', phase: 'planning' })
-  expect(simulation.state).toMatchObject({ day: 7, company: { day: 4, era: 1 } })
-  expect(BigInt(simulation.state.valuation)).toBeLessThan(75000n)
+  expect(simulation.state).toMatchObject({ day: 10, company: { day: 4, era: 2 } })
+  expect(BigInt(simulation.state.valuation)).toBeLessThan(1250000n)
   await run()
-  await b.choose('Plan day 8')
+  await b.choose('Plan day 11')
   await expect(b.button('Skip draft · +$120')).toBeEnabled()
 })
 
@@ -402,7 +407,7 @@ for (const [width, height] of [[1366, 768], [1210, 748], [640, 360]] as const) {
         expect(await room.locator('.room-paper').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
       }
       await check()
-      await expect(page.locator('.album-pin')).toHaveCount(12)
+      await expect(page.locator('.album-pin')).toHaveCount(16)
       await tap('Scenic Route · Bronze')
       await expect(page.locator('#badge-detail')).toContainText('Silver')
       await tap('Cabinet')

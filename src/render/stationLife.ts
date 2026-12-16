@@ -192,6 +192,7 @@ export class StationLife {
   // Extra warmth for the Alderbrook and Pine Ridge platform lamps, 0 to 1.
   readonly flare = [0, 0]
   quayFlare = 0
+  pavilionFlare = 0
   private blocks?: Blocks
   private baked?: { batch: LayerBatch; stacks: Map<LifeModel, Stack> }
   private cast = freshCast()
@@ -244,13 +245,14 @@ export class StationLife {
   reset() {
     this.cast = freshCast()
     this.flare.fill(0)
-    this.quayFlare = 0
+    this.quayFlare = this.pavilionFlare = 0
     this.home = 0
     this.running = false
   }
 
   ring(id: VisitId) {
     if (id === 'quay') this.quayFlare = 1
+    else if (id === 'pavilion') this.pavilionFlare = 1
     else this.flare[stationIds.indexOf(id)] = 1
   }
 
@@ -269,6 +271,7 @@ export class StationLife {
     }
     this.running = running
     this.home = Math.max(0, this.home - seconds)
+    this.pavilionFlare = Math.max(0, this.pavilionFlare - seconds / 2)
     this.quayFlare = Math.max(0, this.quayFlare - seconds / 2)
     stationIds.forEach((id, i) => {
       const now = stationState(id, journey), actor = this.cast[i]!

@@ -2,15 +2,16 @@ import { z } from 'zod'
 
 // D24–D48. One first-party pack, validated before a company opens its books.
 // Identifiers double as the typed effect keys. No formulas arrive as text.
+export const goldenBadges = ['excursion', 'joiner', 'comfort', 'timetable'] as const
 export const badgeIds = ['contract', 'bounty', 'export', 'boiler', 'hoist', 'express',
-  'full', 'scenic', 'junction', 'history', 'distance', 'master'] as const
+  'full', 'scenic', 'junction', 'history', 'distance', 'master', ...goldenBadges] as const
 export type Badge = typeof badgeIds[number]
 export const hireIds = ['blades', 'tackle', 'coal', 'porters', 'insurance', 'patent'] as const
 export type Rank = 1 | 2 | 3
 export type Pin = Readonly<{ id: Badge; rank: Rank }>
 export const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const
 export type Hire = typeof hireIds[number]
-export const eventIds = ['canal', 'fair', 'steamship', 'roof'] as const
+export const eventIds = ['canal', 'fair', 'steamship', 'roof', 'regatta', 'exhibition'] as const
 export type EventId = typeof eventIds[number]
 export type Era = number
 const price = z.int().positive().max(10000)
@@ -23,35 +24,37 @@ const badge = z.object({
   ranks: z.tuple([effect, effect, masterwork]).readonly(),
 }).strict().refine(({ ranks: [a, b, c] }) => a.value < b.value && b.value <= c.value, 'Badge progression').readonly()
 const event = z.object({
-  name: text, headline: text, measure: z.enum(['logs', 'lumber', 'quay']),
+  name: text, headline: text, measure: z.enum(['logs', 'lumber', 'quay', 'pavilion', 'millwork']),
   goal: price, reward: price, objective: text,
 }).readonly()
 const era = z.object({
   name: text, year: price, target: z.int().positive(),
   days: z.int().min(1).max(9), slots: z.int().min(1).max(numerals.length), picks: z.int().min(1).max(3),
-  leaf: z.enum(['willowmere', 'harbor']),
+  leaf: z.enum(['willowmere', 'harbor', 'terrace']),
   events: z.tuple([z.enum(eventIds), z.enum(eventIds)]).readonly(),
 }).readonly()
 const equipment = z.object({ name: text, price, value: price, rule: text }).readonly()
 const vista = z.object({ name: text, x: z.int(), y: z.int(), radius: price }).readonly()
 
 export const company = z.object({
-  version: z.literal(2), eras: z.array(era).min(1).readonly(),
+  version: z.literal(3), eras: z.array(era).min(1).readonly(),
   badges: z.record(z.enum(badgeIds), badge).readonly(),
   events: z.record(z.enum(eventIds), event).readonly(),
   hires: z.record(z.enum(hireIds), equipment).readonly(),
   skipCash: price, reroll: price, rescueCost: price,
   rebuild: z.object({ price, speed: price, acceleration: price, costPerM: price }).readonly(),
   quay: z.object({ x: z.int(), y: z.int(), halfBerth: price, radius: price, orders: price, premium: price, supply: price }).readonly(),
+  pavilion: z.object({ x: z.int(), y: z.int(), halfBerth: price, premium: price }).readonly(),
   vistas: z.tuple([vista, vista]).readonly(), scenicBend: price,
 }).refine(c => c.eras.length * 2 === eventIds.length &&
   new Set(c.eras.flatMap(e => e.events)).size === eventIds.length, 'Missing or duplicate event')
   .refine(c => c.eras.every((e, i) => !i || (e.year > c.eras[i - 1]!.year && e.slots >= c.eras[i - 1]!.slots)), 'Invalid era sequence')
   .readonly().parse({
-  version: 2, skipCash: 120, reroll: 65, rescueCost: 350,
+  version: 3, skipCash: 120, reroll: 65, rescueCost: 350,
   eras: [
     { name: 'Pioneer', year: 1830, target: 7400, days: 3, slots: 3, picks: 1, leaf: 'willowmere', events: ['canal', 'fair'] },
     { name: 'Industrial', year: 1870, target: 75000, days: 3, slots: 4, picks: 2, leaf: 'harbor', events: ['steamship', 'roof'] },
+    { name: 'Golden Age', year: 1910, target: 1250000, days: 3, slots: 5, picks: 2, leaf: 'terrace', events: ['regatta', 'exhibition'] },
   ],
   events: {
     canal: { name: 'Canal timber tender', headline: 'Oak for the new lock gates',
@@ -62,6 +65,10 @@ export const company = z.object({
       measure: 'quay', goal: 4, reward: 520, objective: 'Sell 4 bundles at Copper Quay' },
     roof: { name: 'Great station roof', headline: 'Rafters for the new train shed',
       measure: 'lumber', goal: 6, reward: 360, objective: 'Sell 6 bundles of lumber anywhere' },
+    regatta: { name: 'Willowmere regatta', headline: 'A grandstand by the water',
+      measure: 'pavilion', goal: 6, reward: 850, objective: 'Bring 6 passengers to Grand Pavilion' },
+    exhibition: { name: 'Arts & Crafts exhibition', headline: 'Oak cabinets for the exhibition',
+      measure: 'millwork', goal: 3, reward: 950, objective: 'Sell 3 crates of Fine Millwork' },
   },
   badges: {
     contract: {
@@ -160,17 +167,50 @@ export const company = z.object({
         { value: 2, bonus: 0, rule: 'Repeat both adjacent Prestige multipliers with +1 each.' },
       ],
     },
+    excursion: {
+      name: 'Excursion Express', group: 'Prestige', rarity: 'Rare', miss: 'No profitable excursion reached Grand Pavilion.',
+      ranks: [
+        { value: 3, rule: '×3 on passenger fares into Grand Pavilion.' },
+        { value: 5, rule: '×5 on passenger fares into Grand Pavilion.' },
+        { value: 7, bonus: 28, rule: '×7 into Grand Pavilion, plus $28 per passenger past both sights.' },
+      ],
+    },
+    joiner: {
+      name: 'Master Joiner', group: 'Prestige', rarity: 'Rare', miss: 'No profitable Fine Millwork sale.',
+      ranks: [
+        { value: 4, rule: '×4 on Fine Millwork sold after three paid legs.' },
+        { value: 6, rule: '×6 on completed Fine Millwork deliveries.' },
+        { value: 9, bonus: 90, rule: '×9 on Fine Millwork, plus $90 per export crate.' },
+      ],
+    },
+    comfort: {
+      name: 'Pullman Comfort', group: 'Economic', rarity: 'Uncommon', miss: 'No passengers alighted today.',
+      ranks: [
+        { value: 8, rule: '+$8 per passenger on arrival.' },
+        { value: 14, rule: '+$14 per passenger on arrival.' },
+        { value: 20, bonus: 12, rule: '+$20 per passenger, plus $12 with two coaches or a full express.' },
+      ],
+    },
+    timetable: {
+      name: 'Golden Timetable', group: 'Engineering', rarity: 'Uncommon', miss: 'No express movement, boarding or joinery work.',
+      ranks: [
+        { value: 15, rule: '+15% express speed. Save 0.15 s on boarding and crafting.' },
+        { value: 25, rule: '+25% express speed. Save 0.25 s on boarding and crafting.' },
+        { value: 40, bonus: 0, rule: '+40% express speed. Save 0.4 s on boarding and crafting.' },
+      ],
+    },
   },
   hires: {
     blades: { name: 'Circular saw', price: 130, value: 16, rule: 'Saw a log every 0.8 seconds instead of 1.6.' },
     tackle: { name: 'Steam winch', price: 225, value: 5, rule: 'Cut 0.25 seconds off every lift.' },
-    coal: { name: 'Welsh coal', price: 270, value: 24, rule: 'Raise both speed limits by 24%.' },
+    coal: { name: 'Welsh coal', price: 270, value: 24, rule: 'Raise all speed limits by 24%.' },
     porters: { name: 'Yard crew', price: 165, value: 30, rule: 'Accelerate and brake 30% faster.' },
-    insurance: { name: 'Mileage bond', price: 140, value: 1, rule: 'Save $1 per metre on both engines.' },
+    insurance: { name: 'Mileage bond', price: 140, value: 1, rule: 'Save $1 per metre on each engine.' },
     patent: { name: 'Patent regulator', price: 390, value: 38, rule: 'Raise acceleration and top speed by 38%.' },
   },
   rebuild: { price: 2100, speed: 4900, acceleration: 180, costPerM: 2 },
   quay: { x: 21400, y: -5250, halfBerth: 2200, radius: 4000, orders: 8, premium: 90, supply: 4 },
+  pavilion: { x: -21300, y: 5100, halfBerth: 2600, premium: 25 },
   scenicBend: 1400, vistas: [
     { name: 'Copper Folly', x: 350, y: -2190, radius: 2080 },
     { name: 'Willowmere Lake', x: 2460, y: -2060, radius: 2240 },
@@ -187,6 +227,9 @@ export function eraAt(index: Era) {
 // is added. Keep the unlock in content rather than relying on era numbers.
 const harborEra = eras.findIndex(era => era.leaf === 'harbor')
 export const hasHarbor = (index: Era) => harborEra >= 0 && index >= harborEra
+export const goldenEra = eras.findIndex(era => era.leaf === 'terrace')
+export const hasTerrace = (index: Era) => goldenEra >= 0 && index >= goldenEra
+export const availableBadge = (id: Badge, index: Era) => hasTerrace(index) || !goldenBadges.some(b => b === id)
 export const lastEra = (index: Era) => index === eras.length - 1
 export const slotCount = (index: Era) => eraAt(index).slots
 export const picksPerDay = (index: Era) => eraAt(index).picks

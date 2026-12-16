@@ -2,27 +2,44 @@ import { badges, eraAt, lastEra } from '../content/company.ts'
 import { targetFor, type Trait } from '../content/companies.ts'
 import { eraValue, eventResult, stretch, targetMet } from './company.ts'
 import { capacity, lumberBuyer, type Run } from './day.ts'
-import { engineName, freight, type Goods, type Site } from '../content/freight.ts'
+import { engineName, freight, passengerStops, type EngineId, type Goods, type Site, type Stop } from '../content/freight.ts'
 import { blockName } from './traffic.ts'
-import { type Delivery, type Settlement, quantity, totals } from './ledger.ts'
+import { isDelivery, type Delivery, type Settlement, quantity, totals } from './ledger.ts'
 import { hz } from './motion.ts'
 
 export const seconds = (ticks: number) => (ticks / hz).toFixed(1) + ' s'
 export type Receipt = ReturnType<typeof receipt>
+type Load = { id: EngineId; name: string; stage: Goods; count: number; next: Stop }
 type Comparison = { units: { lumber: number }; capacity: number; site: Site; forestToMill: number }
 
+export const crateLabel = (count: number) => count + (count === 1 ? ' crate' : ' crates')
 export const goodsLabel = (goods: Goods, count: number) => goods === 'logs'
   ? count + (count === 1 ? ' log' : ' logs')
+  : goods === 'millwork' ? crateLabel(count) + ' of Fine Millwork'
+  : goods === 'passengers' ? count + (count === 1 ? ' passenger' : ' passengers')
   : count + (count === 1 ? ' bundle of lumber' : ' bundles of lumber')
 
-function observation(run: Run, previous?: Comparison) {
+function observation(run: Run, units: ReturnType<typeof totals>['units'], deliveries: Delivery[], previous?: Comparison) {
   const s = run.state, train = s.trains[0]!, stats = run.stats.chestnut
   const lead = engineName(s, train.id)
   const waits = s.trains.flatMap(t => (['bridge', 'tunnel'] as const).map(key =>
     ({ name: engineName(s, t.id), key, ticks: run.stats[t.id][key] }))).sort((a, b) => b.ticks - a.ticks)
   const worst = waits[0]!
-  const lumber = totals(run.ledger.entries).units.lumber
+  const { lumber, passengers, millwork } = units
   const more = previous && lumber > previous.units.lumber
+  if (s.golden) {
+    const arrivals = (stop: Stop) => deliveries.reduce((n, d) => n + (d.to === stop ? d.lot.count : 0), 0)
+    const notes = []
+    if (passengers) {
+      const visitors = arrivals('pavilion')
+      notes.push('The Sovereign carried ' + goodsLabel('passengers', passengers) +
+        (visitors ? ', including ' + visitors + ' to Grand Pavilion.' : ' to their destinations.'))
+    }
+    const intake = arrivals('joinery')
+    if (intake) notes.push('The Joinery paid for ' + goodsLabel('lumber', intake) + '.')
+    if (millwork) notes.push('Buyers received ' + goodsLabel('millwork', millwork) + '.')
+    if (notes.length) return notes.join(' ')
+  }
   const sales = (run.state.company.era ? 'Buyers received ' : 'Pine Ridge received ') + goodsLabel('lumber', lumber)
   const increase = more ? ', up from ' + previous.units.lumber : ''
   if (more && previous.capacity < capacity(train) && stats.fullLoads) {
@@ -43,7 +60,7 @@ function observation(run: Run, previous?: Comparison) {
   }
   if (worst.ticks >= hz * 2) {
     return worst.name + ' waited ' + seconds(worst.ticks) + ' for ' + blockName(worst.key, run.service) +
-      '. Both trains share this stretch until the last wagon clears.'
+      (s.trains.length > 2 ? '. The line stays reserved until the last wagon clears.' : '. Both trains share this stretch until the last wagon clears.')
   }
   if (!s.trains.some(t => t.order.includes('pine'))) return 'No train called at Pine Ridge. All ' + s.demand + ' orders for lumber are still open.'
   if (stats.fullLoads && stats.leftBehind > 0) {
@@ -66,7 +83,7 @@ export function receipt(run: Run, previous?: Comparison) {
   const { state, ledger } = run
   const trace: Settlement[] = []
   const summary = totals(ledger.entries, trace)
-  const deliveries = ledger.entries.filter((e): e is Delivery => e.kind === 'freight')
+  const deliveries = ledger.entries.filter(isDelivery)
   const takings = (stage: Delivery['lot']['stage']) =>
     deliveries.reduce((n, e) => n + (e.lot.stage === stage ? e.amount : 0), 0)
   const c = state.company
@@ -85,10 +102,11 @@ export function receipt(run: Run, previous?: Comparison) {
     era: c.era, eraDay: c.day, rescue: c.rescue, growth: eraValue(state).toString(), stretch: stretch(state),
     badgeReport, skipCash: ledger.skipCash ?? 0, event: eventResult(c, { units: summary.units, deliveries }),
     ...summary, day: state.day, site: state.mill!, forestToMill: run.service.roads.chestnut.stops.mill,
-    observation: observation(run, previous),
+    observation: observation(run, summary.units, deliveries, previous),
     capacity: capacity(state.trains[0]!), openingCash: run.openingCash, closingCash: state.cash,
     openingValue: run.openingValue, closingValue: state.valuation,
-    freight: { logs: takings('logs'), lumber: takings('lumber') },
+    freight: { logs: takings('logs'), lumber: takings('lumber'), millwork: takings('millwork') },
+    fares: takings('passengers'),
     engines: state.trains.map(t => ({
       id: t.id, name: engineName(state, t.id), ...run.stats[t.id],
       earned: t.history.traits.filter(id => t.history.earnedOn[id] === state.day)
@@ -97,11 +115,15 @@ export function receipt(run: Run, previous?: Comparison) {
       net: summary.earned[t.id],
     })).sort((a, b) => b.net - a.net),
     deliveries, entries: ledger.entries, trace,
-    aboard: state.trains.filter(t => t.cargo.length > 0).map(t => ({
-      id: t.id, name: engineName(state, t.id),
-      stage: t.cargo[0]!.stage, count: quantity(t.cargo),
-      next: lumberBuyer(t) ?? 'mill' as const,
-    })),
+    aboard: state.trains.flatMap<Load>(t => {
+      if (!t.cargo.length) return []
+      const train = { id: t.id, name: engineName(state, t.id), stage: t.cargo[0]!.stage }
+      if (t.id === 'sovereign') return passengerStops.flatMap(next => {
+        const count = quantity(t.cargo.filter(l => l.destination === next))
+        return count ? [{ ...train, count, next }] : []
+      })
+      return [{ ...train, count: quantity(t.cargo), next: lumberBuyer(t) ?? 'mill' as const }]
+    }),
     unallocated: summary.running - trace.reduce((sum, line) => sum + line.running, 0),
   }
 }

@@ -17,12 +17,13 @@ function download(json: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
-export function ExportButton({ saves, original = false }: { saves: SaveManager; original?: boolean }) {
+export function ExportButton({ saves, original = false, game }: { saves: SaveManager; original?: boolean; game?: Controls }) {
   const [error, setError] = useState('')
   const save = async () => {
     try {
       const json = original ? await saves.original() : saves.export()
       download(json, original ? 'ironwood-original' : 'ironwood-' + saves.session.seed + '-day-' + saves.session.state.day)
+      game?.sound.accent('save-stamp')
       setError('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not export the backup.')
@@ -40,10 +41,10 @@ export function SaveBanner({ game }: { game: Controls }) {
     if (saves.offline && !game.room && !game.panel && !game.session.decision) return null
     return <div class="save-banner" role="alert">
       <strong>{saves.error}</strong>
-      {saves.protectedSave ? <ExportButton saves={saves} original/> :
+      {saves.protectedSave ? <ExportButton game={game} saves={saves} original/> :
         saves.stale ? <button class="choice" onClick={() => location.reload()}>Reload saved run</button> :
           <button class="choice" disabled={!!saves.pending} onClick={() => saves.retry()}>Retry save</button>}
-      <ExportButton saves={saves}/>
+      <ExportButton game={game} saves={saves}/>
       {!saves.offline && <button class="ink-link" onClick={() => saves.playOffline()}>Play without saving</button>}
     </div>
   }
@@ -118,7 +119,7 @@ export function Backups({ game }: { game: Controls }) {
         storage ? <p role="status">{storage}</p> :
           <p>Keep a portable copy of your campaign and collection. Clearing browser data can erase local saves.</p>}
       <div class="room-actions">
-        {!saves.error && <ExportButton saves={saves}/>}
+        {!saves.error && <ExportButton game={game} saves={saves}/>}
         <button class="choice" disabled={busy || !!saves.error} onClick={() => input.current?.click()}>
           <Icon name="lift" size={18}/>Import JSON
         </button>

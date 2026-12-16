@@ -17,7 +17,7 @@ import { FoldingLeaf, Plinth } from './plinth.ts'
 import decorUrl from '../../assets/baked/decor.png'
 import { Scenery } from './scenery.ts'
 import { type Burst, daylight, Effects } from './effects.ts'
-import { eastViaduct, glows, landmarks, stations, wharf } from './landmarks.ts'
+import { eastViaduct, glows, landmarks, stations, terrace, wharf } from './landmarks.ts'
 import { TunnelWindow } from './tunnel.ts'
 import { StationLife, type StationLifeManifest } from './stationLife.ts'
 import { type StationId, type VisitId, stationIds, stationInfo } from '../content/table.ts'
@@ -25,6 +25,8 @@ import { type Journey } from '../session/journey.ts'
 import { clamp } from '../sim/geometry.ts'
 import { FreightYard, stockModel, type Consist } from './yard.ts'
 import freightUrl from '../../assets/baked/freight.png'
+import goldenUrl from '../../assets/baked/golden.png'
+import golden from '../../assets/baked/golden.json'
 
 import lifeUrl from '../../assets/baked/station-life.png'
 import lifeManifest from '../../assets/baked/station-life.json'
@@ -40,6 +42,13 @@ export type FrameState = Pick<Session, 'plan' | 'path' | 'distance' | 'travelled
 const ease = (t: number) => t * t * (3 - 2 * t)
 // The evening light and the last of the steam settle for this long after a homecoming.
 const afterglowMs = 2500
+
+// An interrupted GPU process can lose the context before the controls
+// have installed their normal pause/restore handlers. A null texture
+// limit from that context says nothing about the device's capabilities.
+export class StartupContextLost extends Error {
+  constructor() { super('Graphics were interrupted while opening the table. Try again.') }
+}
 
 export class World {
   readonly scene = new Scene()
@@ -61,6 +70,8 @@ export class World {
   private table: Blocks
   private plinth: Plinth
   private expanded = false
+  private terrace = false
+  get pavilionVisible() { return this.terrace }
   get quayVisible() { return this.expanded }
   private folding?: FoldingLeaf
   private greenery: Scenery
@@ -83,6 +94,7 @@ export class World {
   private sidings?: Plan['edges']
   private fixedLayers = 0
   private site?: Site
+  private shop?: Site
   private paired = false
   private driving = new Map<EngineId, boolean>()
   selected: EngineId = 'chestnut'
@@ -102,9 +114,14 @@ export class World {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
     if (!context) throw new Error('Ironwood needs WebGL 2. Enable hardware acceleration or try a supported browser.')
     const limit = context.getParameter(context.MAX_TEXTURE_SIZE) as number
+    if (context.isContextLost()) throw new StartupContextLost()
     if (limit < 4096) throw new Error('This graphics device needs support for 4096-pixel textures.')
-    const urls = [sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl, lifeBake.url, freightUrl]
+    const urls = [sheet.url, stockUrl, terrainUrl, woodUrl, decorUrl, roomUrl, lifeBake.url, freightUrl, goldenUrl]
     const pages = await Promise.all(urls.map(url => loadPage(url, limit)))
+    if (context.isContextLost()) {
+      pages.forEach(page => page.dispose())
+      throw new StartupContextLost()
+    }
     return new World(new WebGLRenderer({ canvas, context, alpha: false, antialias: false }), pages, sheet.frames)
   }
 
@@ -128,9 +145,9 @@ export class World {
     this.stations.stack(station, stations.alder)
     this.stations.stack(readStack(stock.models.ridge, stock.size), stations.pine, .93)
     this.stations.upload()
-    this.yard = new FreightYard(this.scene, this.daylight, this.millWindow, pages[7]!)
-    this.detail = new Blocks(this.scene, this.daylight, 1800, true)
-    this.table = new Blocks(this.scene, this.daylight, 5200)
+    this.yard = new FreightYard(this.scene, this.daylight, this.millWindow, pages[7]!, pages[8]!)
+    this.detail = new Blocks(this.scene, this.daylight, 3072, true)
+    this.table = new Blocks(this.scene, this.daylight, 6400)
     this.plinth = new Plinth(this.scene, this.daylight, pages[2]!, pages[3]!, this.table)
     this.greenery = new Scenery(this.scene, this.daylight, pages[4]!, this.tunnel, this.focus)
     landmarks(this.table)
@@ -149,6 +166,7 @@ export class World {
   }
 
   // Cosmetic moments asked for by a tap. They never reach the rules.
+  get pavilionRinging() { return this.life.pavilionFlare > 0 }
   get quayRinging() { return this.life.quayFlare > 0 }
   ring(id: VisitId) { this.life.ring(id) }
   toot() { this.bursts.push('toot') }
@@ -179,22 +197,35 @@ export class World {
   // The clock and all trains stay at the accepted checkpoint while the
   // company takes its newspaper, event and draft. Only the view unfolds.
   private unfold(session: FrameState, ms: number, reduced: boolean) {
-    const expanded = !!session.plan.expanded
-    if (expanded === this.expanded) return
-    if (expanded && session.state?.company.day === 1 &&
-      ['newspaper', 'event', 'draft'].includes(session.phase)) return
-    if (expanded && !reduced && session.phase === 'planning') {
-      this.folding ??= new FoldingLeaf(this.scene, this.daylight, this.pages[2]!, this.pages[3]!)
+    const expanded = !!session.plan.expanded, west = !!session.plan.terrace
+    if (expanded === this.expanded && west === this.terrace) {
+      if (this.folding) { this.folding.dispose(); this.folding = undefined }
+      return
+    }
+    // A restored Golden Age save may jump over the Industrial reveal.
+    // Only hinge a newly acquired leaf on its first planning morning.
+    const folding = expanded && (!west || this.expanded) && session.state?.company.day === 1
+    if (folding && ['newspaper', 'event', 'draft'].includes(session.phase)) return
+    if (folding && !reduced && session.phase === 'planning') {
+      this.folding ??= new FoldingLeaf(this.scene, this.daylight, this.pages[2]!, this.pages[3]!, west)
       if (!this.folding.advance(ms)) return
     }
     this.folding?.dispose()
     this.folding = undefined
     this.expanded = expanded
+    if (west !== this.terrace) {
+      this.terrace = west
+      this.metrics.bytes -= this.track.bytes
+      this.track.dispose()
+      this.track = new Track(this.scene, this.daylight, west)
+      this.metrics.bytes += this.track.bytes
+    }
     this.plinth.dispose()
     this.table.batch.count = 0
-    this.plinth = new Plinth(this.scene, this.daylight, this.pages[2]!, this.pages[3]!, this.table, expanded)
+    this.plinth = new Plinth(this.scene, this.daylight, this.pages[2]!, this.pages[3]!, this.table, expanded, west)
     landmarks(this.table)
     if (expanded) wharf(this.table)
+    if (west) terrace(this.table)
     this.fixedLayers = this.table.batch.count
     this.table.batch.upload()
     this.plan = undefined
@@ -203,10 +234,11 @@ export class World {
   render(session: FrameState, ms: number, reduced: boolean) {
     this.unfold(session, ms, reduced)
     this.metrics.dirty = 0
-    const site = this.previewSite ?? session.state?.mill
-    const paired = (session.state?.trains.length ?? 1) > 1
+    const site = this.previewSite && this.previewIndustry === 'mill' ? this.previewSite : session.state?.mill
+    const shop = this.previewSite && this.previewIndustry === 'joinery' ? this.previewSite : session.state?.joinery
+    const paired = !!session.state?.trains.some(t => t.id === 'kestrel')
     const sidings = paired ? session.service?.sidings : undefined
-    if (this.plan !== session.plan || site !== this.site || paired !== this.paired || this.sidings !== sidings) {
+    if (this.plan !== session.plan || site !== this.site || shop !== this.shop || paired !== this.paired || this.sidings !== sidings) {
       this.sidings = sidings
       if (this.expanded && this.plan !== session.plan) {
         this.table.batch.count = this.fixedLayers
@@ -215,18 +247,20 @@ export class World {
       }
       this.plan = session.plan
       this.site = site
+      this.shop = shop
       this.paired = paired
-      const base = session.plan.expanded && !this.expanded
-        ? { ...session.plan, expanded: false, edges: session.plan.edges.filter(e => e.a !== 'quay' && e.b !== 'quay') }
+      const base = !!session.plan.expanded !== this.expanded || !!session.plan.terrace !== this.terrace
+        ? { ...session.plan, expanded: this.expanded, terrace: this.terrace,
+          edges: session.plan.edges.filter(e => (this.expanded || e.id !== 'wharf') && (this.terrace || e.id !== 'excursion')) }
         : session.plan
       const plan = paired && session.service
         ? { ...base, edges: [...base.edges, ...session.service.sidings] } : base
       this.track.rebuild(plan)
-      this.greenery.rebuild(plan, site)
+      this.greenery.rebuild(plan, site, shop)
       this.metrics.dirty = this.track.dirty
     }
     const view = this.view
-    // Camera-independent positions for both trains. The reference atlas
+    // Camera-independent positions for all trains. The reference atlas
     // fixture supplies a single continuous path without a freight scenario.
     // Retain vehicle poses across frames, even on the longer
     // harbor circuit. Only changes to the roster require new objects.
@@ -265,9 +299,9 @@ export class World {
       // Use distance along the track so the framing also freezes at sunset.
       let lift = 1.19
       const road = session.service?.roads[followed.id]
-      if (road?.site === 'hollow' && followed.train) {
+      if (road && (road.site === 'hollow' || road.joinery === 'hollow') && followed.train) {
         const distance = session.position?.(followed.train) ?? followed.train.distance
-        const near = ease(clamp(1 - Math.abs(distance - road.stops.mill) / 6800, 0, 1))
+        const near = ease(clamp(1 - Math.abs(distance - (road.site === 'hollow' ? road.stops.mill : road.stops.joinery)) / 6800, 0, 1))
         lift += 1.7 * near * Math.max(0, Math.cos(view.yaw))
       }
       view.x = p.x * lead + tail.x * (1 - lead) - Math.sin(view.yaw) * lift
@@ -276,7 +310,7 @@ export class World {
     view.update()
     this.visible.setFromProjectionMatrix(this.matrix.multiplyMatrices(view.camera.projectionMatrix, view.camera.matrixWorldInverse))
     this.track.cull(this.visible)
-    this.overview = view.zoom < (this.expanded ? (this.overview ? .68 : .62) : (this.overview ? .78 : .68))
+    this.overview = view.zoom < (this.terrace ? .5 : this.expanded ? (this.overview ? .68 : .62) : (this.overview ? .78 : .68))
     this.engineBatch.count = this.wagons.count = this.detail.batch.count = 0
     const progress = session.run ? ('ticks' in session.run ? session.run.ticks / freight.dayTicks
       : session.distance / session.path.length) : .18
@@ -305,10 +339,12 @@ export class World {
     this.tunnel.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, view.follow)
     if (view.follow) {
       this.millWindow.update(p, vehicles[1]!, tail, view.camera.matrixWorldInverse, true)
-    } else if (site && !this.overview) {
-      const m = freight.sites[site]
-      const mx = m.x / 1000, my = m.y / 1000
-      const near = trains.find(({ cars }) => cars.some(c => Math.hypot(c.x - mx, c.y - my) < 3.6))
+    } else if ((site || shop) && !this.overview) {
+      const near = trains.find(({ cars }) => [site, shop].some(plot => {
+        if (!plot) return false
+        const m = freight.sites[plot]
+        return cars.some(c => Math.hypot(c.x - m.x / 1000, c.y - m.y / 1000) < 3.6)
+      }))
       if (near) {
         const cars = near.cars
         this.millWindow.update(cars[0]!, cars[Math.min(1, cars.length - 1)]!, cars.at(-1)!, view.camera.matrixWorldInverse, true)
@@ -324,18 +360,18 @@ export class World {
     this.fx.shadow(-5.33, -2.8, 0, 7.4, 4.86, 0, .63)
     this.fx.shadow(4.82, 7.6, 0, 7.4, 4.86, 0, .63)
     const seconds = session.phase === 'paused' ? 0 : ms / 1000
-    this.yard.draw(session.state, trains, this.detail, this.fx, this.previewSite,
+    this.yard.draw(session.state, trains, this.detail, this.fx, site, shop, this.previewSite,
       session.run && session.phase !== 'receipt' ? session.alpha ?? 0 : 0, reduced, Math.max(linger, sunset, this.lamplight),
-      this.overview, this.expanded, this.life.quayFlare)
+      this.overview, this.expanded, this.life.quayFlare, this.terrace, this.life.pavilionFlare)
     if (!this.overview) for (const { id, train, cars, mileage } of trains) {
       const vehicle = stockModel(id, session.state?.company.rebuilt) ?? engine
       const frame = wheels(mileage, vehicle.wheelRadius * 1000, vehicle.frames.length)
       const head = cars[0]!
       if (vehicle === engine) this.engineBatch.stack(this.frames[frame]!, head)
-      for (let i = 1; i < cars.length; i++) {
+      if (id !== 'sovereign') for (let i = 1; i < cars.length; i++) {
         this.wagons.stack(i <= (train?.wagons ?? 1) ? open : van, cars[i]!)
       }
-      this.runningGear(cars, frame, vehicle.rear)
+      this.runningGear(cars, frame, vehicle.rear, vehicle.wheelRadius, id === 'sovereign')
       this.fx.rolling(cars)
       const hidden = inHill(head)
       if (!hidden) {
@@ -364,7 +400,7 @@ export class World {
     }
     this.metrics.draws = this.renderer.info.render.calls
     this.metrics.layers = this.engineBatch.count + this.wagons.count + this.stations.count + this.life.layers +
-      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + (this.expanded || this.folding ? 10 : 5)
+      this.yard.layers + this.track.layers + this.detail.batch.count + this.table.batch.count + decorLayers + 5 * (1 + Number(this.expanded) + Number(this.terrace) + Number(!!this.folding))
   }
 
   // These placements are copied into the instance buffer immediately.
@@ -372,11 +408,12 @@ export class World {
   private frontPin = { x: 0, y: 0, z: 0 }
   private coupling: Placement = { x: 0, y: 0, z: 0, yaw: 0, grade: 0 }
 
-  private runningGear(vehicles: Placement[], frame: number, drawbar: number[]) {
+  private runningGear(vehicles: Placement[], frame: number, drawbar: number[], radius: number, coaches: boolean) {
     const p = vehicles[0]!
     const phase = frame * Math.PI / 6
-    const x = Math.cos(phase) * 0.115, z = 0.24 - Math.sin(phase) * 0.115
-    for (let sign = -1; sign <= 1; sign += 2) {
+    const x = Math.cos(phase) * 0.115, z = radius - Math.sin(phase) * 0.115
+    // The Sovereign's baked slider-cranks already include both rods.
+    if (!coaches) for (let sign = -1; sign <= 1; sign += 2) {
       this.detail.local(p, x, sign * 0.414, z - 0.029, 0.81, 0.055, 0.058, 0xd69a50)
       for (let centre = -0.38; centre <= 0.38; centre += 0.76) {
         this.detail.local(p, x + centre, sign * 0.438, z - 0.045, 0.085, 0.04, 0.09, 0xffda86)
@@ -384,8 +421,8 @@ export class World {
     }
     for (let n = 1; n < vehicles.length; n++) {
       const a = vehicles[n - 1]!, b = vehicles[n]!
-      const rear = attachment(a, n === 1 ? drawbar : stock.vehicles.open.rear, 0, this.rearPin)
-      const front = attachment(b, n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front, 0, this.frontPin)
+      const rear = attachment(a, n === 1 ? drawbar : coaches ? golden.coach.rear : stock.vehicles.open.rear, 0, this.rearPin)
+      const front = attachment(b, coaches ? golden.coach.front : n === 1 ? stock.vehicles.open.front : stock.vehicles.van.front, 0, this.frontPin)
       const dx = rear.x - front.x, dy = rear.y - front.y, dz = rear.z - front.z
       const bar = this.coupling
       bar.x = (rear.x + front.x) / 2

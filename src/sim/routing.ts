@@ -1,7 +1,7 @@
 // Construction assistance only. The journal records the winning bend or
 // cubic controls, never a search request, pointer event or timing decision.
 import { obstruction } from '../content/table.ts'
-import { freight, trackPrice } from '../content/freight.ts'
+import { freight, trackPrice, industryIds } from '../content/freight.ts'
 import {
   type Anchor, type Point, cell, cubicPoint, dist2, dot, fitFrame, mmLength, nearSamples,
   point, quantize, smoothCubic, sub, tooTight, unit,
@@ -49,13 +49,13 @@ function railIndex(plan: Plan) {
 
 function clearance(rev: Revision, plan: Plan, a: Anchor, b: Anchor): Clear {
   const cells = railIndex(plan.edges.length === rev.plan.edges.length ? rev.plan : plan)
-  const mill = rev.state.mill
+  const plots = industryIds.filter(id => rev.state[id])
   // A loose end cannot select a different service. Exclude its occupied
   // station roads here instead of resurveying the same conflict per bend.
   const loose = !incident(plan, a.id).length || !incident(plan, b.id).length
   const sides = loose && !rev.issue ? rev.service?.sidings.filter(e => e.id !== 'harborroad') : undefined
   return p => {
-    if (obstruction(p.x, p.y, plan.expanded) || (mill && onPlot(p, mill))) return false
+    if (obstruction(p.x, p.y, plan.expanded, plan.terrace) || plots.some(id => onPlot(p, rev.state[id]!, id))) return false
     if (sides) for (const side of sides) {
       if (((a.id === side.a || a.id === side.b) && dist2(p, a) < 1600 ** 2) ||
           ((b.id === side.a || b.id === side.b) && dist2(p, b) < 1600 ** 2)) continue
@@ -113,8 +113,8 @@ function single(edit: Build, a: Anchor, b: Anchor, clear: Clear, accept: Accept,
 
 // A small flood from the destination guides the search around long barriers.
 // This map is advisory only. An actual move always tests the real geometry.
-const width = 96, height = 38, step = 500
-const grid = (p: Point) => Math.round(p.x / step) + 32 + (Math.round(p.y / step) + 19) * width
+const width = 128, height = 38, step = 500
+const grid = (p: Point) => Math.round(p.x / step) + 64 + (Math.round(p.y / step) + 19) * width
 const fields = new WeakMap<Revision, Uint8Array>()
 function guidance(rev: Revision, a: Point, b: Point) {
   let blocked = fields.get(rev)
@@ -122,8 +122,8 @@ function guidance(rev: Revision, a: Point, b: Point) {
     blocked = new Uint8Array(width * height)
     const cells = railIndex(rev.plan)
     for (let i = 0; i < blocked.length; i++) {
-      const p = point(((i % width) - 32) * step, (Math.floor(i / width) - 19) * step)
-      if (obstruction(p.x, p.y, rev.plan.expanded) || (rev.state.mill && onPlot(p, rev.state.mill))) blocked[i] = 1
+      const p = point(((i % width) - 64) * step, (Math.floor(i / width) - 19) * step)
+      if (obstruction(p.x, p.y, rev.plan.expanded, rev.plan.terrace) || industryIds.some(id => rev.state[id] && onPlot(p, rev.state[id]!, id))) blocked[i] = 1
       else if (cells.get(cell(p))?.some(e => nearSamples(e, p).some(q => dist2(p, q) < 1120 ** 2))) blocked[i] = 2
     }
     fields.set(rev, blocked)
@@ -139,7 +139,7 @@ function guidance(rev: Revision, a: Point, b: Point) {
       const j = i + dir
       if (distance[j] || blocked[j] === 1) continue
       if (blocked[j] === 2) {
-        const p = point(((j % width) - 32) * step, (Math.floor(j / width) - 19) * step)
+        const p = point(((j % width) - 64) * step, (Math.floor(j / width) - 19) * step)
         if (dist2(p, a) > 3700 ** 2 && dist2(p, b) > 3700 ** 2) continue
       }
       distance[j] = distance[i]! + step

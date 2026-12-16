@@ -11,10 +11,10 @@ import { eraValue, targetMet } from '../sim/company.ts'
 import { planningError, type Manage } from '../sim/planning.ts'
 import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { Equipment } from './orders.tsx'
-import { cashDelta, money, number, rates } from './working.tsx'
+import { cashDelta, lineName, money, number, rates } from './working.tsx'
 
 const emblem = (id: Badge) => id === 'junction' ? 'crossing' : id
-const eventMark: Record<EventId, SymbolName> = { fair: 'market', canal: 'logs', roof: 'station', steamship: 'quay' }
+const eventMark: Record<EventId, SymbolName> = { fair: 'market', canal: 'logs', roof: 'station', steamship: 'quay', exhibition: 'millwork', regatta: 'pavilion' }
 const metals = ['Bronze', 'Silver', 'Gold'] as const
 
 export function Enamel({ id, rank = 1 }: { id: Badge; rank?: Rank }) {
@@ -32,7 +32,7 @@ function struck(s: Session, slot: number) {
   for (let i = book.entries.length - 1; i >= 0; i--) {
     const d = book.entries[i]!
     if (s.ticks - d.tick > window) break
-    if (d.kind !== 'freight') continue
+    if (d.kind !== 'freight' && d.kind !== 'fare') continue
     const hit = d.hits?.find(h => h.slot === slot)
     if (hit) {
       let factor = hit.factor
@@ -47,7 +47,7 @@ function struck(s: Session, slot: number) {
 export function BadgeTray({ game }: { game: Controls }) {
   const s = game.session, strip = s.company.badges
   const titles = strip.map(({ id, rank }, i) => badges[id].name + ' ' + numerals[rank - 1] + (eligible(s.state, s.service, i) && !s.issue ? ' ready' : ' inactive'))
-  return <nav class="badge-tray" aria-label="Company desk">
+  return <nav class="badge-tray" data-slots={slotCount(s.company.era)} aria-label="Company desk">
     <button class="strip" onClick={() => game.togglePanel('badges')} aria-label="Company badges"
       title={titles.join(' · ') || 'Free company badges after each day'}>
       <span class="sr">{titles.join(', ') || slotCount(s.company.era) + ' empty badge slots'}</span>
@@ -66,6 +66,8 @@ export function BadgeTray({ game }: { game: Controls }) {
   </nav>
 }
 
+const contractDay = (s: Session) => s.state.day + s.era.days - s.company.day
+
 function Charter({ game }: { game: Controls }) {
   const s = game.session
   return <>
@@ -77,7 +79,7 @@ function Charter({ game }: { game: Controls }) {
     <div class="charter-body">
       <p class="mandate">{s.sandbox ? 'Build freely · No charter defeat' :
         <>Grow valuation by <strong>{number(s.era.target)}</strong> over <strong>{s.era.days} days</strong>.</>}</p>
-      <p class="brief">Choose an optional day {s.era.days} contract. {s.sandbox ? 'Keep playing after the last era.' : 'Only valuation decides survival.'}</p>
+      <p class="brief">Choose an optional day {contractDay(s)} contract. {s.sandbox ? 'Keep playing after the last era.' : 'Only valuation decides survival.'}</p>
       <div class="tenders">
         {s.era.events.map(id => {
           const event = events[id]
@@ -85,7 +87,7 @@ function Charter({ game }: { game: Controls }) {
             onClick={() => { if (s.selectEvent(id)) game.beginPlanning() }}>
             <span class="tender-head"><Icon name={eventMark[id]} size={25}/>{event.name}</span>
             <span id={'event-' + id} class="offer-copy">
-              <i>{event.headline}</i><span>{event.objective} on day {s.era.days}.</span>
+              <i>{event.headline}</i><span>{event.objective} on day {contractDay(s)}.</span>
               <strong>{cashDelta(event.reward)} cash <Icon name="chevron" size={14}/></strong>
             </span>
           </button>
@@ -111,7 +113,7 @@ function Draft({ game }: { game: Controls }) {
     if (s.draft(id, replace) && s.planning) game.beginPlanning()
   }
   return <>
-    <div class="banner"><div><small>{s.era.name} · Day {c.day} · {money(s.state.cash)} on hand
+    <div class="banner"><div><small>{s.era.name} · Day {s.state.day} · {money(s.state.cash)} on hand
       {count > 1 && ' · Pick ' + (count - c.picks + 1) + ' of ' + count}</small>
       <h2 id="decision-title">{pick ? 'Replace a badge' : 'Choose a free badge'}</h2></div></div>
     <div class="draft-body">
@@ -162,10 +164,19 @@ function Gazette({ game }: { game: Controls }) {
       <p><b>Slot IV unlocked!</b> Take two picks each morning. Keep your Pioneer loop or open a long-haul route.
         Chestnut can become <b>Monarch</b> for {money(company.rebuild.price)}.</p>
     </div>
+    </> : s.era.leaf === 'terrace' ? <>
+      <p class="gazette-lead">Golden Age · Excursions to Grand Pavilion</p>
+      <div class="press-columns">
+        <div class="engraving"><Icon name="sovereign" size={76}/><strong>Industrial · {number(record.growth)}</strong></div>
+        <p>The western terrace opens for the regatta. Connect the brass pins and commission <b>The Sovereign</b> to
+          bring passengers to <b>Grand Pavilion</b> in a Clerestory Coach.</p>
+        <p><b>Slot V unlocked!</b> A fresh pocket watch is yours. Open <b>Works</b> to turn lumber into
+          Fine Millwork at a <b>Timber Joinery</b>. Buyers in town and at the quay pay a premium.</p>
+      </div>
     </> : <p class="gazette-lead">The {s.era.name} era begins · {s.era.slots} badge slots · {s.era.picks} picks each morning</p>}
     <div class="news-footer"><b>{s.sandbox ? 'Sandbox · Free play' : s.era.name + ' target · +' + number(s.era.target)}</b>
       <button class="choice" onClick={() => s.readNews()}>{s.era.leaf === 'harbor' && !s.records.some(r => eras[r.era]?.leaf === 'harbor')
-        ? 'Open the eastern leaf' : 'Read the new charter'}<Icon name="chevron" size={16}/></button></div>
+        ? 'Open the eastern leaf' : s.era.leaf === 'terrace' ? 'Open the western terrace' : 'Read the new charter'}<Icon name="chevron" size={16}/></button></div>
   </article>
 }
 
@@ -245,11 +256,11 @@ function Arrangement({ game, editing, commit }: {
     <div class="company-target">
       <b>{s.operator.name} · {s.mode.name}</b>
       <span>{companyRule(s.state.companyId)}</span>
-      <b>{s.era.name} · {c.rescue ? 'Rescue' : 'Day ' + c.day + (s.sandbox ? '' : ' of ' + s.era.days)}</b>
+      <b>{s.era.name} · {c.rescue ? 'Rescue' : 'Day ' + s.state.day + (s.sandbox ? '' : ' of ' + contractDay(s))}</b>
       <strong>{number(eraValue(s.state).toString())}{!s.sandbox && ' / ' + number(s.era.target)} valuation</strong>
       <span>{s.sandbox ? 'Free play · No charter defeat.' : targetMet(s.state) ? 'Target reached · play on for extra offers.' :
         'Extra choice at ' + number(Math.ceil(s.era.target * 1.5)) + ' · premium at ' + number(Math.ceil(s.era.target * 2.5))}</span>
-      {!c.rescue && c.day <= s.era.days && <span>{contract.name} · {contract.objective} on day {s.era.days} for {cashDelta(contract.reward)}.</span>}
+      {!c.rescue && c.day <= s.era.days && <span>{contract.name} · {contract.objective} on day {contractDay(s)} for {cashDelta(contract.reward)}.</span>}
       <span>{s.sandbox ? 'Unlimited rewinds' : <>
         {s.rewinds} {s.rewinds === 1 ? 'rewind' : 'rewinds'} · {s.rescues} {s.rescues === 1 ? 'rescue' : 'rescues'}
       </>} · {number(s.state.valuation)} lifetime</span>
@@ -286,21 +297,25 @@ function Lines({ game, commit }: { game: Controls; commit: (cmd: Manage, notice:
     <h3>Survey the line</h3>
     {s.plan.expanded && <>
       <div class="route-book">{s.routes.map((r, choice) => {
-        const port = r.edges.includes('wharf'), label = port ? 'Copper Quay' : 'Brook bridge'
+        const port = r.edges.includes('wharf'), label = lineName(r.edges)
         return <button key={choice} aria-pressed={s.choice === choice} class="tender"
           onClick={() => { if (choice !== s.choice) commit({ kind: 'route', choice }, label + ' selected.') }}>
-          <Icon name={port ? 'quay' : 'bend'} size={19}/><b>{label}</b>
+          <Icon name={r.edges.includes('excursion') ? 'pavilion' : port ? 'quay' : 'bend'} size={19}/><b>{label}</b>
           <span>{(r.length / 1000).toFixed(1)} m</span>
           {s.choice === choice && <Icon name="check" size={16}/>}
         </button>
       })}
+        {s.plan.terrace && game.pavilionRoute < 0 && <button class="tender" onClick={() => game.showConnection('pavilion')}>
+          <Icon name="build" size={19}/>Connect Grand Pavilion</button>}
         {game.quayRoute < 0 && <button class="tender" onClick={() => game.showConnection()}>
           <Icon name="build" size={19}/>Connect Copper Quay</button>}
       </div>
       <p class="fine-print">{rate && 'Lumber pays ' + money(rate.lumber) + ' in town or ' + money(rate.quay) +
         ' at the quay. '}{game.quayRoute < 0 ? 'Join both pairs of brass pins, then select the quay line.' :
-          'Both trains can call at the quay. Loaded wagons keep their buyer.'}</p>
+          'Freight trains can call at the quay. Loaded wagons keep their buyer.'}</p>
     </>}
+    {s.plan.terrace && <p class="fine-print">Select a Pavilion circuit to add Grand Pavilion to the express timetable.
+      Passengers keep their destinations until they alight.</p>}
     <p class="fine-print">{sights ? 'Both sights on the line.' : 'The inland curve passes Copper Folly and Willowmere Lake.'}{' '}
       {rank ? badges.scenic.ranks[rank - 1]!.rule : 'Look for Scenic Route in the draft.'}</p>
     {edge ? <div class="route-book">

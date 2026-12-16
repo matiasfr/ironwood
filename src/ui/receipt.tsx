@@ -1,4 +1,4 @@
-import { badges, eraAt, lastEra, events, numerals } from '../content/company.ts'
+import { badges, hasTerrace, eraAt, lastEra, events, numerals } from '../content/company.ts'
 import { companies, difficulties, traits } from '../content/companies.ts'
 import { companyRule } from './service.tsx'
 import { freight, stopNames } from '../content/freight.ts'
@@ -12,7 +12,8 @@ function Consignments({ paper }: { paper: Receipt }) {
   return <details class="consignments">
     <summary><Icon name="receipt" size={18}/> Consignment book <span>{paper.trace.length}<span class="unit"> {paper.trace.length === 1 ? 'delivery' : 'deliveries'}</span></span></summary>
     <p>Each delivery pays once. Subtract that engine’s costs since its previous payment, then multiply a positive margin
-      by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber. Prestige multiplies that result.
+      by {freight.goods.logs.factor} for logs or {freight.goods.lumber.factor} for lumber{hasTerrace(paper.era) &&
+        ', ' + freight.goods.millwork.factor + ' for Fine Millwork or ' + freight.goods.passengers.factor + ' for fares'}. Prestige multiplies that result.
       Cash bonuses stay in the till. Losses count once.</p>
     <p><b>{companies[paper.companyId].name}</b> · {companyRule(paper.companyId)}</p>
     {paper.skipCash > 0 && <p>Draft capital · {cashDelta(paper.skipCash)} included in opening cash before dispatch.</p>}
@@ -26,20 +27,23 @@ function Consignments({ paper }: { paper: Receipt }) {
     </div>)}
     {paper.engines.map(t => <div key={t.id} class="engine-entry">
       <b>{t.name} · {(t.distance / 1000).toFixed(1)} m</b>
+      {t.id === 'sovereign' && <small>{goodsLabel('passengers', t.passengers)} alighted · {money(paper.fares)} in fares</small>}
       <span>{money(t.running)} running · {cashDelta(t.net)} before upkeep</span>
       <small>Waits (real time) · {seconds(t.bridge + t.tunnel)} traffic · {seconds(t.queued)} platform · {seconds(t.supply)} supply</small>
     </div>)}
     {paper.trace.map(({ delivery: d, running, valuation }) => {
       const last = d.lot.first + d.lot.count - 1
-      const ref = d.lot.count > 1 ? `Lots #${d.lot.first}–${last}` : `Lot #${d.lot.first}`
-      const carried = d.lot.stage === 'lumber' && !!d.lot.paid[0] && !todayLogs.has(d.lot.paid[0])
-      const lineage = d.lot.stage === 'lumber' ? 'Logs → Lumber' : 'Logs from Alderbrook'
+      const ref = d.kind === 'fare' ? 'Tickets #' + d.lot.first + '–' + last : d.lot.count > 1 ? `Lots #${d.lot.first}–${last}` : `Lot #${d.lot.first}`
+      const carried = (d.lot.stage === 'lumber' || d.lot.stage === 'millwork') && !!d.lot.paid[0] && !todayLogs.has(d.lot.paid[0])
+      const lineage = d.kind === 'fare' ? stopNames[d.lot.from!] + ' → ' + stopNames[d.to] :
+        d.lot.stage === 'millwork' ? 'Logs → Lumber → Fine Millwork' : d.lot.stage === 'lumber' ? 'Logs → Lumber' : 'Logs from Alderbrook'
       return <div class="consignment" key={d.id}>
         <strong>{clockTime(d.tick)} · {paper.engines.find(t => t.id === d.engine)!.name} → {stopNames[d.to]}</strong>
         <span>{goodsLabel(d.lot.stage, d.lot.count)} · {cashDelta(d.amount)} · {signed(valuation)} valuation</span>
         <small>Base {money(d.base)} + distance {money(d.distance)} + demand {money(d.demand)}
           {d.completion > 0 && ' + completion ' + money(d.completion)} · running {money(running)}</small>
         {!!d.charter && <small class="stamped">{companies[paper.companyId].name} · {cashDelta(d.charter)} cash</small>}
+        {!!d.conductor && <small class="stamped">First Class · {cashDelta(d.conductor)} cash</small>}
         {!!d.wharf && <small class="stamped">Wharf Regular · {cashDelta(d.wharf)} cash</small>}
         {d.hits?.map(hit => <small class="stamped" key={hit.slot + hit.badge + hit.repeat}>{badges[hit.badge].name} {numerals[hit.rank - 1]}
           {hit.repeat && ' repeats ' + badges[hit.repeat].name}{hit.factor > 1 && ' · ×' + hit.factor + ' valuation'}{hit.cash > 0 && ' · ' + cashDelta(hit.cash) + ' cash'}
@@ -55,6 +59,9 @@ export function ReceiptSlip({ game }: { game: Controls }) {
   const s = game.session, paper = s.paper!
   const era = eraAt(paper.era), due = paper.eraDay === era.days, met = BigInt(paper.growth) >= paper.target
   const ending = due && !s.sandbox && (!met || lastEra(paper.era))
+  const golden = hasTerrace(paper.era)
+  const intake = paper.deliveries.filter(d => d.to === 'joinery')
+  const boards = intake.reduce((n, d) => n + d.lot.count, 0), paid = intake.reduce((n, d) => n + d.amount, 0)
   const event = paper.event, unlocked = paper.stretch === 2 ? 'Extra offer + patent' : paper.stretch ? 'Extra offer' : ''
   return <div class="slip">
     <div class="masthead">
@@ -68,8 +75,13 @@ export function ReceiptSlip({ game }: { game: Controls }) {
       </div>
       <dl class="charges">
         <div><dt><Icon name="logs" size={17}/> Logs to sawmill × {paper.units.logs}</dt><dd>{money(paper.freight.logs)}</dd></div>
-        <div><dt><Icon name="lumber" size={17}/> {paper.era ? 'Lumber sold' : 'Lumber to town'} × {paper.units.lumber}</dt><dd>{money(paper.freight.lumber)}</dd></div>
-        <div class="sum"><dt>Freight receipts</dt><dd>{money(paper.revenue)}</dd></div>
+        <div><dt><Icon name="lumber" size={17}/> {paper.era ? 'Lumber sold' : 'Lumber to town'} × {paper.units.lumber - boards}</dt><dd>{money(paper.freight.lumber - paid)}</dd></div>
+        {boards > 0 && <div><dt><Icon name="joinery" size={17}/> Lumber to joinery × {boards}</dt><dd>{money(paid)}</dd></div>}
+        {golden && <>
+          <div><dt><Icon name="millwork" size={17}/> Fine Millwork × {paper.units.millwork}</dt><dd>{money(paper.freight.millwork)}</dd></div>
+          <div><dt><Icon name="passengers" size={17}/> Passenger fares × {paper.units.passengers}</dt><dd>{money(paper.fares)}</dd></div>
+        </>}
+        <div class="sum"><dt>{golden ? 'Total receipts' : 'Freight receipts'}</dt><dd>{money(paper.revenue)}</dd></div>
         <div><dt>Running expenses</dt><dd>{money(-paper.running)}</dd></div>
         <div><dt>Shared upkeep</dt><dd>{money(-paper.upkeep)}</dd></div>
       </dl>
@@ -90,9 +102,9 @@ export function ReceiptSlip({ game }: { game: Controls }) {
       </div>
       {paper.aboard.length > 0 && <p class="aboard">
         <b>Still aboard · </b>
-        {paper.aboard.map((a, i) => <span key={a.id}>
-          {i > 0 && '; '}
-          {a.name} carrying {a.count} {a.stage === 'logs' ? (a.count === 1 ? 'log' : 'logs') : 'lumber'} to {stopNames[a.next]}
+        {paper.aboard.map((a, i) => <span key={a.id + i}>
+          {i > 0 && ' · '}
+          {a.name} carrying {a.stage === 'lumber' ? a.count + ' lumber' : goodsLabel(a.stage, a.count)} to {stopNames[a.next]}
         </span>)}
       </p>}
       {paper.engines.map(t => t.earned.map(id => <p key={t.id + id} class="honour">

@@ -14,11 +14,12 @@ export class Plinth {
   private shadow: Mesh<PlaneGeometry, ShaderMaterial>
   private ground: LayerBatch
 
-  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, trim: Blocks, expanded = false) {
-    const extra = expanded ? extension : 0, centre = extra / 2
-    this.ground = new LayerBatch(page, expanded ? 10 : 5, daylight)
+  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, trim: Blocks, expanded = false, terrace = false) {
+    const extra = extension * (Number(expanded) + Number(terrace)), centre = terrace ? 0 : extra / 2
+    this.ground = new LayerBatch(page, terrace ? 15 : expanded ? 10 : 5, daylight)
     this.ground.stack(readStack(terrain.models.meadow, terrain.size), { x: 0, y: 0, z: 0, yaw: 0 })
-    if (expanded) this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 15.5 + centre, y: 0, z: 0, yaw: 0 })
+    if (expanded) this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: 15.5 + extension / 2, y: 0, z: 0, yaw: 0 })
+    if (terrace) this.ground.stack(readStack(terrain.models.terrace, terrain.size), { x: -15.5 - extension / 2, y: 0, z: 0, yaw: 0 })
     this.ground.upload()
     scene.add(this.ground.mesh)
 
@@ -31,7 +32,7 @@ export class Plinth {
         }`,
       fragmentShader: `varying vec2 room;
         void main() {
-          vec2 edge = max(abs(room) - vec2(${14.8 + centre},8.25), vec2(0.));
+          vec2 edge = max(abs(room) - vec2(${14.8 + extra / 2},8.25), vec2(0.));
           float dim = 1.0 - smoothstep(0.0, 5.5, length(edge));
           gl_FragColor = vec4(0.065,0.037,0.023, dim*0.75);
         }`,
@@ -58,7 +59,7 @@ export class Plinth {
     insert(centre, 0, -0.435, 32.12 + extra, 19.62, 0.16, 1.14)
     for (const sign of [-1, 1]) {
       for (const side of [false, true]) {
-        const span = side ? 18.5 : 32.12 + extra, edge = side ? 15.5 + centre : 9.25
+        const span = side ? 18.5 : 32.12 + extra, edge = side ? 15.5 + extra / 2 : 9.25
         const x = side ? sign : 0, y = side ? 0 : sign, yaw = side ? Math.PI / 2 : 0
         insert(centre + x * (edge + 0.28), y * (edge + 0.28), -0.17, span, 0.56, 0.38, 1.05, yaw)
         insert(centre + x * (edge + 0.28), y * (edge + 0.28), 0.026, span, 0.48, 0.055, 1.72, yaw)
@@ -66,7 +67,7 @@ export class Plinth {
         trim.block(centre + x * (edge + .125), y * (edge + .125), .075, span - .08, .042, .017, 0xebbb68, yaw)
         trim.block(centre + x * (edge + .426), y * (edge + .426), .075, span - .08, .037, .017, 0x80441e, yaw)
         for (const end of [-1, 1]) {
-          const bx = centre + (side ? (15.78 + centre) * sign : (15.24 + centre) * end)
+          const bx = centre + (side ? (15.78 + extra / 2) * sign : (15.24 + extra / 2) * end)
           const by = side ? 8.73 * end : 9.53 * sign
           trim.block(bx, by, -.39, side ? 1.06 : 1.69, .615, .49, 0x956329, yaw)
           trim.block(bx, by, .1, side ? 1.06 : 1.69, .603, .032, 0xe6ac54, yaw)
@@ -79,13 +80,13 @@ export class Plinth {
         }
       }
     }
-    if (expanded) for (const sign of [-1, 1]) {
+    if (expanded) for (const hinge of terrace ? [-15.5, 15.5] : [15.5]) for (const sign of [-1, 1]) {
       const y = sign * 9.51
       for (const side of [-1, 1]) {
-        trim.block(15.5 + side * .32, y, .09, .56, .51, .08, 0xbb8039)
-        trim.block(15.5 + side * .38, y, .17, .1, .1, .04, 0xffdb82, .785)
+        trim.block(hinge + side * .32, y, .09, .56, .51, .08, 0xbb8039)
+        trim.block(hinge + side * .38, y, .17, .1, .1, .04, 0xffdb82, .785)
       }
-      for (let i = -2; i <= 2; i++) trim.block(15.5, y + i * .115, .085, .17, .105, .17,
+      for (let i = -2; i <= 2; i++) trim.block(hinge, y + i * .115, .085, .17, .105, .17,
         i % 2 ? 0xb57e36 : 0xeeb65c)
     }
     frame.count = count
@@ -111,13 +112,15 @@ export class FoldingLeaf {
   private panel: Surface<BoxGeometry, MeshBasicMaterial>
   private ground: LayerBatch
   private elapsed = 0
+  readonly side: number
 
-  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture) {
-    this.hinge.position.x = 15.5
+  constructor(scene: Scene, daylight: Vector3, page: Texture, grain: Texture, west = false) {
+    this.side = west ? -1 : 1
+    this.hinge.position.x = this.side * 15.5
     this.panel = new Surface(new BoxGeometry(extension + .53, 19.48, 1.2), new MeshBasicMaterial({ map: grain }))
-    this.panel.position.set(extension / 2 + .26, 0, -.71)
+    this.panel.position.set(this.side * (extension / 2 + .26), 0, -.71)
     this.ground = new LayerBatch(page, 5, daylight)
-    this.ground.stack(readStack(terrain.models.leaf, terrain.size), { x: extension / 2, y: 0, z: 0, yaw: 0 })
+    this.ground.stack(readStack(west ? terrain.models.terrace : terrain.models.leaf, terrain.size), { x: this.side * extension / 2, y: 0, z: 0, yaw: 0 })
     this.ground.upload()
     this.hinge.add(this.panel, this.ground.mesh)
     scene.add(this.hinge)
@@ -126,7 +129,7 @@ export class FoldingLeaf {
   advance(ms: number) {
     this.elapsed += ms
     const u = Math.min(1, this.elapsed / 980)
-    this.hinge.rotation.y = -(1 - u * u * (3 - 2 * u)) * 1.24
+    this.hinge.rotation.y = -this.side * (1 - u * u * (3 - 2 * u)) * 1.24
     return u === 1
   }
 

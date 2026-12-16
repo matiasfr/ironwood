@@ -96,23 +96,46 @@ function planting() {
     add(i % 3 ? 'bush' : 'rock', x, sign * (1.97 + random() * .47), .36 + .29 * random(), i)
     if (!(i % 3)) tree(30.27, sign * (2.24 + i * .31), .57 + random() * .22, i % 2 ? 'rowan' : 'spruce')
   }
+  // The western promenade and the village below the railway.
+  add('lodge', -29.63, 2.8, .86, .19)
+  add('cottage', -25.74, -6.06, .75, -.16)
+  add('lodge', -22.86, -6.78, 1, .18)
+  add('cottage', -20.84, -5.87, .85, .13)
+  add('cottage', -16.96, -.82, .82, -.35)
+  for (let i = 0; i < 34; i++) {
+    const x = -30.68 + random() * 14.44
+    const y = (i & 1 ? 1 : -1) * (5.4 + random() * 3.25)
+    if (y > 0 && x > -26.11 && x < -16.4) continue
+    tree(x, y, .48 + random() * .41, forest[Math.floor(random() * forest.length)]!)
+  }
+  for (let i = 0; i < 12; i++) {
+    tree(-30.45 + random() * .55, -3.65 + i * .78, .58 + random() * .32, i % 3 ? 'fir' : 'rowan')
+    add(i % 3 ? 'bush' : 'rock', -23.9 + Math.cos(i * 2.4) * 2.61, 1 + Math.sin(i * 2.4) * 1.75,
+      .32 + random() * .38, i * 2.4, -.045)
+    add('poppy', -29.11 + i * 1.06, -4.41 + random() * .44, .82, i * .62)
+  }
+  for (const x of [-26.26, -24.09, -18.55, -16.34]) {
+    for (const y of [6.46, 8.27]) tree(x, y, .56, 'rowan')
+  }
+  for (const x of [-19.81, -18.37, -16.86]) tree(x, 1.6, .79, 'amber')
   return items
 }
 
-function blocksTrain(p: Item, plan: Plan, site?: Site) {
+function blocksTrain(p: Item, plan: Plan, mill?: Site, joinery?: Site) {
   if (p.z > 2 || p.name === 'tunnel') return false
-  if (p.x > 15.5 && !plan.expanded) return true
+  if (p.x > 15.5 && !plan.expanded || p.x < -15.5 && !plan.terrace) return true
+  if (Math.abs(p.x + 21.3) < 2.87 && p.y > 5.67) return true
   const r = p.radius * .73
   if (p.x > 18.24 && p.x < 23.96 && p.y < -1.3 && p.y > -4.65) return true
   if (Math.hypot(p.x - .35, p.y + 2.19) < .76 + r) return true
   if (Math.abs(p.x + 9.49) < 1.17 + r && Math.abs(p.y + 2.59) < 1.36 + r) return true
   if (Math.abs(p.x - 8.96) < 1.91 + r && Math.abs(p.y - 7.15) < 1.28 + r) return true
-  if (site) {
+  for (const site of [mill, joinery]) if (site) {
     const { x, y } = freight.sites[site]
     const clearance = site === 'hollow' ? 2.55 : 1.11
     if (Math.abs(p.x - x / 1000) < 3.08 + r && Math.abs(p.y - y / 1000) < clearance + r) return true
   }
-  const margin = p.radius * .78 + .72
+  const margin = p.radius * .78 + (plan.terrace ? .99 : .72)
   return plan.edges.some(e => e.samples.some(t => {
     const x = p.x - t.x / 1000, y = p.y - t.y / 1000
     return x * x + y * y < margin ** 2
@@ -150,9 +173,9 @@ export class Scenery {
     }
   }
 
-  rebuild(plan: Plan, site?: Site) {
+  rebuild(plan: Plan, site?: Site, joinery?: Site) {
     for (const cell of this.patches) {
-      const next = cell.items.filter(p => !blocksTrain(p, plan, site))
+      const next = cell.items.filter(p => !blocksTrain(p, plan, site, joinery))
       if (next.length === cell.active.length && next.every((p, i) => p === cell.active[i])) continue
       cell.active = next
       cell.batch.count = 0

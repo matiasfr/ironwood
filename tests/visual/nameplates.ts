@@ -10,7 +10,7 @@ export function auditNameplates(names: Record<string, string>) {
   // A non-interactive payment can mask the lettering while the centre
   // still passes elementFromPoint. Also check the whole projected box.
   const occupied = Array.from(document.querySelectorAll(
-    '.map-layer > :is(.payment, .train-marker, .wait-sign, .end-pin, .knob, .switch, .scenic-caption)'
+    '.map-layer > :is(.payment, .train-marker, .wait-sign, .end-pin, .knob, .switch, .scenic-caption), .plaque, .objective, .badge-tray, .badge-tray .fired'
   )).filter(shown).map(el => el.getBoundingClientRect())
   for (const el of document.querySelectorAll('.place-nameplate, [data-place]')) {
     const id = el.getAttribute('data-place') ?? ''

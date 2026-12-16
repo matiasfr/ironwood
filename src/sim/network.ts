@@ -1,8 +1,8 @@
-import { eastEdge, harbor, obstruction, table } from '../content/table.ts'
+import { eastEdge, harbor, obstruction, pavilion, table } from '../content/table.ts'
 import { type Anchor, type Path, type Point, compound, cross, deflect, dist2, dot, fit, mmLength, nearSamples, pathFrom, point, quantize, sub, tooTight, unit } from './geometry.ts'
 
 export type Edge = Path & { id: string; a: string; b: string; name: string; fixed: boolean; bend: number; base?: Path }
-export type Plan = { anchors: Anchor[]; edges: Edge[]; serial: number; revision: number; expanded?: boolean }
+export type Plan = { anchors: Anchor[]; edges: Edge[]; serial: number; revision: number; expanded?: boolean; terrace?: boolean }
 export type Target = string | Point | { edge: string; index: number }
 export type Build = { kind: 'build'; from: Target; to: Target; bend: number; controls?: readonly Point[] }
 export type Edit = Build | { kind: 'reshape'; id: string; bend: number } | { kind: 'remove'; id: string }
@@ -49,6 +49,36 @@ export function unfold(plan: Plan): Plan {
     bend: 0, ...fit(landing, quay, 0) }
   return { ...plan, anchors: [...plan.anchors, landing, quay], edges: [...plan.edges, wharf],
     expanded: true, revision: plan.revision + 1 }
+}
+
+export const pavilionLinks = [
+  { kind: 'build', from: 'hill', to: 'terrace', bend: 0 },
+  { kind: 'build', from: 'pavilion', to: 'wood', bend: 0 },
+] as const satisfies readonly Build[]
+
+export function unfoldTerrace(plan: Plan): Plan {
+  if (plan.terrace) return plan
+  const { x, y, halfBerth } = pavilion
+  const east = { id: 'terrace', x: x + halfBerth, y, dx: -1, dy: 0 }
+  const west = { ...east, id: 'pavilion', x: x - halfBerth }
+  const berth: Edge = { id: 'excursion', name: 'Grand Pavilion berth', fixed: true, a: east.id, b: west.id,
+    bend: 0, ...fit(east, west, 0) }
+  return { ...plan, anchors: [...plan.anchors, east, west], edges: [...plan.edges, berth],
+    terrace: true, revision: plan.revision + 1 }
+}
+
+// A broad horseshoe around the boating lake and a reverse curve into
+// the footbridge. These are ordinary, reversible and editable rails.
+function terraceCurve(a: Anchor, b: Anchor) {
+  const reversed = a.id === 'wood'
+  const start = reversed ? b : a, end = reversed ? a : b
+  if (start.id !== 'pavilion' || end.id !== 'wood') return
+  const nodes = [start, { id: '', x: -28100, y: 900, dx: 0, dy: -1 },
+    { id: '', x: -23900, y: -3300, dx: 1, dy: 0 }, { id: '', x: -21900, y: -3300, dx: 1, dy: 0 },
+    { id: '', x: -18725, y: -125, dx: 0, dy: 1 }, { id: '', x: -15550, y: 3050, dx: 1, dy: 0 },
+    { id: '', x: -15100, y: 3050, dx: 1, dy: 0 }, end]
+  const points = nodes.slice(1).flatMap((p, i) => fit(nodes[i]!, p, 0).samples)
+  return pathFrom(reversed ? points.reverse() : points)
 }
 
 // The two east-facing ends need a return curve, not the usual through
@@ -98,7 +128,7 @@ function attach(plan: Plan, target: Target): Anchor | undefined {
   return node
 }
 
-export const switchThroat = (id: string, both: boolean) => !both && (id === 'bend' || id === 'rise') ? 3700 : 2700
+export const switchThroat = (id: string, both: boolean) => !both && (id === 'bend' || id === 'rise' || id === 'hill' || id === 'wood') ? 3700 : 2700
 
 function conflicts(candidate: Edge, other: Edge): string | undefined {
   const aa = candidate.a === other.a, ab = candidate.a === other.b
@@ -144,7 +174,7 @@ function invalid(plan: Plan, edge: Edge, a: Anchor, b: Anchor): string | undefin
   const n = Math.max(1, Math.round(525 * (s.length - 1) / edge.length))
   for (let i = 0; i < s.length; i++) {
     const p = s[i]!
-    const reason = obstruction(p.x, p.y, plan.expanded)
+    const reason = obstruction(p.x, p.y, plan.expanded, plan.terrace)
     if (reason) return reason
     if (i >= n && i + n < s.length && tooTight(s[i - n]!, p, s[i + n]!)) {
       return 'This bend is too tight for the engine. Straighten the curve.'
@@ -214,8 +244,9 @@ export function propose(current: Plan, edit: Edit): Proposal {
   a = anchor(plan, a.id)
   b = anchor(plan, b.id)
   const serial = plan.serial
-  const base = old?.base ?? routed ?? harborCurve(a, b)
-  const name = base && !old && (a.id === 'quay' || b.id === 'quay') ? 'East viaduct' :
+  const base = old?.base ?? routed ?? harborCurve(a, b) ?? terraceCurve(a, b)
+  const name = a.id === 'pavilion' || b.id === 'pavilion' ? 'Regatta loop' :
+    a.id === 'terrace' || b.id === 'terrace' ? 'Pavilion approach' : base && !old && (a.id === 'quay' || b.id === 'quay') ? 'East viaduct' :
     (a.id === 'landing' || b.id === 'landing') ? 'Quay approach' : 'Track ' + serial
   const edge: Edge = {
     id: old?.id ?? 's' + plan.serial++, name: old?.name ?? name,
@@ -274,13 +305,13 @@ export function circuits(plan: Plan): Circuit[] {
 
 // Change the crossing without throwing away an independent passing-loop
 // choice. Circuits are shortest-first, which breaks equal matches stably.
-export function matchingRoute(routes: readonly Circuit[], choice: number, quay: boolean) {
+export function matchingRoute(routes: readonly Circuit[], choice: number, quay: boolean, crossing: 'wharf' | 'excursion' = 'wharf') {
   const selected = routes[choice]
-  if (selected?.edges.includes('wharf') === quay) return choice
+  if (selected?.edges.includes(crossing) === quay) return choice
   let best = -1, shared = -1
   for (let i = 0; i < routes.length; i++) {
     const edges = routes[i]!.edges
-    if (edges.includes('wharf') !== quay) continue
+    if (edges.includes(crossing) !== quay) continue
     let count = 0
     if (selected) for (const id of edges) if (selected.edges.includes(id)) count++
     if (count > shared) {

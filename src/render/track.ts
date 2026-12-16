@@ -6,39 +6,43 @@ import { LayerBatch, pixels, type Cell } from './stack.ts'
 
 export const resolution = 26
 export const span = 6
-const side = span * resolution, columns = 8, rows = 4
-const width = columns * side, height = rows * side
+const side = span * resolution, rows = 4
+const height = rows * side
 const pitch = 1 / resolution
 export const railHeight = pitch * 5
 const top = 5
-const stride = width * height
 const stones = [0xaa906d, 0x997e62, 0xc0a57f, 0xb49875, 0x877460, 0xa58d74]
 const timber = [0x86502f, 0x985f3b, 0xa1643e, 0x885233]
 
 function bounds(edge: Edge) {
   const box = new Box3()
   for (const p of edge.samples) box.expandByPoint(new Vector3(p.x / 1000, p.y / 1000, p.z / 1000))
-  return box.expandByScalar(0.8)
+  return box.expandByScalar(1.15)
 }
 
-type Chunk = { x: number; y: number; box: Box3; members: Edge[]; layers: Cell[] }
+type Chunk = { x: number; y: number; box: Box3; members: Edge[]; layers: Cell[]; visible?: boolean }
 
 // A chunk owns a half-open 6 m square. Rasterize the *same* track samples
 // in world coordinates on both sides, including neighbours beyond the edge.
 export class Track {
-  private page = pixels(width, height * top)
+  private page: ReturnType<typeof pixels>
+  private width: number
   private batch: LayerBatch
   private chunks: Chunk[] = []
   private boxes = new WeakMap<Edge, Box3>()
   private ranks = new Uint8Array(side * side * top)
-  private visible?: number
+  private changed = true
   dirty = 0
 
-  constructor(scene: Scene, daylight: Vector3) {
+  constructor(scene: Scene, daylight: Vector3, terrace = false) {
+    // Allocate the extra western columns only while the leaf is in use.
+    const columns = terrace ? 11 : 8
+    this.width = columns * side
+    this.page = pixels(this.width, height * top)
     this.batch = new LayerBatch(this.page.texture, rows * columns * top, daylight, false)
     scene.add(this.batch.mesh)
     for (let j = 0; j < rows; ++j) for (let i = 0; i < columns; ++i) {
-      const x = i * span - 16, y = (j - rows / 2) * span
+      const x = (i - columns) * span + 32, y = (j - rows / 2) * span
       this.chunks.push({
         x, y, box: new Box3(new Vector3(x, y, -0.1), new Vector3(x + span, y + span, 0.4)),
         members: [], layers: Array.from({ length: top }, (_, k) => [i * side, j * side + k * height, side, side]),
@@ -58,12 +62,12 @@ export class Track {
     }
     if (this.dirty) {
       this.page.texture.needsUpdate = true
-      this.visible = undefined
+      this.changed = true
     }
   }
 
   private paint(chunk: Chunk) {
-    const data = this.page.rgba
+    const data = this.page.rgba, width = this.width, stride = width * height
     this.ranks.fill(0)
     for (const cell of chunk.layers) for (let row = 0; row < side; ++row) {
       const start = ((cell[1] + row) * width + cell[0]) * 4
@@ -85,16 +89,17 @@ export class Track {
   }
 
   cull(frustum: Frustum) {
-    let mask = 0
-    for (let i = 0; i < this.chunks.length; ++i) {
-      const chunk = this.chunks[i]!
-      if (chunk.members.length && frustum.intersectsBox(chunk.box)) mask |= 1 << i
+    // The full table has 44 chunks, beyond a single 32-bit bitmask.
+    for (const chunk of this.chunks) {
+      const visible = !!chunk.members.length && frustum.intersectsBox(chunk.box)
+      if (visible !== chunk.visible) this.changed = true
+      chunk.visible = visible
     }
-    if (mask === this.visible) return
-    this.visible = mask
+    if (!this.changed) return
+    this.changed = false
     this.batch.count = 0
-    this.chunks.forEach((chunk, i) => {
-      if (!(mask & (1 << i))) return
+    this.chunks.forEach(chunk => {
+      if (!chunk.visible) return
       chunk.layers.forEach((cell, z) => {
         this.batch.layer({ x: chunk.x + span / 2, y: chunk.y + span / 2, z: (z + 1) * pitch, yaw: 0 },
           span, span, pitch, cell)
@@ -131,16 +136,18 @@ export function rasterize(chunk: Pick<Chunk, 'x' | 'y' | 'members'>,
       const dx = (b.x - a.x) * resolution / 1000
       const dy = (a.y - b.y) * resolution / 1000
       const len2 = dx * dx + dy * dy
-      const x0 = Math.max(0, Math.floor(ax + Math.min(0, dx) - 20))
-      const x1 = Math.min(side, Math.ceil(ax + Math.max(0, dx) + 20))
-      const y0 = Math.max(0, Math.floor(ay + Math.min(0, dy) - 20))
-      const y1 = Math.min(side, Math.ceil(ay + Math.max(0, dy) + 20))
+      const deck = a.x > waterCrossing - 2000 && Math.abs(a.y - 190) < 3300
+      const radius = deck ? 30 : 20
+      const x0 = Math.max(0, Math.floor(ax + Math.min(0, dx) - radius))
+      const x1 = Math.min(side, Math.ceil(ax + Math.max(0, dx) + radius))
+      const y0 = Math.max(0, Math.floor(ay + Math.min(0, dy) - radius))
+      const y1 = Math.min(side, Math.ceil(ay + Math.max(0, dy) + radius))
       for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
         const rx = i + 0.5 - ax, ry = j + 0.5 - ay
         const t = (rx * dx + ry * dy) / len2
         const f = clamp(t, 0, 1)
         const r = Math.sqrt((rx - f * dx) ** 2 + (ry - f * dy) ** 2)
-        if (r > 19.5) continue
+        if (r > radius - .5) continue
         const id = j * side + i
         if (pass === 0) {
           if (r < nearest![id]!) {
@@ -154,6 +161,7 @@ export function rasterize(chunk: Pick<Chunk, 'x' | 'y' | 'members'>,
         const random = Math.imul(u ^ Math.imul(v, 40503), 12346453) >>> 8
         // A split, reversed or reshaped harbor crossing carries its deck with it.
         const bridge = u / resolution >= waterCrossing / 1000 - .75 && Math.abs(v / resolution - .19) < 1.94
+        if (!bridge && r > 19.5) continue
         if (bridge) {
           const board = Math.floor((a.d + (b.d - a.d) * f) / 200)
           set(i, j, base, 0x324c49)

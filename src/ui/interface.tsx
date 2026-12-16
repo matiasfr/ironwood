@@ -5,15 +5,15 @@ import { Crest, Icon, type SymbolName } from './icons.tsx'
 import { HobbyRoom } from './room.tsx'
 import { SaveBanner } from './backup.tsx'
 import { Drawer } from './panels.tsx'
-import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, siteLegs, stopDetails } from './working.tsx'
+import { Accounts, Clock, ServiceToggle, TrainTicket, cashDelta, money, rates, fares, joineryRates, lineName, siteLegs, stopDetails } from './working.tsx'
 import { BadgeTray, Decision } from './company.tsx'
-import { engineName, freight, industries, type Site, stopNames } from '../content/freight.ts'
+import { availableWorks, engineName, freight, industries, type PassengerStop, type Site, stopNames } from '../content/freight.ts'
 import type { StationInfo } from '../content/table.ts'
 import { unknownPlace } from '../content/places.ts'
 import { stationState } from '../session/journey.ts'
 import { quantity } from '../sim/ledger.ts'
 import { sightLines, scenic } from '../sim/badges.ts'
-import { processTicks } from '../sim/company.ts'
+import { craftTicks, processTicks } from '../sim/company.ts'
 import { badges, company, rankOf } from '../content/company.ts'
 
 export function Tool({ icon, label, run, text, active, disabled, extra = '' }: {
@@ -40,7 +40,7 @@ function Planning({ game }: { game: Controls }) {
   if (e.route) return <nav class="dock plaque edit-dock" aria-label="Route change">
     <Tool icon="close" label="Cancel route" run={() => e.cancel()}/>
     <span class="length">Route {e.route.choice + 1}
-      <small>{s.routes[e.route.choice]!.edges.includes('wharf') ? 'Copper Quay' : 'Brook bridge'}</small></span>
+      <small>{lineName(s.routes[e.route.choice]!.edges)}</small></span>
     <Tool icon="junction" label="Confirm route" text="Confirm" extra="confirm" run={() => e.confirm()}/>
   </nav>
   if (game.site) {
@@ -95,8 +95,10 @@ function Planning({ game }: { game: Controls }) {
     {(['adjust', 'remove'] as Mode[]).map(mode =>
       <Tool key={mode} icon={mode} label={modeNames[mode]} text={modeNames[mode]} active={e.mode === mode} run={() => e.select(mode)}/>)}
     <i/>
-    <Tool icon="mill" label={s.state.mill ? 'Move sawmill' : 'Place sawmill'} text="Sawmill"
-      extra={s.routes.length && !s.state.mill ? 'next-step' : ''} run={() => game.siteMill()}/>
+    {availableWorks(s.company.era).length > 1
+      ? <Tool icon="works" label="Works" text="Works" run={() => game.works()}/>
+      : <Tool icon="mill" label={s.state.mill ? 'Move sawmill' : 'Place sawmill'} text="Sawmill"
+        extra={s.routes.length && !s.state.mill ? 'next-step' : ''} run={() => game.works()}/>}
     <Tool icon="train" label="Train orders" text="Orders" run={() => game.togglePanel('orders')}/>
     <i/>
     <Tool icon="undo" label="Undo" disabled={!s.canUndo} run={() => game.history('undo')}/>
@@ -110,7 +112,10 @@ function status(game: Controls) {
   if (s.completed) return 'Sunset · Day ' + s.state.day
   if (game.site) {
     if (game.siteError) return game.siteError
-    if (game.industry !== 'mill') return stopNames[game.industry] + ' · ' + freight.sites[game.site].name
+    if (game.industry === 'joinery') {
+      const rates = joineryRates(game.site, s.state.mill)
+      return 'Millwork · Pine Ridge ' + money(rates.pine) + ' · Quay ' + money(rates.quay)
+    }
     const rate = rates(game.site)
     const legs = siteLegs(s, game.site)
     if (legs) {
@@ -134,11 +139,15 @@ function status(game: Controls) {
   if (e.extension && !s.routes.length) return 'Tap the ringed + to extend'
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
-  if (s.routes.length && e.mode === 'build' && e.connection) return e.connection.to === 'landing' ?
-    'Join the brass pins · Quay approach' : 'Join the brass pins · Return bridge'
+  if (s.routes.length && e.mode === 'build' && e.connection) {
+    if (e.connection.to === 'terrace') return 'Join pins · Pavilion'
+    if (e.connection.from === 'pavilion') return 'Join pins · Lake return'
+    return e.connection.to === 'landing' ? 'Join the brass pins · Quay approach' : 'Join the brass pins · Return bridge'
+  }
   if (e.mode === 'build' && s.routes.length) return 'Choose a rail or open ground'
   if (s.routes.length && !s.state.mill) return 'Place a sawmill · ' + money(freight.millPrice)
   if (s.routes.length && s.plan.expanded && !s.issue) {
+    if (s.plan.terrace) return lineName(s.routes[s.choice]!.edges)
     if (game.quayRoute < 0) return 'Brook bridge · Ready'
     return game.servingQuay ? 'Via Copper Quay' : 'Quay connected'
   }
@@ -165,8 +174,9 @@ function PlacePlaque({ game }: { game: Controls }) {
   if (!place) return null
   switch (place.kind) {
     case 'station': return <StationPlaque game={game} info={place.info}/>
-    case 'industry': return <MillPlaque game={game} site={place.site}/>
-    case 'wharf': return <QuayPlaque game={game}/>
+    case 'industry': return place.id === 'joinery' ? <JoineryPlaque game={game} site={place.site}/> : <MillPlaque game={game} site={place.site}/>
+    case 'wharf':
+    case 'pavilion': return <BranchPlaque game={game} id={place.id}/>
     default: unknownPlace(place)
   }
 }
@@ -182,6 +192,9 @@ function StationPlaque({ game, info }: { game: Controls; info: StationInfo }) {
       <button class="station-close" aria-label={'Close ' + info.name + ' plaque'} title="Close"
         onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
     </header>
+    <FareBoard game={game} from={info.stop}/>
+    {info.stop === 'pine' && s.state.joinery &&
+      <p class="tariff">Fine Millwork · {money(joineryRates(s.state.joinery).pine)} per crate</p>}
     <p class="station-state" aria-live="polite"><i class={state.signal} aria-hidden="true"/>{state.text}
       {state.present && <Icon name="train" size={17}/>}</p>
     <div class="station-actions">
@@ -196,33 +209,72 @@ function StationPlaque({ game, info }: { game: Controls; info: StationInfo }) {
   </section>
 }
 
-function QuayPlaque({ game }: { game: Controls }) {
-  const s = game.session, state = stationState('quay', s)
-  const connected = game.quayRoute >= 0, watching = game.watch?.id === 'quay'
+function FareBoard({ game, from }: { game: Controls; from: PassengerStop }) {
+  const tickets = fares(game.session, from)
+  if (!tickets.length) return null
+  return <div class="fare-board tariff" aria-label="Waiting passengers and fares">
+    {tickets.map(ticket => <span key={ticket.to}><Icon name="passengers" size={15}/>{ticket.passengers} to {stopNames[ticket.to]} · {money(ticket.price)}</span>)}
+  </div>
+}
+
+function BranchPlaque({ game, id }: { game: Controls; id: 'quay' | 'pavilion' }) {
+  const s = game.session, state = stationState(id, s), name = stopNames[id]
+  const west = id === 'pavilion', choice = west ? game.pavilionRoute : game.quayRoute
+  const serving = west ? game.servingPavilion : game.servingQuay
+  const ringing = west ? game.world.pavilionRinging : game.world.quayRinging
+  const connected = choice >= 0, watching = game.watch?.id === id
   const rate = s.state.mill && rates(s.state.mill)
   const canEdit = s.planning && !game.site && !game.editor.pending
-  const line = !connected ? 'Rail not connected' : game.servingQuay ? state.text : 'Rail connected · Using Brook bridge'
-  return <section class="station-plaque plaque quay" aria-label={stopNames.quay + ' station'}>
+  const line = !connected ? 'Rail not connected' : !serving ? (west ? 'Rail connected · Using valley line' : 'Rail connected · Using Brook bridge') :
+    west && !s.state.trains.some(t => t.id === 'sovereign') ? 'Commission The Sovereign to carry passengers' : state.text
+  return <section class={'station-plaque plaque branch ' + id} aria-label={name + ' station'}>
     <header>
-      <span class="station-crest"><Icon name="quay" size={21}/></span>
-      <div><h2>{stopNames.quay}</h2><small>{stopDetails(s, 'quay')} · +{money(company.quay.premium)} export premium</small></div>
-      <button class="station-close" aria-label={'Close ' + stopNames.quay + ' plaque'} title="Close"
+      <span class="station-crest"><Icon name={id} size={21}/></span>
+      <div><h2>{name}</h2><small>{stopDetails(s, id)}{!west && ' · +' + money(company.quay.premium) + ' export premium'}</small></div>
+      <button class="station-close" aria-label={'Close ' + name + ' plaque'} title="Close"
         onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
     </header>
-    {rate && <p class="tariff">{money(rate.quay)} per bundle · {money(rate.lumber)} at Pine Ridge</p>}
-    <p class="station-state" aria-live="polite"><i class={game.servingQuay ? state.signal : 'stop'} aria-hidden="true"/>{line}
+    {west ? <FareBoard game={game} from={id}/> : rate && <p class="tariff">{money(rate.quay)} per bundle · {money(rate.lumber)} at Pine Ridge</p>}
+    {!west && s.state.joinery && <p class="tariff">Fine Millwork · {money(joineryRates(s.state.joinery).quay)} per crate</p>}
+    <p class="station-state" aria-live="polite"><i class={serving ? state.signal : 'stop'} aria-hidden="true"/>{line}
       {state.present && <Icon name="train" size={17}/>}</p>
     <div class="station-actions">
-      {canEdit && !game.servingQuay && (connected
-        ? <Tool icon="junction" label="Serve Copper Quay" text="Serve quay" extra="quay-key" run={() => game.chooseRoute(game.quayRoute)}/>
-        : <Tool icon="build" label="Show connection" text="Show connection" extra="quay-key" run={() => game.showConnection()}/>)}
-      {connected && <Tool icon={watching ? 'previous' : 'watch'} label={watching ? 'Previous view' : 'Watch wharf'}
-        text={watching ? 'Previous' : 'Watch wharf'} run={() => game.watchPlatform('quay')}/>}
-      <Tool icon="train" label="Orders at Copper Quay" text="Orders" run={() => game.togglePanel('orders')}/>
-      <Tool icon="bell" label="Ring bell" text={game.world.quayRinging ? 'Bell rung' : 'Bell'}
-        extra={game.world.quayRinging ? 'ringing' : ''} run={() => game.ring('quay')}/>
+      {canEdit && !serving && (connected
+        ? <Tool icon="junction" label={'Serve ' + name} text={west ? 'Serve Pavilion' : 'Serve quay'} extra="quay-key" run={() => game.chooseRoute(choice)}/>
+        : <Tool icon="build" label="Show connection" text="Show connection" extra="quay-key" run={() => game.showConnection(id)}/>)}
+      {connected && <Tool icon={watching ? 'previous' : 'watch'} label={watching ? 'Previous view' : west ? 'Watch platform' : 'Watch wharf'}
+        text={watching ? 'Previous' : west ? 'Watch' : 'Watch wharf'} run={() => game.watchPlatform(id)}/>}
+      <Tool icon={west ? 'coach' : 'train'} label={'Orders at ' + name} text="Orders" run={() => {
+        if (west && s.trains.some(t => t.id === 'sovereign')) game.selectTrain('sovereign')
+        game.togglePanel('orders')
+      }}/>
+      <Tool icon="bell" label="Ring bell" text={ringing ? 'Bell rung' : 'Bell'}
+        extra={ringing ? 'ringing' : ''} run={() => game.ring(id)}/>
     </div>
-    <span class="sr" aria-live="polite">{game.world.quayRinging && 'Copper Quay bell rung'}</span>
+    <span class="sr" aria-live="polite">{ringing && name + ' bell rung'}</span>
+  </section>
+}
+
+function JoineryPlaque({ game, site }: { game: Controls; site: Site }) {
+  const s = game.session, g = s.state.golden!, rate = joineryRates(site, s.state.mill)
+  const busy = g.crafting > 0, pct = Math.round(100 * g.crafting / craftTicks(s.state))
+  const line = busy ? 'Crafting · ' + pct + '%' : g.millwork.length ? 'Ready to load' : 'Awaiting lumber'
+  return <section class="station-plaque plaque joinery" aria-label={stopNames.joinery}>
+    <header>
+      <span class="station-crest"><Icon name="joinery" size={20}/></span>
+      <div><h2>{stopNames.joinery}</h2><small>{freight.sites[site].name}{rate.lumber && ' · Lumber ' + money(rate.lumber) + ' / bundle'}</small></div>
+      <button class="station-close" aria-label="Close Timber Joinery plaque" title="Close"
+        onClick={() => game.dismiss()}><Icon name="close" size={17}/></button>
+    </header>
+    <p class="tariff">Fine Millwork · Pine Ridge {money(rate.pine)} · Quay {money(rate.quay)}</p>
+    <p class="station-state" aria-live="polite"><i class={busy ? 'approach' : 'clear'} aria-hidden="true"/>{line} · {stopDetails(s, 'joinery')}</p>
+    <div class="station-actions">
+      {s.planning && <Tool icon="joinery" label="Move joinery" text="Move" run={() => game.siteIndustry('joinery', site)}/>}
+      <Tool icon="train" label="Orders at Timber Joinery" text={s.planning ? 'Orders' : 'Manifest'}
+        run={() => { if (game.selected.id === 'sovereign') game.selectTrain('chestnut'); game.togglePanel('orders') }}/>
+      <Tool icon="follow" label={'Follow ' + engineName(s.state, game.selected.id)} text="Follow"
+        active={game.view.follow} run={() => game.follow()}/>
+    </div>
   </section>
 }
 
@@ -266,8 +318,9 @@ export function Interface({ game }: { game: Controls }) {
   const warning = (e.preview && !e.preview.ok) || game.siteError
   const active = !s.planning && !s.completed
   const siteStep = s.planning && !game.site && !e.pending && !!s.routes.length && !s.state.mill && e.mode === 'view'
-  const harborAction = s.planning && !!s.plan.expanded && !game.site && !e.pending && !s.issue &&
-    e.mode === 'view' && !e.note && (!game.servingQuay || game.brookRoute >= 0)
+  const branchAction = s.planning && !!s.plan.expanded && !game.site && !e.pending && !s.issue && e.mode === 'view' && !e.note
+  const excursionAction = branchAction && s.plan.terrace && !game.servingPavilion
+  const harborAction = branchAction && !excursionAction && (!game.servingQuay || game.brookRoute >= 0)
   const text = status(game)
   const unlocked = game.flourish?.kind === 'complete'
   return <>
@@ -289,7 +342,7 @@ export function Interface({ game }: { game: Controls }) {
       <Tool icon="settings" label="Settings" run={() => game.togglePanel('settings')}/>
     </nav>
     {active ? <TrainTicket game={game}/> : <div class={'objective' + (warning ? ' warning' : '')}>
-      <Icon name={warning ? 'close' : s.completed ? 'clock' : game.site || siteStep ? 'mill' :
+      <Icon name={warning ? 'close' : s.completed ? 'clock' : game.site ? game.industry : siteStep ? 'mill' :
         e.pending || !s.routes.length ? 'build' : s.issue ? 'stop' : 'check'} size={20}/>
       {siteStep ? <button class="site-step" onClick={() => game.siteMill()}><span role="status" aria-live="polite">{text}</span>
         <Icon name="chevron" size={13}/></button> : <span role="status" aria-live="polite">{text}</span>}
@@ -297,12 +350,15 @@ export function Interface({ game }: { game: Controls }) {
         <Icon name="receipt" size={16}/>Receipt
       </button>}
       {e.start !== undefined && !e.edit && <button onClick={() => e.cancel()} aria-label="Cancel start"><Icon name="close" size={17}/></button>}
+      {excursionAction && (game.pavilionRoute < 0
+        ? <button class="route-choice another" onClick={() => game.showConnection('pavilion')}>Connect Pavilion<Icon name="build" size={17}/></button>
+        : <button class="route-choice another" onClick={() => game.chooseRoute(game.pavilionRoute)}>Serve Pavilion<Icon name="pavilion" size={17}/></button>)}
       {harborAction && (game.servingQuay
         ? <button class="route-choice another" onClick={() => game.chooseRoute(game.brookRoute)}>Use bridge<Icon name="junction" size={17}/></button>
         : game.quayRoute < 0
         ? <button class="route-choice another" onClick={() => game.showConnection()}>Connect quay<Icon name="build" size={17}/></button>
         : <button class="route-choice another" onClick={() => game.chooseRoute(game.quayRoute)}>Serve quay<Icon name="quay" size={17}/></button>)}
-      {!harborAction && !e.note && s.planning && !game.site && !e.pending && s.routes.length > 1 &&
+      {!excursionAction && !harborAction && !(e.mode === 'build' && e.connection) && !e.note && s.planning && !game.site && !e.pending && s.routes.length > 1 &&
         <button class="route-choice" onClick={() => game.chooseRoute((s.choice + 1) % s.routes.length)}>
           Route {s.choice + 1}/{s.routes.length}<Icon name="chevron" size={15}/>
         </button>}

@@ -22,13 +22,16 @@ export function wheels(distance: number, radius = 240, poses = 12) {
 // Centre-to-centre lengths include the drawbars. Keep the inside corners
 // of the 1.02 m wide wagon bodies clear on the tightest admitted curve.
 export const centres = [0, 2350, 4550] as const
-export const centreOffset = (index: number) => centres[index] ?? centres[2] + (index - 2) * 2200
+// The 1.80 m clerestory roofs and the Sovereign's rear buffer need
+// longer links than open wagons on sustained 1.83 m radius curves.
+export const centreOffset = (index: number, coaches = false) => coaches && index
+  ? 2550 + (index - 1) * 2400 : centres[index] ?? centres[2] + (index - 2) * 2200
 // Renderers can keep the output and one axle scratch point per world.
 // Independent callers still receive an owned pose by default.
 export type Pose = { x: number; y: number; z: number; yaw: number; grade: number }
-export function pose(path: Path, distance: number, index: number,
+export function pose(path: Path & { id?: string }, distance: number, index: number,
   out: Pose = { x: 0, y: 0, z: 0, yaw: 0, grade: 0 }, rear = { x: 0, y: 0, z: 0 }) {
-  const centre = distance - centreOffset(index)
+  const centre = distance - centreOffset(index, path.id === 'sovereign')
   const half = index ? 530 : 380
   sample(path, centre + half, out)
   sample(path, centre - half, rear)

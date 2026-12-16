@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeIds, company, eras, type Badge, type EventId, type Pin } from '../src/content/company.ts'
+import { availableBadge, badgeIds, company, eras, type Badge, type EventId, type Pin } from '../src/content/company.ts'
 import { freight } from '../src/content/freight.ts'
 import { Session } from '../src/session/session.ts'
 import { checkCopies, eligible, scenic, validateStrip } from '../src/sim/badges.ts'
@@ -49,9 +49,9 @@ function restore(s: Session) {
 }
 
 describe('Milestone C · working companies', () => {
-  it('publishes both fixed hurdles and forces an opening investment choice on every ordinary plot', () => {
+  it('publishes three fixed hurdles and forces an opening investment choice on every ordinary plot', () => {
     const s = new Session()
-    expect(eras.map(e => [e.name, e.year, e.target])).toEqual([['Pioneer', 1830, 7400], ['Industrial', 1870, 75000]])
+    expect(eras.map(e => [e.name, e.year, e.target])).toEqual([['Pioneer', 1830, 7400], ['Industrial', 1870, 75000], ['Golden Age', 1910, 1250000]])
     expect(s.phase).toBe('event')
     expect(s.commit(gap)).toBeTruthy()
     expect(s.dispatch()).toBe(false)
@@ -68,19 +68,21 @@ describe('Milestone C · working companies', () => {
     expect(s.commit({ kind: 'rebuild', buy: true })).toMatch(/1870/)
   })
 
-  it('matches both six-day companies at 1×, uneven 4× and rewind, including offers, costs and queues', () => {
+  it('matches three nine-day companies at 1×, uneven 4× and rewind, including offers, costs and queues', () => {
     const runs = compareRoutes(1830)
-    expect(runs.map(r => r.result)).toEqual(['victory', 'victory'])
+    expect(runs.map(r => r.result)).toEqual(['victory', 'victory', 'victory'])
     expect(runs.map(r => r.days.filter(d => d.eraDay === 3).map(d => d.growth))).toEqual([
-      ['9086', '280939'], ['42118', '1313952'],
+      ['9086', '280939', '8400201'], ['42118', '1313952', '39457510'], ['42118', '1313952', '994850267'],
     ])
     for (const run of runs) {
-      expect(run.days).toHaveLength(6)
-      expect(run.days.map(d => d.grant)).toEqual([55, 55, 55, 55, 55, 0])
-      expect(new Set(run.days.map(d => d.hash)).size).toBe(6)
+      expect(run.days).toHaveLength(9)
+      expect(run.days.map(d => d.grant)).toEqual([55, 55, 55, 55, 55, 55, 55, 55, 0])
+      expect(new Set(run.days.map(d => d.hash)).size).toBe(9)
+      expect(run.days.map(d => d.slots)).toEqual([3, 3, 3, 4, 4, 4, 5, 5, 5])
     }
-    expect(runs[0]!.days.at(-1)!.event).toEqual({ id: 'roof', count: 4, reward: 0 })
-    expect(runs[1]!.days.at(-1)!.event).toEqual({ id: 'steamship', count: 8, reward: 520 })
+    expect(runs[0]!.days[5]!.event).toEqual({ id: 'roof', count: 4, reward: 0 })
+    expect(runs[1]!.days[5]!.event).toEqual({ id: 'steamship', count: 8, reward: 520 })
+    expect(runs[2]!.days[8]!.event).toEqual({ id: 'regatta', count: 8, reward: 850 })
     const replay = campaign(1830, true, 4, true)
     const s = Session.recover(replay.snapshot)
     expect(s.resultHash).toBe(replay.finalHash)
@@ -375,11 +377,11 @@ describe('The enamel strip and catalogue', () => {
     expect(a.draft()).toBe(true)
   })
 
-  it('exercises each first-party effect on actual movement and profitable consignments', () => {
+  it('exercises each Pioneer and Industrial effect on actual movement and profitable consignments', () => {
     const reference = open()
     closeDay(reference, 1)
     const seen = new Set<Badge>()
-    for (const id of badgeIds) {
+    for (const id of badgeIds.filter(id => availableBadge(id, 1))) {
       // Isolate a particular draft outcome; physics and all costs still run.
       const s = id === 'history' ? industrial() : id === 'scenic' ? scenicDay() : open('fair', id === 'junction')
       s.company.badges = id === 'master' ? bronze('full', id) : bronze(id)
@@ -504,15 +506,16 @@ describe('One rescue, before any ordinary reward', () => {
     expect(empty.paper!.engines).toHaveLength(1)
   })
 
-  it('can save Industrial on the seventh and final dispatch with no extra contract or grant', () => {
+  it('can save Industrial on dispatch seven and open Golden Age without another rescue', () => {
     const result = campaign(52, false, 4, true)
-    expect(result.result).toBe('victory')
-    expect(result.days).toHaveLength(7)
+    expect(result.result).toBe('defeat')
+    expect(result.days).toHaveLength(10)
+    expect(result.days[7]!.era).toBe(2)
     const sixth = result.days[5]!, extra = result.days[6]!
     expect(sixth).toMatchObject({ growth: '65941', grant: 0, event: { id: 'roof', reward: 0 } })
     // Seed 52 crossed 500 m on day six. Iron Distance saves $10 on the
     // rescue and the ten discounts add 198 valuation across the multipliers.
-    expect(extra).toMatchObject({ growth: '114676', net: 1112, grant: 0, rescue: true })
+    expect(extra).toMatchObject({ growth: '114676', net: 1112, grant: 55, rescue: true })
     expect(extra.event).toBeUndefined()
     expect(extra.cash).toBe(sixth.cash - company.rescueCost + extra.net)
     expect(campaign(52, false, 1).finalHash).toBe(result.finalHash)

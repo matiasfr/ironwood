@@ -5,6 +5,7 @@ import { readStack, localPoint } from '../src/render/stack.ts'
 import { engine } from '../src/render/engine.ts'
 import { leafWidth, table } from '../src/content/table.ts'
 import { wheels } from '../src/sim/motion.ts'
+import { dSoundMeta } from '../src/render/sound.ts'
 import { score } from '../src/render/cues.ts'
 import emblems from '../art/icons/provenance.json'
 import packed from '../assets/baked/engine.json'
@@ -57,6 +58,31 @@ describe('The baked stacks can ship without authoring tools', () => {
       const dbfs = 20 * Math.log10(peak / 32768)
       expect(dbfs, name + ' peak dBFS').toBeGreaterThan(-3.1)
       expect(dbfs, name + ' peak dBFS').toBeLessThan(-0.9)
+    }
+  })
+
+  it('locks the eight native Golden Age masters, gains and PCM lengths', () => {
+    const masters = [
+      ['whistle-era3', 0.22, 28665, '81cc3fe280c9fec09f3fed3f9ab4913cb266801c13bca83a03b6a5460dbe99dd'],
+      ['passenger-bell', 0.36, 14553, '95262fdeddc5c09d22a08fce90776b2d6e3c8a662a9055f78c93d092a013e0e8'],
+      ['joinery-craft', 0.28, 9702, 'd422d0ad4815a2c71add996b3bd4044a92b0f700913779575e2a8a5886363b21'],
+      ['trait-earned', 0.18, 18522, 'e7f10d69d5ef5f0b2f91037052603d3abb340ec2d295254f7c1ae9373b15c765'],
+      ['save-stamp', 0.30, 4410, 'b090ef6ede3096b1eb76ca08bf7216add97e5e8ed62380b5c832569e97670f93'],
+      ['hobby-open', 0.16, 10143, '225bfe6cfe0bc46cc2c9cf8f5df0cb1671ebb49fee43501cf5185e38ba550782'],
+      ['company-seal', 0.42, 17640, 'a673fe899791b5cdf665ccdc81414cc2a9c109f88403dee02b04d6f4479974cd'],
+      ['badge-chime-4', 0.24, 12348, 'b4bdaed4576e66fd0840e953235a10e40117e9c0f7174dd0ccc092d0fd97e7af'],
+    ] as const
+    expect(Object.keys(dSoundMeta)).toHaveLength(masters.length)
+    for (const [name, gain, samples, hash] of masters) {
+      const bytes = readFileSync(new URL('../assets/sound/d/' + name + '.wav', import.meta.url))
+      expect(createHash('sha256').update(bytes).digest('hex'), name).toBe(hash)
+      expect(dSoundMeta[name].gain).toBe(gain)
+      expect([bytes.readUInt16LE(20), bytes.readUInt16LE(22), bytes.readUInt32LE(24),
+        bytes.readUInt16LE(34), bytes.readUInt32LE(40)]).toEqual([1, 1, 22050, 16, samples * 2])
+      let peak = 0
+      for (let i = 44; i < bytes.length; i += 2) peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)))
+      expect(20 * Math.log10(peak / 32768)).toBeGreaterThan(-1.8)
+      expect(20 * Math.log10(peak / 32768)).toBeLessThan(-1.2)
     }
   })
 
@@ -167,6 +193,9 @@ describe('The baked stacks can ship without authoring tools', () => {
     }
     expect(provenance.pages['golden.png']).toBe('ed37471e8191c52a49026648e2cac216f3bf9ea114aa51c91570b00231377f7f')
     expect(digest(read('assets/baked/golden.json'))).toBe('abea4804beba8f0a06c6dab8d8a3958c9fbad41e03ca5cb05603d7c4a5f6c22a')
+    expect(provenance.pages['terrain.png']).toBe('7aa2ed4f6f5f1d1983cb2ba2246665fb90ce1817ae7eec1253c1f50e5572a7af')
+    expect(digest(read('assets/baked/terrain.json'))).toBe('f8508bfd3ead8f39ca0aa42ed2c8905297556434e5206d396ebb61ddf38e8016')
+    expect(digest(read('art/icons/provenance.json'))).toBe('444253de8456ac7614ab87bccbc5f7ee6697da9db27b4c486068c8e0e67b0f83')
     expect(golden.size[0]! * golden.size[1]! * 4).toBe(4366336)
     expect(golden.vehicle).toEqual(stockSpec.sovereign)
     expect(golden.coach).toEqual(stockSpec.coach)
@@ -192,6 +221,9 @@ describe('The baked stacks can ship without authoring tools', () => {
         .replaceAll('\r\n', '\n').replace(/\n\s*\|/g, ' |').replace('"monarch.glb"', '"${monarch:file}"')
       expect(createHash('sha256').update(source).digest('hex'), file).toBe(provenance.sources[id])
     }
+    expect(terrain.models.terrace.layers).toHaveLength(5)
+    expect(terrain.models.terrace.pivot).toEqual(terrain.models.leaf.pivot)
+    expect(terrain.models.terrace.width * terrain.models.terrace.pitch * 1000).toBe(leafWidth)
     expect(terrain.models.leaf.pitch).toEqual(terrain.models.meadow.pitch)
     expect(terrain.models.leaf.layers).toHaveLength(5)
     const { width, height, pitch, pivot } = terrain.models.leaf

@@ -46,7 +46,7 @@ describe('D18, D20, D22, D45 • freight ledger', () => {
     expect(final.completion).toBeGreaterThan(0)
     expect(settle(ledger, 6, 'chestnut', merged[0]!, 'pine', 'meadow')).toBeUndefined()
     expect(ledger.entries).toHaveLength(2)
-    expect(totals(ledger.entries).units).toEqual({ logs: 2, lumber: 1 })
+    expect(totals(ledger.entries).units).toEqual({ logs: 2, lumber: 1, millwork: 0, passengers: 0 })
   })
   it('proves the measured bottleneck and upgrade on identical land, track, weather and rates', () => {
     const a = replay(1830, baseline), b = replay(1830, improved)
@@ -91,7 +91,7 @@ describe('D18, D20, D22, D45 • freight ledger', () => {
       while (!game.completed) game.advance(250)
       game.accept()
     }
-    expect(game.paper!.units).toEqual({ logs: 2, lumber: 4 })
+    expect(game.paper!.units).toEqual({ logs: 2, lumber: 4, millwork: 0, passengers: 0 })
     expect(game.paper!.observation).toMatch(/shortened .* by 3.4 m.*brought 2 logs to Orchard Bank/)
   })
   it('charges empty mileage, settles each stage once, and balances all entries at sunset', () => {

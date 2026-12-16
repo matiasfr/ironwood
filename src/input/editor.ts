@@ -1,7 +1,7 @@
 import { type Point, dist2, mmLength, point, quantize, sub, unit, dot, clamp } from '../sim/geometry.ts'
 import {
   anchor, type Edge, type Edit, type Target, gap,
-  incident, location, section, minLength, propose, quayLinks, type Plan,
+  incident, location, section, minLength, propose, pavilionLinks, quayLinks, type Plan,
 } from '../sim/network.ts'
 import { quayApproach, type Revision } from '../sim/planning.ts'
 import { type Drawing, drawTrack, targetKey } from '../sim/routing.ts'
@@ -19,10 +19,13 @@ export function marker(view: View, p: Point & { z?: number }, out?: { x: number;
 
 // Show one buildable pair at a time. An existing turnout is a valid end
 // of a new line as well. Manual branches and other loose ends stay usable.
-function suggestedLink(plan: Plan) {
+type Branch = 'quay' | 'pavilion'
+function suggestedLink(plan: Plan, branch?: Branch) {
   if (!plan.expanded) return
-  return quayLinks.find(link => {
-    const first = link.from === 'bend'
+  const links = !plan.terrace || branch === 'quay' ? quayLinks :
+    branch === 'pavilion' ? pavilionLinks : [...pavilionLinks, ...quayLinks]
+  return links.find(link => {
+    const first = link.from === 'bend' || link.from === 'hill'
     return incident(plan, first ? link.to : link.from).length === 1 &&
       incident(plan, first ? link.from : link.to).length < 3
   })
@@ -36,7 +39,7 @@ function ends(plan: Plan, link?: Guide): Pin[] {
   const start = typeof link.from === 'string' ? anchor(plan, link.from) :
     { ...location(plan, link.from)!, id: 'shore-cut', target: link.from }
   return [start, anchor(plan, link.to), ...loose.filter(n =>
-    n.id !== 'landing' && n.id !== 'quay' && n.id !== link.from && n.id !== link.to)]
+    !['landing', 'quay', 'terrace', 'pavilion'].includes(n.id) && n.id !== link.from && n.id !== link.to)]
 }
 
 export function nearestEdges(view: View, plan: Plan, screen: Point, radius = 16) {
@@ -110,12 +113,19 @@ export class Editor {
 
   get plan() { return this.session.plan }
   get curve() { return this.preview?.edge }
+  private branch?: Branch
+  guideTo(branch: Branch) {
+    this.guidedRevision = undefined
+    this.branch = branch
+    this.select('build')
+  }
+
   private guidedRevision?: Revision
   private guide?: Guide
   get connection() {
     if (this.guidedRevision !== this.session.revision) {
       this.guidedRevision = this.session.revision
-      const pair = suggestedLink(this.plan)
+      const pair = suggestedLink(this.plan, this.branch)
       const link = pair?.from === 'bend' ? quayApproach(this.guidedRevision) : pair
       const edge = link && propose(this.plan, link).edge
       this.guide = link && edge ? { from: link.from, to: link.to,
@@ -355,11 +365,23 @@ export class Editor {
       // same continuation. A completed connection has no new loose end.
       if (typeof edit.to === 'object' && 'x' in edit.to) this.extension = edge.b
       else if (typeof edit.from === 'object' && 'x' in edit.from) this.extension = edge.a
-      else if (this.connection && [edit.from, edit.to].some(id => id === 'quay' || id === 'landing')) {
-        // After building one wharf arm, offer the other in either
-        // direction. The guide can be left just like a free end.
-        this.mode = 'build'
-        this.extension = this.connection.from === 'quay' ? 'quay' : 'landing'
+      else {
+        // Finish the same destination first, even if the other leaf
+        // also has unconnected pins or the first arm was drawn backwards.
+        const ends = [edit.from, edit.to]
+        const branch = ends.includes('quay') || ends.includes('landing') ? 'quay' :
+          ends.includes('pavilion') || ends.includes('terrace') ? 'pavilion' : undefined
+        if (branch) {
+          this.branch = branch
+          this.guidedRevision = undefined
+          const next = this.connection
+          if (next) {
+            this.mode = 'build'
+            this.extension = next.from === 'quay' || next.from === 'pavilion' ? next.from : next.to
+          } else {
+            this.branch = this.guidedRevision = undefined
+          }
+        }
       }
     }
     this.update()
@@ -389,6 +411,10 @@ export class Editor {
 
   describe(id: string) {
     if (this.plan.expanded) {
+      if (id === 'terrace') return 'Grand Pavilion east pin'
+      if (id === 'pavilion') return 'Grand Pavilion west pin'
+      if (id === 'hill') return 'Hollow Hill turnout'
+      if (id === 'wood') return 'Footbridge turnout'
       if (id === 'shore-cut') return 'Lakeside turnout'
       if (id === 'bend') return 'Meadow turnout'
       if (id === 'landing') return 'Copper Quay west pin'

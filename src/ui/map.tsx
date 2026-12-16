@@ -34,7 +34,7 @@ function measureOverlay(layer: HTMLElement, view: Controls['view']) {
   layer.hidden = false
   for (const el of items) if (el.hidden) el.hidden = false
   const boxes = new Map(Array.from(items, el => [el, el.getBoundingClientRect()] as const))
-  const occupied = Array.from(layer.parentElement!.querySelectorAll(':scope > :is(.plaque, .objective, .badge-tray)'),
+  const occupied = Array.from(layer.parentElement!.querySelectorAll(':scope > :is(.plaque, .objective, .badge-tray), .badge-tray .fired'),
     el => el.getBoundingClientRect()).filter(r => r.width && r.height)
   const fixed = occupied.length
   function mark(el: HTMLElement, p?: Point, optional = false) {
@@ -52,6 +52,24 @@ function measureOverlay(layer: HTMLElement, view: Controls['view']) {
     reset() { occupied.length = fixed },
     mark,
     label(el: HTMLElement, p?: Point) { mark(el, p, true) },
+    // A five-slot strip can cover the cash notice on a close phone view.
+    // Prefer the nearest unobstructed position beside the receiving yard.
+    notice(el: HTMLElement, p: Point) {
+      const box = boxes.get(el)!
+      const candidates = [p]
+      const dx = box.width / 2 + 6, dy = box.height / 2 + 6
+      for (const r of occupied) {
+        if (p.x + dx < r.left || p.x - dx > r.right || p.y + dy < r.top || p.y - dy > r.bottom) continue
+        candidates.push({ x: r.right + dx, y: p.y }, { x: r.left - dx, y: p.y },
+          { x: p.x, y: r.top - dy }, { x: p.x, y: r.bottom + dy })
+      }
+      candidates.sort((a, b) => dist2(a, p) - dist2(b, p))
+      for (const q of candidates) {
+        if (dist2(q, p) > 155 ** 2) break
+        mark(el, q, true)
+        if (!el.hidden) return q
+      }
+    },
   }
 }
 
@@ -59,7 +77,7 @@ function drawPath(path: SVGPathElement, d: string) {
   if (path.getAttribute('d') !== d) path.setAttribute('d', d)
 }
 
-const placeIcons = { station: 'station', industry: 'mill', wharf: 'quay' } satisfies Record<PlaceSpec['kind'], SymbolName>
+const placeIcons = { station: 'station', industry: 'mill', wharf: 'quay', pavilion: 'pavilion' } satisfies Record<PlaceSpec['kind'], SymbolName>
 
 function PlaceNameplate({ game, destination, hailDelay }: {
   game: Controls; destination: ActivePlace; hailDelay: number
@@ -72,7 +90,7 @@ function PlaceNameplate({ game, destination, hailDelay }: {
     (kind === 'station' && game.flourish?.kind === 'complete' ? ' hail' : '')
   return <button type="button" class={classes} data-place={id} data-kind={kind} title={title}
     aria-label={visit} onClick={() => game.openPlace(id, 'nameplate')} style={{ '--hail': hailDelay.toFixed(2) + 's' }}>
-    <span><Icon name={placeIcons[kind]} size={15}/>{name}</span>
+    <span><Icon name={kind === 'industry' ? destination.id : placeIcons[kind]} size={15}/>{name}</span>
   </button>
 }
 
@@ -93,7 +111,7 @@ export function MapLayer({ game }: { game: Controls }) {
     for (let i = entries.length - 1; i >= 0; i--) {
       const payment = entries[i]!
       if (s.ticks - payment.tick > Math.max(23, s.speed * 14)) break
-      if (payment.kind === 'freight' && !payments.some(p => p.to === payment.to)) payments.push(payment)
+      if ((payment.kind === 'freight' || payment.kind === 'fare') && !payments.some(p => p.to === payment.to)) payments.push(payment)
     }
   }
   // Quote the after-cost valuation from the same trace as the receipt.
@@ -174,7 +192,7 @@ export function MapLayer({ game }: { game: Controls }) {
       const overview = game.world.overview
       seen = 0
       track(v.width); track(v.height); track(v.x); track(v.y); track(v.zoom); track(v.scale); track(v.yaw); track(v.follow)
-      track(overview); track(game.world.quayVisible); track(moving.x); track(moving.y); track(moving.yaw)
+      track(overview); track(game.world.quayVisible); track(game.world.pavilionVisible); track(moving.x); track(moving.y); track(moving.yaw)
       for (const t of s.trains) { track(engines[t.id]?.x); track(engines[t.id]?.y) }
       track(ed.hover)
       track(ed.hoverDrawing)
@@ -183,10 +201,10 @@ export function MapLayer({ game }: { game: Controls }) {
       for (let i = 0; i < pins.length; ++i) marker(v, pins[i]!, pinPositions[i]!)
       for (let i = 0; i < handles.length; ++i) marker(v, handles[i]!.at, handlePositions[i]!)
       const train = v.project(moving.x, moving.y, 0.92, trainPoint)
-      const showPins = !guide || game.world.quayVisible
+      const showPins = !guide || (guide.from === 'pavilion' || guide.to === 'terrace' ? game.world.pavilionVisible : game.world.quayVisible)
       layout.reset()
       ends.forEach((el, i) => layout.mark(el, showPins ? pinPositions[i] : undefined))
-      switches.forEach((el, i) => layout.mark(el, marker(v, junctions[i]!, screen)))
+      switches.forEach((el, i) => layout.mark(el, game.wideTerrace ? undefined : marker(v, junctions[i]!, screen)))
       knobs.forEach((el, i) => layout.mark(el, handlePositions[i]))
       layout.mark(cursor, ed.cursor ? marker(v, ed.cursor, screen) : undefined)
       const compact = v.height <= 550 || v.width < 1000
@@ -203,8 +221,9 @@ export function MapLayer({ game }: { game: Controls }) {
         const [x, y, z] = paymentAnchors[payment.to](s.state)
         const p = v.project(x, y, z)
         const show = roomFor(p, payment.hits?.length ? 88 : 48)
-        if (show) notices.push(p)
-        layout.mark(el, show ? p : undefined)
+        if (!show) return layout.mark(el)
+        const at = layout.notice(el, p)
+        if (at) notices.push(at)
       })
       waitEls.forEach((el, i) => {
         const train = waiting[i]!, p = engines[train.id]
@@ -260,7 +279,7 @@ export function MapLayer({ game }: { game: Controls }) {
           case 'industry': {
             const { building, roof } = destination.info
             v.project(building.x / 1000, building.y / 1000, roof / 1000, screen)
-            p.y -= 16
+            p.y -= v.terrace && v.zoom < .8 ? 20 : 16
             // The northern plot sits behind the hill, beside the ticket.
             if (p.y > 0 && p.x > (compact ? 244 : 375)) p.y = Math.max(compact ? 79 : 107, p.y)
             const collides = s.trains.some(t => {
@@ -269,16 +288,19 @@ export function MapLayer({ game }: { game: Controls }) {
               const tp = v.project(eng.x, eng.y, .92, enginePoint)
               return Math.abs(tp.x - p.x) < 96 && Math.abs(tp.y - p.y) < 56
             })
-            if (ed.pending || !roomFor(p, 80) || junctions.some(j => dist2(marker(v, j, projected), p) < 74 ** 2) ||
-              (!chosen && (collides || v.zoom >= 2.4 || s.trains.some(t => t.at === 'mill' && t.activity !== 'moving')))) return place(el)
+            if (ed.pending || !roomFor(p, 80) || !v.terrace && junctions.some(j => dist2(marker(v, j, projected), p) < 74 ** 2) ||
+              (!chosen && (collides || v.zoom >= 2.4 || s.trains.some(t => t.at === destination.id && t.activity !== 'moving')))) return place(el)
             break
           }
+          case 'pavilion':
           case 'wharf': {
-            if (chosen || ed.pending || !game.world.quayVisible || payments.some(d => compact || d.to === destination.id)) return place(el)
+            const visible = destination.id === 'quay' ? game.world.quayVisible : game.world.pavilionVisible
+            if (chosen || ed.pending || !visible || payments.some(d => compact || d.to === destination.id)) return place(el)
             const { platform, roof } = destination.info
             v.project(platform.x / 1000, platform.y / 1000 + .3, roof / 1000 + .06, screen)
             p.y -= compact ? 7 : 14
-            if (compact && p.x < 296 && p.y > 64) p.y = Math.max(p.y, 139)
+            if (destination.id === 'pavilion' && game.wideTerrace) p.x -= 15
+            if (compact && p.x < 296 && p.y > 64 && !game.wideTerrace) p.y = Math.max(p.y, 139)
             if (!roomFor(p, 75)) return place(el)
             break
           }

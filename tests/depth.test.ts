@@ -163,7 +163,10 @@ describe('Three enamel ranks', () => {
     const master = pin('master', 3), scenic = pin('scenic', 3), full = pin('full', 2), distance = pin('distance')
     const opt = { full: true, sights: 3 }
     const sale = payment([scenic, master, full, distance], opt)
-    expect(sale.hits).toHaveLength(maxTriggers)
+    expect(sale.hits).toHaveLength(5)
+    const five = payment([scenic, master, full, distance, pin('contract')], opt)
+    expect(five.hits).toHaveLength(maxTriggers)
+    expect(five.hits.map(h => h.slot)).toEqual([0, 1, 1, 2, 3, 4])
     expect(sale.hits.map(h => h.slot)).toEqual([0, 1, 1, 2, 3])
     expect(sale.hits.map(h => h.factor)).toEqual([20, 21, 4, 3, 3])
     expect(sale.hits.filter(h => h.repeat).map(h => h.repeat)).toEqual(['scenic', 'full'])
@@ -367,7 +370,7 @@ describe('Morning decisions and the eastern leaf', () => {
     // This company spent its rescue in Pioneer. Its first Industrial
     // morning starts in the middle of unloading at Brook Meadow.
     const result = campaign(21, true)
-    expect(result.days.filter(d => d.era).map(d => d.exports)).toEqual([4, 8, 4])
+    expect(result.days.filter(d => d.era === 1).map(d => d.exports)).toEqual([4, 8, 4])
     const { snapshot } = result
     const index = snapshot.edits.findIndex(cmd => cmd.kind === 'build' && cmd.to === 'landing')
     const s = Session.recover({ ...snapshot, edits: snapshot.edits.slice(0, index), phase: 'planning', tick: 0 })
@@ -449,9 +452,9 @@ describe('Morning decisions and the eastern leaf', () => {
   it('scores a player-built Steamship route and changes the winning topology when Scenic is ranked', () => {
     const result = campaign(1830, true, 4, true)
     expect(result.branch).toBe(415)
-    expect(result.days.slice(3).map(d => d.exports)).toEqual([4, 4, 8])
-    expect(result.days.at(-1)!.event).toEqual({ id: 'steamship', count: 8, reward: 520 })
-    expect(result.days.at(-1)!.badges.map(p => p.rank)).toEqual([2, 3, 2, 1])
+    expect(result.days.slice(3, 6).map(d => d.exports)).toEqual([4, 4, 8])
+    expect(result.days[5]!.event).toEqual({ id: 'steamship', count: 8, reward: 520 })
+    expect(result.days[5]!.badges.map(p => p.rank)).toEqual([2, 3, 2, 1])
     for (const rank of [undefined, 2] as const) {
       const scores = [0, company.scenicBend].map(bend => {
         const s = opening()

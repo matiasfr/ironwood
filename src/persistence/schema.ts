@@ -4,6 +4,7 @@ import { charterSchema } from '../content/companies.ts'
 import { engineIds, freight, industryIds, rulesHash, rulesVersion, siteIds, stopIds } from '../content/freight.ts'
 import { buildId } from '../content/table.ts'
 import { Session, type Snapshot } from '../session/session.ts'
+import { targetMet } from '../sim/company.ts'
 import { fingerprint } from '../sim/seed.ts'
 import type { Railway } from '../sim/day.ts'
 import type { Receipt } from '../sim/receipt.ts'
@@ -24,7 +25,8 @@ const command = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('remove'), id: rail }),
   z.strictObject({ kind: z.literal('mill'), site: z.enum(siteIds) }),
   z.strictObject({ kind: z.literal('industry'), industry: z.enum(industryIds), site: z.enum(siteIds) }),
-  z.strictObject({ kind: z.literal(['engine', 'wagon', 'rebuild']), buy: z.boolean() }),
+  z.strictObject({ kind: z.literal('sellWorks'), industry: z.enum(industryIds) }),
+  z.strictObject({ kind: z.literal(['engine', 'wagon', 'rebuild', 'sovereign', 'coach']), buy: z.boolean() }),
   z.strictObject({ kind: z.literal('order'), engine: z.enum(engineIds), stops: z.array(z.enum(stopIds)).max(stopIds.length) }),
   z.strictObject({ kind: z.literal('route'), choice: index }),
   z.strictObject({ kind: z.literal('hire'), item: z.enum(hireIds), buy: z.boolean() }),
@@ -124,6 +126,56 @@ export function exportJSON(save: Save) {
   return bounded(JSON.stringify(seal(save)))
 }
 
+// Rules 4 used the same commands and economy up to Industrial close.
+// Accept only that exact release, re-run its journal and compare every
+// stored state field. Never reinterpret an unknown pack or a Sandbox day
+// beyond the former end of the campaign.
+const d1 = { build: 'ironwood-d1/0.4.0', rules: 4, contentHash: 'a1e00c79' }
+function previousReceipt(paper: Receipt) {
+  const { fares: _fares, ...old } = paper
+  const { millwork: _m, passengers: _p, ...units } = old.units
+  const { millwork: _orders, ...freight } = old.freight
+  const { sovereign: _express, ...earned } = old.earned
+  const engines = old.engines.map(({ millwork: _crates, passengers: _tickets, ...engine }) =>
+    old.era === 1 ? { ...engine, earned: engine.earned.filter(trait => trait !== 'veteran') } : engine)
+  return { ...old, units, freight, earned, engines }
+}
+
+function upgradeD1(raw: Record<string, unknown>, durableCursor?: Cursor): Restored {
+  const campaign = object.parse(raw.campaign), journal = object.parse(campaign.journal)
+  if (journal.content !== d1.contentHash) throw new IncompatibleSave()
+  const data = envelope.parse({ ...raw, ...metadata, campaign: { ...campaign, journal: { ...journal, content: rulesHash } } })
+  const { runId, journal: commands } = data.campaign
+  const { edits } = commands
+  if (edits.some(e => e.kind === 'sovereign' || e.kind === 'coach' || e.kind === 'sellWorks' ||
+    e.kind === 'industry' && e.industry !== 'mill') || edits.filter(e => e.kind === 'newspaper').length > 1 ||
+    commands.difficulty === 'sandbox' && edits.filter(e => e.kind === 'accept').length >= 6) throw new IncompatibleSave()
+  if (commands.phase === 'victory') {
+    // Check the old closing balance (contract, no new grant), then accept
+    // once under rules 5. Preserve the six-day keepsake until the new close.
+    if (durableCursor || edits.at(-1)?.kind !== 'accept' || commands.tick !== 0 || commands.speed !== 1) throw new IncompatibleSave()
+    const s = Session.recover({ ...commands, edits: edits.slice(0, -1), phase: 'receipt', tick: freight.dayTicks })
+    if (s.company.era !== 1 || s.company.day !== s.era.days || !targetMet(s.state) || s.sandbox) throw new IncompatibleSave()
+    const old = structuredClone(s.state), rewinds = s.rewinds
+    old.cash += s.paper!.event?.reward ?? 0
+    if (!s.accept()) throw new IncompatibleSave()
+    const expected = capture(s, runId, data.profile)
+    const closed = { ...expected.campaign, journal: { ...expected.campaign.journal, phase: 'victory' },
+      state: old, rewinds }
+    if (JSON.stringify(data.campaign) !== JSON.stringify(closed) || Object.keys(data.recovery).length) throw new IncompatibleSave()
+    return { runId, profile: data.profile, session: s }
+  }
+  if (commands.phase === 'receipt') {
+    const s = Session.recover(commands)
+    if (JSON.stringify(data.recovery.pending) !== JSON.stringify(previousReceipt(s.paper!))) throw new IncompatibleSave()
+    data.recovery.pending = s.paper!
+  }
+  const save = { campaign: data.campaign as Campaign, profile: data.profile, recovery: data.recovery as Recovery }
+  const restored = restore(seal(save), durableCursor)
+  if (restored.session.company.era > 1) throw new IncompatibleSave()
+  return restored
+}
+
 // Read into a new session before letting an import touch the live game.
 // Only typed commands drive replay. Derived railway/receipt objects must
 // match it byte for byte and never get assigned to the simulation.
@@ -131,6 +183,10 @@ export function restore(raw: unknown, durableCursor?: Cursor): Restored {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid Ironwood backup.')
   const { checksum, ...body } = raw as Record<string, unknown>
   if (fingerprint(body) !== checksum) throw new Error('The backup checksum does not match.')
+  if (body.schema === metadata.schema && body.build === d1.build && body.rules === d1.rules && body.contentHash === d1.contentHash) {
+    try { return upgradeD1(raw as Record<string, unknown>, durableCursor) }
+    catch { throw new IncompatibleSave() }
+  }
   if (body.schema !== metadata.schema || body.rules !== rulesVersion ||
     body.contentHash !== rulesHash || body.build !== buildId) throw new IncompatibleSave()
   const parsed = envelope.safeParse(raw)

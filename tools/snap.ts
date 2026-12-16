@@ -7,6 +7,7 @@
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
 import { centre, chooseClassic, controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
+import { commissionExpress, goldenPicks } from '../tests/e2e/golden.ts'
 import { eastReturn, enlarge, lakeEnds, projection } from '../tests/e2e/drawing.ts'
 import { auditNameplates } from '../tests/visual/nameplates.ts'
 import { auditDrawing } from '../tests/visual/drawing.ts'
@@ -86,7 +87,9 @@ async function findPlace(page: Page, name: string, touch: boolean) {
   await tapOrClick(page.getByRole('button', { name: 'Find on map', exact: true }), touch)
   const dialog = page.getByRole('dialog', { name: 'Find on map' })
   await dialog.waitFor({ state: 'visible' })
-  await tapOrClick(dialog.getByRole('button', { name: new RegExp(`^${name}`) }), touch)
+  const matches = dialog.getByRole('button', { name: new RegExp('^' + name) })
+  const visit = Object.entries(stopNames).find(([, label]) => label === name)
+  await tapOrClick(visit ? matches.and(dialog.locator('[data-visit="' + visit[0] + '"]')) : matches, touch)
   await dialog.waitFor({ state: 'hidden' })
   await page.waitForTimeout(180)
 }
@@ -162,7 +165,11 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
 // tick hold and extra ticks per frame. All planning goes through real buttons.
 const story = ['event', 'rewind', 'draft', 'scenic', 'rank-up', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
   'unfolding', 'expanded', 'engine-traits-130', 'quay-open', 'quay-bell', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
-  'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike', 'victory',
+  'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike',
+  'gazette-130', 'golden-event-130', 'terrace-130', 'pavilion-130', 'pavilion-bell-130', 'pavilion-pins-130', 'pavilion-return-130',
+  'works-130', 'joinery-plot-130', 'express-shop-130', 'five-slots-130', 'express-orders-130',
+  'express-130', 'boarding-130', 'manifest-130', 'fares-130', 'joinery-130', 'millwork-130', 'crates-130',
+  'fifth-strike-130', 'golden-receipt-130', 'victory',
   'ledger-130', 'hobby-room-130', 'cabinet-130', 'save-export-130', 'company-select-130', 'restart', 'rescue', 'defeat']
 function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
   const touch = screen !== 'desktop'
@@ -313,12 +320,91 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     if (await snap('gold-strike')) return
     await hold(880)
     await choose('Accept day')
+    if (await snap('gazette-130')) return
+    await choose('Open the western terrace')
+    if (await snap('golden-event-130')) return
+    await choose('Choose Willowmere regatta')
+    await choose('Take Master Joiner')
+    await choose('Rank up Master Joiner to II')
+    await button('Works').waitFor()
+    const board = controls(page)
+    await board.press('KeyH')
+    await page.waitForTimeout(1250)
+    if (await snap('terrace-130')) return
+    await findPlace(page, 'Grand Pavilion', touch)
+    if (await snap('pavilion-130')) return
+    await choose('Mute')
+    await choose('Ring bell')
+    if (await snap('pavilion-bell-130')) return
+    await choose('Unmute')
+    await choose('Show connection')
+    if (await snap('pavilion-pins-130')) return
+    await board.join(touch)
+    if (await snap('pavilion-return-130')) return
+    await board.join(touch)
+    await choose('Serve Pavilion')
+    await choose('Works')
+    if (await snap('works-130')) return
+    await choose('Place joinery')
+    if (await snap('joinery-plot-130')) return
+    await choose('Confirm joinery')
+    await choose('Equipment catalogue')
+    if (await snap('express-shop-130')) return
+    await choose('Close panel')
+    await commissionExpress(page, touch)
+    await board.press('KeyH')
+    if (await snap('five-slots-130')) return
+    await choose('Train orders')
+    await choose('The Sovereign')
+    if (await snap('express-orders-130')) return
+    await choose('Done')
+    await findPlace(page, 'Grand Pavilion', touch)
+    await choose('Watch platform')
+    await page.waitForTimeout(600)
+    await dispatch(718)
+    if (await snap('express-130')) return
+    await board.until(732)
+    if (await snap('boarding-130')) return
+    await board.until(741)
+    await choose('Orders at Grand Pavilion')
+    if (await snap('manifest-130')) return
+    await choose('Back to table')
+    await board.sunset(touch)
+    if (await snap('fares-130')) return
+    await choose('Plan day 8')
+    await goldenPicks(page, 8, touch)
+    await board.press('KeyH')
+    await findPlace(page, 'Timber Joinery', touch)
+    await dispatch(569)
+    if (await snap('joinery-130')) return
+    await choose('Close Timber Joinery plaque')
+    await choose('1×')
+    await board.until(632)
+    if (await snap('millwork-130')) return
+    await board.sunset(touch)
+    if (await snap('crates-130')) return
+    await choose('Plan day 9')
+    await goldenPicks(page, 9, touch)
+    await board.press('KeyH')
+    await findPlace(page, 'Copper Quay', touch)
+    await choose('Watch wharf')
+    await page.waitForTimeout(600)
+    await dispatch(277)
+    // Wait for the fifth enamel's 360 ms stagger before photographing it.
+    await page.waitForFunction(() => {
+      const fifth = document.querySelector('.strip .well:last-child .fired')
+      return fifth && Number(getComputedStyle(fifth).opacity) > .95
+    })
+    if (await snap('fifth-strike-130')) return
+    await board.sunset(touch)
+    if (await snap('golden-receipt-130')) return
+    await choose('Accept day')
     await page.getByRole('dialog', { name: 'Victory' }).waitFor()
     if (await snap('victory')) return
     await choose('Hobby Room')
     if (await snap('ledger-130')) return
     await choose('Badge album')
-    await choose('Scenic Route · Silver')
+    await choose('Master Joiner · Gold')
     if (await snap('hobby-room-130')) return
     await choose('Cabinet')
     if (await snap('cabinet-130')) return

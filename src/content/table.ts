@@ -56,18 +56,21 @@ export const table = schema.parse({
 })
 
 export const contentHash = fingerprint(table)
-export const buildId = 'ironwood-d1/0.4.0'
+export const buildId = 'ironwood-d2/0.5.0'
 export const halfWidth = 15500
 export const halfHeight = 9250
 export const leafWidth = 16000
 export const eastEdge = halfWidth + leafWidth
 export const waterCrossing = 24800
 export const harbor = company.quay
+export const pavilion = company.pavilion
 
 // Track centres must leave room for the running boards. Low scenery moves
 // out of the construction corridor, permanent landmarks stay on the table.
-export function obstruction(x: number, y: number, expanded = false): string | undefined {
-  if (x > halfWidth + (expanded ? leafWidth : 0) - 900 || x < -halfWidth + 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
+export function obstruction(x: number, y: number, expanded = false, terrace = false): string | undefined {
+  if (x > halfWidth + (expanded ? leafWidth : 0) - 900 || x < -(terrace ? eastEdge : halfWidth) + 900 || Math.abs(y) > halfHeight - 900) return 'Leave room at the table edge.'
+  if (terrace && Math.abs(x - pavilion.x) < 3350 && y > pavilion.y + 640) return 'Leave room for Grand Pavilion.'
+  if (terrace && ((x + 23900) / 3090) ** 2 + ((y - 1000) / 2250) ** 2 < 1) return 'Keep clear of the boating lake.'
   if (x > harbor.x - 3200 && x < harbor.x + 2600 && y > -4670 && y < -1140) return 'Leave room for Copper Quay.'
   if ((x - 350) ** 2 + (y + 2190) ** 2 < 1200 ** 2) return 'Leave space around Copper Folly.'
   const approach = Math.abs(x - 12400) <= 670 && (y <= -850 || y >= 1000)
@@ -78,7 +81,7 @@ export function obstruction(x: number, y: number, expanded = false): string | un
   if (x > -11150 && x < -8030 && y > -4130 && y < -800) return 'Leave room for the forest loading yard.'
   if (x > 7110 && x < 11300 && y > 5860) return 'Leave room for the Pine Ridge market.'
   if (x > -7320 && x < -1800 && y > 3000) return 'Connect at a tunnel entrance.'
-  if (x < -9190 && y > -900 && y < 350) return 'Connect at the footbridge.'
+  if (x < -9190 && (!terrace || x > -15700) && y > -900 && y < 350) return 'Connect at the footbridge.'
 }
 
 // Presentation only: selection, hit-testing and camera framing for the two
@@ -116,10 +119,16 @@ export const stationInfo: Readonly<Record<StationId, StationInfo>> = {
 
 // The two pioneer stations have cutaway roofs. The open freight wharf
 // shares their picking, camera and journey controls without a roof toggle.
-export const visitIds = [...stationIds, 'quay'] as const
+export const visitIds = [...stationIds, 'quay', 'pavilion'] as const
 export type VisitId = typeof visitIds[number]
 export const visitInfo = {
   ...stationInfo,
+  pavilion: {
+    id: 'pavilion', name: 'Grand Pavilion', stop: 'pavilion',
+    building: { x: pavilion.x, y: 7350, w: 4200, h: 2600 }, roof: 3350,
+    platform: { x: pavilion.x, y: 7270, w: 5470, h: 2980 },
+    watch: { x: pavilion.x + 400, y: 5910, yaw: -.36, span: 16 },
+  },
   quay: {
     id: 'quay', name: 'Copper Quay', stop: 'quay',
     building: { x: harbor.x + 240, y: -2950, w: 3330, h: 2380 }, roof: 3970,

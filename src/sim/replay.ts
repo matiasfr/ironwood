@@ -12,16 +12,26 @@ import { hz } from './motion.ts'
 // outcomes. Keep that exact projection for the classic charter. D1 saves
 // separately verify the complete state, including identity and histories.
 const classicBuild = 'ironwood-c+/0.3.1'
-export const outcomeContent = (state: Railway) => isClassic(state) ? 'a3841bf1' : rulesHash
+const archived = (state: Railway) => isClassic(state) && !state.golden
+export const outcomeContent = (state: Railway) => archived(state) ? 'a3841bf1' : rulesHash
 export function outcomeState(state: Railway) {
-  if (!isClassic(state)) return state
+  if (!archived(state)) return state
   const { companyId: _id, difficulty: _mode, ...railway } = state
   return { ...railway, trains: railway.trains.map(({ history: _book, ...t }) => t) }
 }
 
 export function hashRun(run: Run) {
   const { state, ledger, service, ...day } = run
-  return fingerprint([isClassic(state) ? classicBuild : buildId, outcomeContent(state),
+  if (archived(state)) {
+    const original = (id: 'chestnut' | 'kestrel') => {
+      const { millwork: _crates, passengers: _fares, ...stats } = day.stats[id]
+      return stats
+    }
+    const stats = { chestnut: original('chestnut'), kestrel: original('kestrel') }
+    return fingerprint([classicBuild, outcomeContent(state), state.trains.map(t => service.roads[t.id].key),
+      outcomeState(state), ledger.entries, ledger.operations, { ...day, stats }])
+  }
+  return fingerprint([buildId, outcomeContent(state),
     state.trains.map(t => service.roads[t.id].key), outcomeState(state), ledger.entries, ledger.operations, day])
 }
 

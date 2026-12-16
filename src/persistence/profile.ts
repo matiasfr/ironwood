@@ -10,10 +10,11 @@ const count = z.int().nonnegative()
 const pin = z.strictObject({ id: z.enum(badgeIds), rank: z.literal([1, 2, 3]) })
 const history = z.strictObject({
   distanceMeters: count, deliveries: count, logsHauled: count, lumberHauled: count,
+  passengers: count.optional(), millworkHauled: count.optional(),
   quayExports: count, daysWorked: count, bestDeliveryValuation: value, eraCommissioned: count.max(eras.length - 1),
   traits: z.array(z.enum(traitIds)).max(traitIds.length),
   earnedOn: z.partialRecord(z.enum(traitIds), z.int().positive()),
-}).refine(h => h.quayExports <= h.lumberHauled && new Set(h.traits).size === h.traits.length &&
+}).refine(h => h.quayExports <= h.lumberHauled + (h.millworkHauled ?? 0) && new Set(h.traits).size === h.traits.length &&
   traitIds.every(id => h.traits.includes(id) === !!h.earnedOn[id]), 'Invalid service record')
 const provenance = { ...charterSchema.shape, runId: runIdSchema, seed: z.int() }
 const engine = z.strictObject({
@@ -21,6 +22,7 @@ const engine = z.strictObject({
 })
 const outcome = z.strictObject({
   ...provenance, outcome: z.enum(['victory', 'defeat']), valuation: value, days: z.int().positive(),
+  era: count.max(eras.length - 1).optional(),
 })
 const cabinetSize = 36, ledgerSize = 200
 export const profileSchema = z.strictObject({
@@ -64,7 +66,7 @@ export function recordProfile(before: Profile, runId: string, s: Session): Profi
   }
   if (s.phase === 'victory' || s.phase === 'defeat') {
     const record: Profile['campaigns'][number] = {
-      ...provenance, outcome: s.phase, valuation: s.state.valuation, days: s.records.length,
+      ...provenance, outcome: s.phase, valuation: s.state.valuation, days: s.records.length, era: s.company.era,
     }
     profile.campaigns = [record, ...profile.campaigns.filter(c => c.runId !== runId)].slice(0, ledgerSize)
     const index = profile.bests.findIndex(c => c.companyId === record.companyId && c.difficulty === record.difficulty)

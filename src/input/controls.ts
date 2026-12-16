@@ -8,7 +8,7 @@ import type { Speed } from '../session/session.ts'
 import { SaveManager } from '../persistence/manager.ts'
 import { Editor, type Handle, marker, nearestEdges } from './editor.ts'
 import { FrameProbe, inspectTable } from '../ui/diagnostics.ts'
-import { industries, type IndustryId, type EngineId, type Site, type Stop } from '../content/freight.ts'
+import { availableWorks, industries, type IndustryId, type EngineId, type Site, type Stop } from '../content/freight.ts'
 import { activePlaces, unknownPlace } from '../content/places.ts'
 import { planningError } from '../sim/planning.ts'
 import { eastEdge, halfHeight, halfWidth, type StationId, type VisitId } from '../content/table.ts'
@@ -23,7 +23,7 @@ export const defaults = {
 }
 export type Binding = keyof typeof defaults
 export type RoomPage = 'company' | 'album' | 'cabinet' | 'ledger' | 'backups'
-export type Panel = 'network' | 'settings' | 'help' | 'orders' | 'receipt' | 'catalogue' | 'badges'
+export type Panel = 'works' | 'network' | 'settings' | 'help' | 'orders' | 'receipt' | 'catalogue' | 'badges'
 export const actionNames: Record<Binding, string> = {
   left: 'Rotate left', right: 'Rotate right', follow: 'Follow train', home: 'Fit table',
   in: 'Zoom in', out: 'Zoom out', dispatch: 'Dispatch or pause', normal: 'Normal speed',
@@ -84,9 +84,12 @@ export class Controls {
   get site() { return this.world.previewSite }
   get industry() { return this.world.previewIndustry }
   get plots() { return industries[this.industry].sites }
+  // On the full 1910 table a turnout disc would cover a works building.
+  // Pan keeps the model tappable. Zoom or enter a track tool for the points.
+  get wideTerrace() { return this.view.terrace && this.view.scale < 23 && this.editor.mode === 'view' }
   get places() {
     const { company, plan, state } = this.session
-    return activePlaces({ ...state, era: company.era, expanded: plan.expanded })
+    return activePlaces({ ...state, era: company.era, expanded: plan.expanded, terrace: plan.terrace })
   }
   get siteError() {
     return this.site && planningError(this.session.revision, { kind: 'industry', industry: this.industry, site: this.site })
@@ -104,7 +107,8 @@ export class Controls {
       Object.assign(window, { __inspectTable: () => inspectTable(this) })
     }
     this.saves.onChange = cue => {
-      if (cue) this.sound.cue(cue, this.session.company.rebuilt)
+      if (cue) this.sound.cue(cue, this.session.company.rebuilt, this.session.trains.some(t => t.id === 'sovereign'))
+      if (cue === 'finish' && this.session.paper?.engines.some(t => t.earned.length)) this.sound.accent('trait-earned')
       const connected = this.session.routes.length > 0
       if (connected && !this.connected && this.session.planning) this.celebrate('complete')
       else if (cue === 'switch' && this.session.planning && connected) this.celebrate('switch')
@@ -221,10 +225,11 @@ export class Controls {
   history(action: 'undo' | 'redo' | 'reset') {
     if (!this.session.planning) return
     this.world.previewSite = undefined
-    const previous = this.session.state.mill
+    const previous = this.session.state
     this.editor.history(action)
     // Undo may move or remove the building under the player's camera.
-    if (this.selectedPlace === 'mill' && previous !== this.session.state.mill) this.dismiss()
+    const id = this.selectedPlace
+    if ((id === 'mill' || id === 'joinery') && previous[id] !== this.session.state[id]) this.dismiss()
     if (!this.session.routes.length) this.frameEdit(this.editor.open)
   }
 
@@ -260,10 +265,10 @@ export class Controls {
     this.view.yaw += delta
     this.rotation -= delta
     if (Math.abs(this.rotation) < 0.0001) { this.view.yaw += this.rotation; this.rotation = 0 }
-    const before = this.world.overview, ringing = this.world.quayRinging
+    const before = this.world.overview, ringing = this.world.quayRinging, palace = this.world.pavilionRinging
     this.world.render(this.session, ms, this.reduced)
     this.sound.update(this.session, this.view.scale)
-    if (before !== this.world.overview || ringing !== this.world.quayRinging) this.updateUI()
+    if (before !== this.world.overview || ringing !== this.world.quayRinging || palace !== this.world.pavilionRinging) this.updateUI()
     this.drawOverlay()
     this.probe.record(rawMs, performance.now() - cpuStart)
   }
@@ -342,10 +347,16 @@ export class Controls {
     this.updateUI()
   }
 
+  works() {
+    if (availableWorks(this.session.company.era).length > 1) this.togglePanel('works')
+    else this.siteMill()
+  }
+
   siteMill(site?: Site) { this.siteIndustry('mill', site) }
 
   siteIndustry(industry: IndustryId, site?: Site) {
     if (!this.session.planning || industries[industry].era > this.session.company.era) return
+    this.panel = undefined
     this.world.previewIndustry = industry
     const first = !this.site
     this.selectedPlace = undefined
@@ -354,6 +365,11 @@ export class Controls {
     if (first) {
       this.editor.select('view')
       this.home()
+      if (this.session.plan.terrace) {
+        this.view.zoom = .89
+        this.view.yaw = .13
+        this.view.focus(0, 0)
+      }
     }
     this.world.previewSite = site ?? this.session.state[industry] ?? this.plots.find(key =>
       !planningError(this.session.revision, { kind: 'industry', industry, site: key })) ?? this.plots[0]
@@ -402,9 +418,10 @@ export class Controls {
     const s = this.session
     if (!s.planning) return
     this.editor.select(s.routes.length ? 'view' : 'build')
-    const firstView = !this.view.expanded && !!s.plan.expanded
+    const firstView = !this.view.expanded && !!s.plan.expanded || !this.view.terrace && !!s.plan.terrace
     if (firstView) {
       this.view.expanded = true
+      this.view.terrace = !!s.plan.terrace
       this.home()
     }
     this.offer = !!s.records.length && !s.company.rescue
@@ -418,7 +435,7 @@ export class Controls {
     this.rebinding = undefined
     this.panel = undefined
     this.room = page
-    this.sound.cue('switch')
+    this.sound.accent('hobby-open')
     this.updateUI()
   }
 
@@ -445,6 +462,7 @@ export class Controls {
     this.connected = !!s.routes.length
     this.world.selected = s.trains[0]!.id
     this.view.expanded = !!s.plan.expanded
+    this.view.terrace = !!s.plan.terrace
     this.world.peek.alderbrook = this.world.peek.pineridge = this.world.dusk = false
     this.world.resetEffects()
     this.hailed = -Infinity
@@ -475,6 +493,16 @@ export class Controls {
     this.canvas.focus({ preventScroll: true })
   }
 
+  get pavilionRoute() {
+    const s = this.session
+    return matchingRoute(s.routes, s.choice, true, 'excursion')
+  }
+  get valleyRoute() {
+    const s = this.session
+    return matchingRoute(s.routes, s.choice, false, 'excursion')
+  }
+  get servingPavilion() { return !!this.session.routes[this.session.choice]?.edges.includes('excursion') }
+
   get quayRoute() {
     const s = this.session
     return matchingRoute(s.routes, s.choice, true)
@@ -489,17 +517,19 @@ export class Controls {
 
   // Frame both arms, leaving the western turnout clear of the badge tray.
   // The next two taps (or one drag) are ordinary track edits with a quote.
-  showConnection() {
-    const v = this.view
+  showConnection(destination: 'quay' | 'pavilion' = 'quay') {
+    const v = this.view, west = destination === 'pavilion'
+    if (west && !this.session.plan.terrace) return
     if (!this.session.planning || !this.session.plan.expanded || this.editor.pending) return
     this.panel = this.selectedPlace = this.glide = this.watch = undefined
     this.rotation = 0
     this.offer = this.cameraOpen = false
-    this.editor.select('build')
-    v.yaw = -.08
+    this.editor.guideTo(destination)
+    v.yaw = west ? .09 : -.08
     const pad = v.height < 551 || v.width < 1000 ? 102 : 154
     v.zoom = Math.min((v.width - 124) / 22, (v.height - pad * 2) / 7.3) / (v.scale / v.zoom)
-    v.focus(17.8, v.height < 551 ? 1.7 : .42)
+    if (west) v.focus(-17.15, v.height < 551 ? 3.75 : 1.28)
+    else v.focus(17.8, v.height < 551 ? 1.7 : .42)
     this.canvas.focus({ preventScroll: true })
     this.updateUI()
   }
@@ -546,6 +576,12 @@ export class Controls {
       if (source !== 'find') return
       this.cancelSite()
     }
+    // With three engines the working ticket names one service at a time.
+    // Visiting a dedicated works or passenger stop should show its caller.
+    if (!this.view.follow && !this.selected.order.includes(id)) {
+      const caller = this.session.trains.find(t => t.order.includes(id))
+      if (caller) this.world.selected = caller.id
+    }
     this.selectedPlace = id
     this.cameraOpen = false
     if (source === 'model') {
@@ -560,13 +596,14 @@ export class Controls {
       }
       case 'station':
       case 'wharf':
+      case 'pavilion':
         this.focus(place.info.building, 1.8, true)
         break
       default: unknownPlace(place)
     }
     // The compact plaque occupies the right half of the table.
     const v = this.view
-    if (v.height < 551 || v.width < 1000) v.pan(-Math.min(136, v.width * .2), 32)
+    if (v.height < 551 || v.width < 1000) v.pan(-Math.min(136, v.width * .2), id === 'joinery' ? 66 : 32)
   }
 
   private framing(): Framing {
@@ -602,6 +639,7 @@ export class Controls {
       this.glideTo(this.watch.back)
       this.watch = undefined
     } else {
+      if (id === 'pavilion' && this.session.trains.some(t => t.id === 'sovereign')) this.world.selected = 'sovereign'
       this.watch = { id, back: this.watch?.back ?? this.framing() }
       this.glideTo(watchFraming(id, this.view))
     }
@@ -615,7 +653,8 @@ export class Controls {
 
   ring(id: VisitId) {
     this.sound.unlock()
-    this.sound.chime('bell')
+    if (id === 'pavilion') this.sound.accent('passenger-bell')
+    else this.sound.chime('bell')
     this.world.ring(id)
     this.updateUI()
   }
@@ -677,7 +716,8 @@ export class Controls {
       return
     }
     this.selectTrain(id)
-    if (id === 'chestnut' && this.session.company.rebuilt) this.sound.chime('whistle-era2', .9, 1.05)
+    if (id === 'sovereign') this.sound.accent('whistle-era3')
+    else if (id === 'chestnut' && this.session.company.rebuilt) this.sound.chime('whistle-era2', .9, 1.05)
     else this.sound.chime('whistle', .8, id === 'chestnut' ? 1.55 : 1.25)
     this.world.toot()
   }
@@ -700,7 +740,7 @@ export class Controls {
     const id = placeAt(this.view, screen, this.places)
     // The new stop is in Find while the leaf unfolds. Its physical model
     // only accepts taps once the warehouse has landed on the table.
-    if (id && (id !== 'quay' || this.world.quayVisible)) { this.openPlace(id, 'model'); return true }
+    if (id && (id !== 'quay' || this.world.quayVisible) && (id !== 'pavilion' || this.world.pavilionVisible)) { this.openPlace(id, 'model'); return true }
     return false
   }
 
@@ -758,7 +798,7 @@ export class Controls {
 
   private outside(target: Target) {
     return typeof target === 'object' && 'x' in target &&
-      (target.x < -halfWidth || target.x > (this.editor.plan.expanded ? eastEdge : halfWidth) || Math.abs(target.y) > halfHeight)
+      (target.x < (this.editor.plan.terrace ? -eastEdge : -halfWidth) || target.x > (this.editor.plan.expanded ? eastEdge : halfWidth) || Math.abs(target.y) > halfHeight)
   }
 
   // A settled proposal owns its line and its three handles. Elsewhere,
@@ -889,7 +929,7 @@ export class Controls {
       else if (this.editor.start !== undefined && this.outside(g.target)) {
         this.editor.leave()
         this.selectedPlace = undefined
-      } else if (this.session.planning && !this.site && typeof g.target === 'string' &&
+      } else if (!this.wideTerrace && this.session.planning && !this.site && typeof g.target === 'string' &&
           incident(this.editor.plan, g.target).length > 2) {
         this.selectedPlace = undefined
         this.editor.select('adjust')
@@ -965,7 +1005,7 @@ export class Controls {
         const at = ed.cursor ?? anchor(ed.plan, 'west')
         const delta = e.shiftKey ? 100 : 500
         const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
-        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -halfWidth, ed.plan.expanded ? eastEdge : halfWidth),
+        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), ed.plan.terrace ? -eastEdge : -halfWidth, ed.plan.expanded ? eastEdge : halfWidth),
           clamp(at.y + Math.round((dx * s - dy * c) * delta), -halfHeight, halfHeight))
         this.keepVisible(ed.cursor)
         ed.aim(ed.pick(this.view, marker(this.view, ed.cursor), 14))
@@ -998,7 +1038,7 @@ export class Controls {
       else if (key === 'home') this.home()
       else if (key === 'follow') this.follow()
       else if (key === 'settings' || key === 'network' || key === 'orders' || key === 'catalogue' || key === 'badges') this.togglePanel(key, true)
-      else if (key === 'mill') this.siteMill()
+      else if (key === 'mill') this.works()
       else if (key === 'receipt') { if (this.session.paper) this.togglePanel('receipt') }
       else if (key === 'dispatch') this.dispatch()
       else if (key === 'junction') this.junction()

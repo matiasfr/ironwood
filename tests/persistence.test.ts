@@ -370,7 +370,7 @@ describe('Portable backups and Hobby Room', () => {
     expect(after.album.find(b => b.id === 'full')!.rank).toBe(3)
     expect(recordProfile(after, 'direct', direct)).toEqual(after)
     expect(direct.restart()).toBe(true)
-    expect(after.cabinet[0]!.history.daysWorked).toBe(6)
+    expect(after.cabinet[0]!.history.daysWorked).toBe(9)
     expect(direct.trains[0]!.history.daysWorked).toBe(0)
   })
 })

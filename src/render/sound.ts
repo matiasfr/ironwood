@@ -3,8 +3,8 @@ import { type Cue, type Session } from '../session/session.ts'
 import { clamp } from '../sim/geometry.ts'
 import { score, type Channel, type SoundName } from './cues.ts'
 
-const chimes = ['badge-chime-1', 'badge-chime-2', 'badge-chime-3'] as const
-const keys = [659, 831, 988, 1319] as const
+const chimes = ['badge-chime-1', 'badge-chime-2', 'badge-chime-3', 'badge-chime-4', 'badge-chime-5'] as const
+const keys = [659, 831, 988, 1319, 1480] as const
 const channels: Channel[] = ['controls', 'train', 'whistle']
 
 // Milestone C procedural WAV cues in assets/sound/c/, with per-asset RMS
@@ -20,8 +20,23 @@ export const cSoundMeta = {
   victory: { channel: 'whistle', gain: 0.22, url: new URL('../../assets/sound/c/victory.wav', import.meta.url).href },
   restructure: { channel: 'whistle', gain: 0.32, url: new URL('../../assets/sound/c/restructure.wav', import.meta.url).href },
 } as const satisfies Record<string, { channel: Channel; gain: number; url: string }>
-export type MilestoneCSound = keyof typeof cSoundMeta
-const cSoundNames = Object.keys(cSoundMeta) as MilestoneCSound[]
+// Locked native mix. Both playback paths apply these gains before the
+// user's channel volume. The fifth bell gets its own PCM voice so the
+// fourth ring can decay across the next strike.
+export const dSoundMeta = {
+  'whistle-era3': { channel: 'whistle', gain: 0.22, url: new URL('../../assets/sound/d/whistle-era3.wav', import.meta.url).href },
+  'passenger-bell': { channel: 'whistle', gain: 0.36, url: new URL('../../assets/sound/d/passenger-bell.wav', import.meta.url).href },
+  'joinery-craft': { channel: 'train', gain: 0.28, url: new URL('../../assets/sound/d/joinery-craft.wav', import.meta.url).href },
+  'trait-earned': { channel: 'whistle', gain: 0.18, url: new URL('../../assets/sound/d/trait-earned.wav', import.meta.url).href },
+  'save-stamp': { channel: 'controls', gain: 0.30, url: new URL('../../assets/sound/d/save-stamp.wav', import.meta.url).href },
+  'hobby-open': { channel: 'controls', gain: 0.16, url: new URL('../../assets/sound/d/hobby-open.wav', import.meta.url).href },
+  'company-seal': { channel: 'whistle', gain: 0.42, url: new URL('../../assets/sound/d/company-seal.wav', import.meta.url).href },
+  'badge-chime-4': { channel: 'whistle', gain: 0.24, url: new URL('../../assets/sound/d/badge-chime-4.wav', import.meta.url).href },
+} as const satisfies Record<string, { channel: Channel; gain: number; url: string }>
+const recorded = { ...cSoundMeta, ...dSoundMeta, 'badge-chime-5': dSoundMeta['badge-chime-4'] }
+type Recording = keyof typeof recorded
+const recordings = Object.keys(recorded) as Recording[]
+type Accent = Exclude<keyof typeof dSoundMeta, 'badge-chime-4'>
 
 export class RailwaySound {
   levels: Record<Channel, number> = { controls: 0.72, train: 0.45, whistle: 0.38 }
@@ -29,8 +44,12 @@ export class RailwaySound {
   private realtime = typeof window.AudioContext === 'function'
   private pcm = !!document.createElement('audio').canPlayType('audio/wav')
   private samples = new Map<SoundName, { audio: HTMLAudioElement; gain: number }>()
-  private cSamples = new Map<MilestoneCSound, { audio: HTMLAudioElement; gain: number }>()
-  private cBuffers = new Map<MilestoneCSound, AudioBuffer>()
+  private voices = new Map<Recording, { audio: HTMLAudioElement; gain: number }>()
+  private buffers = new Map<Recording, AudioBuffer>()
+  private decoding = new Map<Recording, Promise<void>>()
+  private tickets = 0
+  private arrivals = 0
+  private crafted = 0
   private timers = new Set<number>()
   private unlocked = false
   private disposed = false
@@ -62,10 +81,10 @@ export class RailwaySound {
           audio.preload = 'auto'
           this.samples.set(name, { audio, gain: 1 })
         }
-        for (const name of cSoundNames) {
-          const audio = new Audio(cSoundMeta[name].url)
+        for (const name of recordings) {
+          const audio = new Audio(recorded[name].url)
           audio.preload = 'auto'
-          this.cSamples.set(name, { audio, gain: 1 })
+          this.voices.set(name, { audio, gain: 1 })
         }
         this.mix()
         return
@@ -94,12 +113,15 @@ export class RailwaySound {
 
   private preloadBuffers(ctx: AudioContext) {
     if (typeof fetch !== 'function') return
-    for (const name of cSoundNames) {
-      void fetch(cSoundMeta[name].url)
+    for (const name of recordings) {
+      if (name === 'badge-chime-5') continue
+      const load = fetch(recorded[name].url)
         .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
         .then(buf => ctx.decodeAudioData(buf))
-        .then(decoded => { if (!this.disposed) this.cBuffers.set(name, decoded) })
-        .catch(() => { /* Graceful fallback to synth notes if decode fails. */ })
+        .then(decoded => { if (!this.disposed) this.buffers.set(name, decoded) })
+        .catch(() => { /* Use the local synth on a failed decode. */ })
+        .finally(() => { this.decoding.delete(name) })
+      this.decoding.set(name, load)
     }
   }
 
@@ -109,8 +131,8 @@ export class RailwaySound {
       voice.audio.volume = this.muted ? 0 : clamp(level * voice.gain, 0, 1)
       if (this.muted || !level) voice.audio.pause()
     }
-    for (const [name, voice] of this.cSamples) {
-      const { channel, gain } = cSoundMeta[name]
+    for (const [name, voice] of this.voices) {
+      const { channel, gain } = recorded[name]
       const level = this.levels[channel]
       voice.audio.volume = this.muted ? 0 : clamp(level * gain * voice.gain, 0, 1)
       if (this.muted || !level) voice.audio.pause()
@@ -170,10 +192,10 @@ export class RailwaySound {
     }
   }
 
-  private playC(name: MilestoneCSound, gain = 1, delay = 0, rate = 1, fallback?: () => void) {
-    const meta = cSoundMeta[name]
+  private playRecording(name: Recording, gain = 1, delay = 0, rate = 1, fallback?: () => void) {
+    const meta = recorded[name]
     if (this.muted || !this.levels[meta.channel]) return
-    const sample = this.cSamples.get(name)
+    const sample = this.voices.get(name)
     if (sample) {
       const trigger = () => {
         if (this.disposed || this.muted || !this.levels[meta.channel]) return
@@ -181,6 +203,7 @@ export class RailwaySound {
         sample.gain = gain
         audio.volume = clamp(this.levels[meta.channel] * meta.gain * gain, 0, 1)
         if (audio.currentTime > 0) audio.currentTime = 0
+        audio.preservesPitch = false
         audio.playbackRate = rate
         void audio.play().catch(() => { /* An interrupted or muted voice is safe to drop. */ })
       }
@@ -190,7 +213,18 @@ export class RailwaySound {
       } else trigger()
       return
     }
-    const ctx = this.context, buffer = this.cBuffers.get(name)
+    const source = name === 'badge-chime-5' ? 'badge-chime-4' : name
+    const ctx = this.context, buffer = this.buffers.get(source)
+    const loading = this.decoding.get(source)
+    if (loading && !buffer) {
+      // The first gesture can also open the Hobby Room. Hold its cue
+      // briefly for the real sample, without blocking the gesture.
+      const now = performance.now()
+      void loading.then(() => {
+        if (!this.disposed && performance.now() - now < 1000) this.playRecording(name, gain, delay, rate, fallback)
+      })
+      return
+    }
     if (ctx && buffer) {
       const src = ctx.createBufferSource()
       src.buffer = buffer
@@ -204,14 +238,21 @@ export class RailwaySound {
     fallback?.()
   }
 
-  cue(event: Cue, heavy = false) {
+  accent(name: Accent) {
+    if (!this.unlocked || this.muted) return
+    this.playRecording(name, 1, 0, 1, () => this.play(name === 'whistle-era3' ? 'whistle' :
+      recorded[name].channel === 'controls' ? 'switch' : name === 'joinery-craft' ? 'timber' : 'bell'))
+  }
+
+  cue(event: Cue, heavy = false, express = false) {
     if (!this.unlocked || this.muted) return
     switch (event) {
       case 'lever':
         this.lastTie = this.lastPulse = 0
         this.play('lever')
         this.play('release')
-        if (heavy) this.playC('whistle-era2', 1, 0, 1, () => this.play('whistle', 1, .76))
+        if (express) this.accent('whistle-era3')
+        else if (heavy) this.playRecording('whistle-era2', 1, 0, 1, () => this.play('whistle', 1, .76))
         else this.play('whistle')
         break
       case 'finish':
@@ -222,11 +263,11 @@ export class RailwaySound {
       case 'track': this.play('track'); break
       case 'load': this.play('timber', .87); break
       case 'delivery': this.play('bell', .42, 1.3); break
-      case 'badge': this.playC('badge-snap', 1, 0, 1, () => this.play('switch')); break
-      case 'rewind': this.playC('rewind', 1, 0, 1, () => this.play('switch')); break
-      case 'newspaper': this.playC('era-newspaper', 1, 0, 1, () => this.play('bell')); break
-      case 'victory': this.playC('victory', 1, 0, 1, () => this.play('bell')); break
-      case 'restructure': this.playC('restructure', 1, 0, 1, () => this.play('bell', .8, .75)); break
+      case 'badge': this.playRecording('badge-snap', 1, 0, 1, () => this.play('switch')); break
+      case 'rewind': this.playRecording('rewind', 1, 0, 1, () => this.play('switch')); break
+      case 'newspaper': this.playRecording('era-newspaper', 1, 0, 1, () => this.play('bell')); break
+      case 'victory': this.playRecording('victory', 1, 0, 1, () => this.play('bell')); break
+      case 'restructure': this.playRecording('restructure', 1, 0, 1, () => this.play('bell', .8, .75)); break
       default: this.play('switch')
     }
   }
@@ -234,7 +275,7 @@ export class RailwaySound {
   // A cue asked for directly by a tap: a platform bell or a whistle toot.
   chime(name: SoundName | 'whistle-era2', gain = 1, rate = 1) {
     if (!this.unlocked || this.muted) return
-    if (name === 'whistle-era2') this.playC('whistle-era2', gain, 0, rate, () => this.play('whistle', gain, .76))
+    if (name === 'whistle-era2') this.playRecording('whistle-era2', gain, 0, rate, () => this.play('whistle', gain, .76))
     else this.play(name, gain, rate)
   }
 
@@ -248,7 +289,7 @@ export class RailwaySound {
     let mask = 0, exceptional = false
     while (this.charges < book.entries.length) {
       const e = book.entries[this.charges++]!
-      if (e.kind !== 'freight' || !e.hits) continue
+      if (!('hits' in e) || !e.hits) continue
       for (const hit of e.hits) mask |= 1 << hit.slot
       if (e.hits.length > 1 || e.factor >= 18) exceptional = true
     }
@@ -259,29 +300,45 @@ export class RailwaySound {
       if (!(mask & (1 << slot))) continue
       const delay = slot * .09
       const key = keys[slot]!
-      // Resolve the fourth note an octave above the first using the
-      // calibrated first sample. A double repeat still strikes once.
-      const strike = fired++
-      this.playC(chimes[strike % chimes.length]!, .68, delay, strike === 3 ? 2 : 1, () => {
+      // IV is a native chime at unity. V is its quieter major second.
+      fired++
+      this.playRecording(chimes[slot]!, slot === 4 ? .51 : .68, delay, slot === 4 ? 2 ** (2 / 12) : 1, () => {
         this.note('whistle', delay, .4, key, key, .126)
         this.note('whistle', delay, .19, key * 2.01, key * 2, .05)
       })
     }
-    if (exceptional && fired < 3 && !(mask & 8)) {
-      this.playC('badge-chime-3', .72, .27, 1, () => this.note('whistle', .27, .59, 1319, 1319, .104))
+    if (exceptional && fired < 3 && !(mask & 24)) {
+      this.playRecording('badge-chime-3', .72, .27, 1, () => this.note('whistle', .27, .59, 1319, 1319, .104))
     }
   }
 
   // A replayed ledger must not sing its old badge strikes on first render.
   sync(session: Session) {
+    this.arrivals = session.state.golden?.arrived ?? 0
+    this.tickets = session.state.golden?.nextTicket ?? 1
+    this.crafted = session.state.golden?.crafted ?? 0
     this.book = session.run?.ledger
     this.charges = this.book?.entries.length ?? 0
     this.uses = this.book?.operations?.length ?? 0
   }
 
   update(session: Session, scale: number) {
-    if (session.run) this.strikes(session.run.ledger)
-    else this.book = undefined
+    if (session.run) {
+      const golden = session.state.golden
+      if (session.run.ledger !== this.book) {
+        this.arrivals = session.departureState?.golden?.arrived ?? 0
+        this.tickets = session.departureState?.golden?.nextTicket ?? 1
+        this.crafted = session.departureState?.golden?.crafted ?? 0
+      }
+      if (golden) {
+        if (golden.nextTicket > this.tickets || golden.arrived > this.arrivals) this.accent('passenger-bell')
+        if (golden.crafted > this.crafted) this.accent('joinery-craft')
+        this.arrivals = golden.arrived
+        this.tickets = golden.nextTicket
+        this.crafted = golden.crafted
+      }
+      this.strikes(session.run.ledger)
+    } else this.book = undefined
     if (this.muted || !this.unlocked || session.phase !== 'running') return
     const moving = session.trains.find(t => t.speed > 0)
     if (!moving) return
@@ -307,14 +364,14 @@ export class RailwaySound {
     this.disposed = true
     for (const id of this.timers) clearTimeout(id)
     this.timers.clear()
-    for (const { audio } of [...this.samples.values(), ...this.cSamples.values()]) {
+    for (const { audio } of [...this.samples.values(), ...this.voices.values()]) {
       audio.pause()
       audio.removeAttribute('src')
       audio.load()
     }
     this.samples.clear()
-    this.cSamples.clear()
-    this.cBuffers.clear()
+    this.voices.clear()
+    this.buffers.clear()
     if (this.context) void this.context.close()
   }
 }

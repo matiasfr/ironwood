@@ -4,6 +4,8 @@ import { freight, order, stopNames, type Stop } from '../../src/content/freight.
 import { stationInfo, table, visitInfo } from '../../src/content/table.ts'
 import { View } from '../../src/render/camera.ts'
 import type { inspectTable } from '../../src/ui/diagnostics.ts'
+import { goldenMorning } from '../golden.ts'
+import { importMorning } from './golden.ts'
 import { auditNameplates } from '../visual/nameplates.ts'
 import { controls, expect, openEasternLeaf, test } from './table.ts'
 
@@ -22,6 +24,8 @@ const visits = {
   alder: { at: stationInfo.alderbrook.building, actions: platform },
   pine: { at: stationInfo.pineridge.building, actions: platform },
   mill: { at: freight.sites.meadow, actions: ['Move sawmill', 'Train orders', 'Follow Chestnut'] },
+  joinery: { at: freight.sites.hollow, actions: ['Move joinery', 'Orders at Timber Joinery', 'Follow Chestnut'] },
+  pavilion: { at: visitInfo.pavilion.building, actions: ['Show connection', 'Orders at Grand Pavilion', 'Ring bell'] },
   quay: { at: visitInfo.quay.building, actions: ['Show connection', 'Orders at Copper Quay', 'Ring bell'] },
 } satisfies Record<Stop, { at: { x: number; y: number }; actions: string[] }>
 
@@ -57,17 +61,22 @@ async function activate(button: Locator, input: 'touch' | 'pointer' | 'keyboard'
   await button.click()
 }
 
-for (const industrial of [false, true]) {
-  test((industrial ? 'Industrial' : 'Pioneer') + ' nameplates, models and Find open identical plaques without playing a tick', async ({ page, board }) => {
+for (const [era, eraName] of ['Pioneer', 'Industrial', 'Golden Age'].entries()) {
+  const industrial = era >= 1, golden = era >= 2
+  test(eraName + ' nameplates, models and Find open identical plaques without playing a tick', async ({ page, board }) => {
     await available(page, table.stops.map(stop => stop.id))
     await expect(page.locator('[data-place=mill], [data-place=quay]')).toHaveCount(0)
     await board.choose('Mute', true)
-    if (industrial) await openEasternLeaf(page)
+    if (golden) {
+      const s = goldenMorning('planning', 7, false)
+      expect(s.commit({ kind: 'industry', industry: 'joinery', site: 'hollow' })).toBeUndefined()
+      await importMorning(page, s)
+    } else if (industrial) await openEasternLeaf(page)
     else await board.build(true)
     await expect(board.button('Unmute')).toBeVisible()
-    const ids = industrial ? Object.keys(stopNames) as Stop[] : order
+    const ids: readonly Stop[] = golden ? Object.keys(stopNames) as Stop[] : industrial ? [...order, 'quay'] : order
     const { simulation } = await inspect(page)
-    expect(simulation.state.company.era).toBe(industrial ? 1 : 0)
+    expect(simulation.state.company.era).toBe(era)
     expect(simulation.state.mill).toBe('meadow')
     expect(simulation.resultHash).toMatch(/^[0-9a-f]{8}$/)
     // Find remains complete even while the camera suppresses all signs.
@@ -77,16 +86,21 @@ for (const industrial of [false, true]) {
     await board.press('KeyV', 'KeyH')
     const view = new View()
     view.expanded = industrial
+    view.terrace = golden
     view.resize(size.width, size.height, 76, 96)
     view.home()
     for (const id of ids) {
       const name = stopNames[id], { at, actions } = visits[id]
-      const region = page.getByRole('region', { name: name + (id === 'mill' ? '' : ' station'), exact: true })
+      const works = id === 'mill' || id === 'joinery'
+      const region = page.getByRole('region', { name: name + (works ? '' : ' station'), exact: true })
       const plate = board.button('Visit ' + name)
+      const tools = id === 'quay' && golden ? ['Watch wharf', 'Orders at Copper Quay', 'Ring bell'] : actions
       let body: string | undefined
-      for (const source of ['nameplate', 'model', 'find'] as const) {
+      for (const source of ['nameplate', 'model', 'platform', 'find'] as const) {
         for (const input of ['touch', 'pointer', 'keyboard'] as const) {
-          if (source === 'model' && input === 'keyboard') continue
+          const onTable = source === 'model' || source === 'platform'
+          if (source === 'platform' && id !== 'pavilion') continue
+          if (onTable && input === 'keyboard') continue
           await test.step(name + ' · ' + source + ' · ' + input, async () => {
             await board.press('KeyH')
             await expect(page.locator('.station-plaque')).toHaveCount(0)
@@ -99,10 +113,15 @@ for (const industrial of [false, true]) {
               expect(audit.errors).toEqual([])
               expect(audit.visible).toContain(id)
               await activate(plate, input)
-            } else if (source === 'model') {
+            } else if (onTable) {
               // Aim for the mill wall away from the surveyed turnout. Never
               // derive a tap from the DOM label or invoke the picker directly.
-              const p = view.project(at.x / 1000 - (id === 'mill' ? .85 : 0), at.y / 1000, 1.35)
+              // Tap the open centre of the apron. The brass approach pin
+              // reserves the eastern end for a track gesture until built.
+              const apron = visitInfo.pavilion.platform
+              const p = source === 'platform'
+                ? view.project(apron.x / 1000, (apron.y - apron.h / 2 + 120) / 1000, .135)
+                : view.project(at.x / 1000 - (id === 'mill' ? .85 : 0), at.y / 1000, 1.35)
               expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, p)).toBe('CANVAS')
               if (input === 'touch') await page.touchscreen.tap(p.x, p.y)
               else await page.mouse.click(p.x, p.y)
@@ -119,16 +138,20 @@ for (const industrial of [false, true]) {
             await expect(region).toBeVisible()
             await expect(region.getByRole('heading')).toHaveText(name)
             expect(await region.getByRole('button').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))))
-              .toEqual(['Close ' + name + ' plaque', ...actions])
+              .toEqual(['Close ' + name + ' plaque', ...tools])
+            if (golden && (id === 'pine' || id === 'quay')) {
+              await expect(region).toContainText('freight orders')
+              await expect(region).toContainText('Fine Millwork · ' + (id === 'pine' ? '$264' : '$358') + ' per crate')
+            }
             body ??= await region.innerText()
             expect(await region.innerText()).toBe(body)
             const after = await inspect(page)
-            expect(after.camera).toEqual(source === 'model' ? camera : {
-              x: at.x / 1000, y: (at.y + (id === 'mill' ? 1090 : 0)) / 1000,
-              zoom: id === 'mill' ? 2.15 : 1.8, yaw: camera.yaw, follow: false,
+            expect(after.camera).toEqual(onTable ? camera : {
+              x: at.x / 1000, y: (at.y - (works ? Math.sign(at.y) * 1090 : 0)) / 1000,
+              zoom: works ? 2.15 : 1.8, yaw: camera.yaw, follow: false,
             })
             expect(after.simulation).toEqual(simulation)
-            if (id === 'quay' && source === 'find' && input === 'keyboard') {
+            if ((id === 'quay' || id === 'pavilion') && source === 'find' && input === 'keyboard') {
               const bell = region.getByRole('button', { name: 'Ring bell' })
               const dim = await windowLight(page)
               expect(dim).toBeGreaterThan(0)

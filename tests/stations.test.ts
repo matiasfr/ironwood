@@ -50,7 +50,7 @@ describe('Station presentation', () => {
 
   it.each(millSites)('picks every destination with the mill at %s from 16 angles and leaves clear rails alone', site => {
     const view = new View(), plan = unfold(startingPlan())
-    const active = activePlaces({ era: 1, expanded: plan.expanded, mill: site })
+    const active = activePlaces({ era: 2, expanded: plan.expanded, mill: site })
     const plot = freight.sites[site]
     // The camera flag deliberately disagrees with the surveyed plan.
     const pick = (p: { x: number; y: number }) => placeAt(view, p, active)

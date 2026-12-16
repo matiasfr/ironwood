@@ -67,7 +67,10 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
     if (busy || !valid) return
     if (!confirm && s.decisionNumber && s.phase !== 'victory' && s.phase !== 'defeat') { ask(true); return }
     wait(true)
-    if (await game.saves.launch(charter, numeric)) game.restoreTable()
+    if (await game.saves.launch(charter, numeric)) {
+      game.sound.accent('company-seal')
+      game.restoreTable()
+    }
     else wait(false)
   }
   const blocked = busy || !valid || (!!game.saves.error && !game.saves.offline)
@@ -88,7 +91,7 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
     <p class="room-error" role="alert">Your collection stays. Export first to keep a copy of the current run.</p>
     <div class="room-actions">
       <button ref={focus} type="button" class="ink-link" disabled={busy} onClick={() => ask(false)}>Cancel</button>
-      {!game.saves.error && <ExportButton saves={game.saves}/>}
+      {!game.saves.error && <ExportButton game={game} saves={game.saves}/>}
       <button type="button" class="choice" disabled={blocked} onClick={() => void launch()}>Replace active run</button>
     </div>
   </section>
@@ -135,6 +138,20 @@ function Launch({ game, setup, change }: { game: Controls; setup: Setup; change:
 
 // A side elevation engraved into the cabinet's brass builder's plate.
 function Portrait({ id, name }: { id: EngineId; name: string }) {
+  if (id === 'sovereign') return <svg class="engraving-train" viewBox="0 0 214 94" aria-hidden="true" fill="#902739" stroke="#241914" strokeWidth="2">
+    <path d="M4 84H210M10 88H204" stroke="#d0a45e"/>
+    <path d="M17 17h51v43H17zM64 26h112q9 0 9 14t-9 15H64z"/>
+    <path d="M13 18V12q27-10 59 0v6zM163 26l-2-12-5-4V7h22v3l-5 4-2 12zM83 26v-6q8-10 16 0v6zM119 26v-9q9-10 18 0v9z" fill="#253836"/>
+    <path d="M25 39V25q6-6 13 0v14zM46 39V25q6-6 13 0v14zM184 29h7v10h-7z" fill="#ffdf99"/>
+    <path d="M15 16h55M21 46h42M73 28h103M80 28v19m22-19v19m28-19v19m26-19v19M19 55h171M158 10h18" stroke="#edba57"/>
+    <path d="M8 57h187v6H8zM191 63l13 12h-12" fill="#7e2233"/>
+    {[25, 60, 102, 144, 177, 198].map((x, i) => <g key={x} transform={'translate(' + x + (i === 0 || i > 3 ? ' 73) scale(.5)' : ' 63)')}>
+      <circle r="20" fill="#252622"/><circle r="17" stroke="#ffda7d"/>
+      <path d="M0-16v32M-16 0h32M-11-11l22 22M-11 11l22-22" stroke="#e1ad56"/>
+      <circle r="4" fill="#f9d77c"/>
+    </g>)}
+    <path d="M60 65h84v5H60z" fill="#f0c57c"/>
+  </svg>
   const paint = id === 'kestrel' ? '#47788b' : name === 'Monarch' ? '#327360' : '#a6482b'
   return <svg class="engraving-train" viewBox="0 0 214 94" aria-hidden="true" fill={paint} stroke="#22170f" strokeWidth="2">
     <path d="M5 84H209M10 88H204" stroke="#d0a45e"/>
@@ -162,8 +179,8 @@ function Cabinet({ game }: { game: Controls }) {
   return <div class="cabinet-page">
     <div class="cabinet-drawers" role="group" aria-label="Recorded locomotives">
       {cabinet.map((e, i) => <button key={e.runId + e.id} aria-pressed={i === index} onClick={() => select(i)}>
-        <Icon name="train" size={24}/><span><strong>{e.name} · {e.history.distanceMeters} m</strong>
-          <small>{companies[e.companyId].name} · {e.seed}</small></span>
+        <Icon name={e.id === 'sovereign' ? 'sovereign' : 'train'} size={24}/><span><strong>{e.name} · {e.history.distanceMeters} m</strong>
+          <small>{companies[e.companyId].name} · Seed {e.seed}</small></span>
       </button>)}
     </div>
     <article aria-live="polite">
@@ -171,7 +188,7 @@ function Cabinet({ game }: { game: Controls }) {
         <div><strong>{current.name}</strong><small>{companies[current.companyId].name}</small>
           <small>{difficulties[current.difficulty].name} · Seed {current.seed}</small></div>
       </div>
-      <ServiceBook book={current.history}/>
+      <ServiceBook engine={current.id} book={current.history}/>
     </article>
   </div>
 }
@@ -188,7 +205,7 @@ function Ledger({ game, replay }: { game: Controls; replay: (s: Setup) => void }
     {campaigns.length ? <ul>{campaigns.map(c =>
       <li key={c.runId} class="record">
         <span><strong>{companies[c.companyId].name}</strong>{difficulties[c.difficulty].name} · Seed {c.seed}</span>
-        <span><strong>{c.outcome === 'victory' ? 'Victory' : 'Defeat'} · {c.days} days</strong>{number(c.valuation)} valuation</span>
+        <span><strong>{c.outcome === 'victory' ? 'Victory' : 'Defeat'} · {c.days} days</strong>{c.era !== undefined && eras[c.era]!.name + ' · '}{number(c.valuation)} valuation</span>
         <button class="ink-link" onClick={() => replay({ companyId: c.companyId, difficulty: c.difficulty, seed: String(c.seed) })}>
           Use setup<Icon name="chevron" size={15}/>
         </button>

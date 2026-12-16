@@ -15,6 +15,7 @@ export class View {
   height = 1
   scale = 1
   expanded = false
+  terrace = false
   follow = false
   snap = true
   private scratch = new Vector3()
@@ -66,7 +67,7 @@ export class View {
 
   focus(x: number, y: number) {
     this.follow = false
-    this.x = clamp(x, -15.5, this.expanded ? eastEdge / 1000 : 15.5)
+    this.x = clamp(x, this.terrace ? -eastEdge / 1000 : -15.5, this.expanded ? eastEdge / 1000 : 15.5)
     this.y = clamp(y, -9.25, 9.25)
     this.update()
   }
@@ -74,7 +75,7 @@ export class View {
   magnify(factor: number, x?: number, y?: number) {
     const px = x ?? this.width / 2, py = y ?? (this.height / 2 + this.offset)
     const before = this.ground(px, py, 0)
-    this.zoom = clamp(this.zoom * factor, 0.56, Math.max(6, 164 / this.base))
+    this.zoom = clamp(this.zoom * factor, this.terrace ? .46 : .56, Math.max(6, 164 / this.base))
     this.update()
     if (this.follow) return
     const after = this.ground(px, py, 0)
@@ -82,8 +83,9 @@ export class View {
   }
 
   home() {
-    this.yaw = initial
-    this.zoom = this.expanded ? .7 : 1
-    this.focus(this.expanded ? leafWidth / 2000 : 0, 0)
+    const narrow = this.terrace && (this.width < 1000 || this.height < 551)
+    this.yaw = narrow ? .12 : this.terrace ? .275 : initial
+    this.zoom = this.terrace ? .53 : this.expanded ? .7 : 1
+    this.focus(this.expanded && !this.terrace ? leafWidth / 2000 : 0, narrow ? 5.4 : 0)
   }
 }

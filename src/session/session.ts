@@ -1,5 +1,6 @@
-import { company, eraAt, hasHarbor, lastEra, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
+import { company, eraAt, hasHarbor, hasTerrace, lastEra, picksPerDay, slotCount, type Pin, type Badge, type EventId } from '../content/company.ts'
 import { classic, companies, difficulties, targetFor, type Charter } from '../content/companies.ts'
+import { generatePassengers, goldenState } from '../sim/passengers.ts'
 import { markVeterans } from '../sim/history.ts'
 import { draw, eventResult, rotate, stretch, targetMet } from '../sim/company.ts'
 import { fingerprint } from '../sim/seed.ts'
@@ -247,6 +248,10 @@ export class Session {
       next.rescue = false
       delete next.event
       if (hasHarbor(next.era)) state.quayOrders = company.quay.orders
+      if (hasTerrace(next.era) && !state.golden) {
+        state.golden = goldenState()
+        generatePassengers(state, true)
+      }
       markVeterans(state)
       this.rewinds = this.mode.rewinds
     } else next.day++
@@ -337,6 +342,7 @@ export class Session {
     } else state.cash -= company.rescueCost
     state.day++
     state.demand = demandLimit(state)
+    generatePassengers(state, true)
     if (hasHarbor(c.era)) state.quayOrders = company.quay.orders
     c.skipCash = 0
     c.rescue = true

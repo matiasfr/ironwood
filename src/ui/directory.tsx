@@ -2,7 +2,8 @@ import { company } from '../content/company.ts'
 import { useRef, useState } from 'preact/hooks'
 import type { ActivePlace } from '../content/places.ts'
 import { type EngineId, type Stop, engineName, stopNames } from '../content/freight.ts'
-import { routePreview, stopDetails } from './working.tsx'
+import { paired } from '../sim/planning.ts'
+import { routePreview, stopDetails, stopIcon } from './working.tsx'
 import { trainStatus } from '../session/journey.ts'
 import type { Controls } from '../input/controls.ts'
 import type { Point } from '../sim/geometry.ts'
@@ -29,16 +30,16 @@ export function Directory({ game }: { game: Controls }) {
     detail: stopDetails(s, place.id, place.kind === 'wharf'),
   })
   const groups: Group[] = [
-    { heading: 'Stations', icon: 'station', places: destinations.filter(p => p.kind === 'station').map(visit) },
+    { heading: 'Stations', icon: 'station', places: destinations.filter(p => p.kind === 'station' || p.kind === 'pavilion').map(visit) },
     { heading: 'Trains', icon: 'train', places: state.trains.map(t => {
       const p = game.world.engines[t.id] ?? game.world.locomotive
       return { action: 'train', id: t.id, name: engineName(state, t.id),
-        detail: t.wagons + (t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true, s.service),
+        detail: t.wagons + (t.id === 'sovereign' ? t.wagons === 1 ? ' coach' : ' coaches' : t.wagons === 1 ? ' wagon' : ' wagons') + ' · ' + trainStatus(t, state, true, s.service),
         at: { x: p.x * 1000, y: p.y * 1000 } }
     }) },
     { heading: 'Timber line', icon: 'mill', places: [
       { action: 'focus', id: 'camp', name: 'Alderbrook forest', detail: stopDetails(s, 'alder'), at: { x: -9510, y: -2950 } },
-      ...destinations.filter(p => p.kind !== 'station').map(visit),
+      ...destinations.filter(p => p.kind === 'wharf' || p.kind === 'industry').map(visit),
       { action: 'focus', id: 'town', name: 'Pine Ridge market', detail: stopDetails(s, 'pine', true), at: { x: 9050, y: 6680 } },
     ] },
     { heading: 'Scenery', icon: 'scenic', places: company.vistas.map((place, i) => ({
@@ -50,7 +51,7 @@ export function Directory({ game }: { game: Controls }) {
     { heading: 'Open ends', icon: 'plus', places: ed.open.map(n => ({
       action: 'focus', id: n.id, name: ed.describe(n.id), detail: 'Open track end', at: n,
     })) },
-    { heading: 'Track sections', icon: 'build', places: [...s.plan.edges, ...(state.trains.length > 1 ? s.service?.sidings ?? [] : [])].map(edge => ({
+    { heading: 'Track sections', icon: 'build', places: [...s.plan.edges, ...(paired(state) ? s.service?.sidings ?? [] : [])].map(edge => ({
       action: 'focus', id: edge.id, name: edge.name, at: edge.samples[Math.floor(edge.samples.length / 2)]!,
       detail: (edge.fixed ? 'Fixed' : 'Editable') + ' · ' + (edge.length / 1000).toFixed(1) + ' m' +
         (route?.edges.includes(edge.id) ? ' · On route' : ''),
@@ -111,7 +112,7 @@ export function Directory({ game }: { game: Controls }) {
         <ul>{group.places.map(place => <li key={place.id}>
           <button class="row place" data-visit={place.action === 'visit' ? place.id : undefined} onClick={() => show(place)}>
             <span class={'place-icon ' + (group.icon === 'station' ? place.id : '')}>
-              <Icon name={group.icon} size={23}/>
+              <Icon name={place.action === 'visit' ? stopIcon[place.id] : place.id === 'sovereign' ? 'sovereign' : group.icon} size={23}/>
             </span>
             <span class="place-name">{place.name}{group.icon === 'station' && <span class="sr"> Station</span>}
               <small>{place.detail}</small></span>

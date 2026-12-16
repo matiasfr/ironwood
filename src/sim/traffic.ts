@@ -1,4 +1,5 @@
-import { harbor, obstruction } from '../content/table.ts'
+import stock from '../../art/rolling-stock.json' with { type: 'json' }
+import { harbor, obstruction, pavilion } from '../content/table.ts'
 import { sightLines, type Sight } from './badges.ts'
 import { type EngineId, type Site, type Stop, type IndustryId, industries, freight } from '../content/freight.ts'
 import { type Path, type Point, pathFrom, dist2, unit, sub, nearSamples, tooTight } from './geometry.ts'
@@ -25,8 +26,10 @@ export function grants(requests: Request[], claims: Claim[]) {
 export function tailClear(claim: Claim, frontDistance: number, rearExtent: number) {
   return frontDistance - rearExtent >= claim.clearAt
 }
+// Front buffers are measured from the axle midpoint, not the bounds centre.
+export const frontLength = (id: EngineId) => Math.round(stock[id].front[0]! * 1000)
 export function tailLength(id: EngineId, wagons: number) {
-  return centreOffset(wagons + Number(freight.engines[id].guard)) + 940
+  return centreOffset(wagons + Number(freight.engines[id].guard), id === 'sovereign') + 940
 }
 
 export type Block = 'bridge' | 'tunnel'
@@ -34,9 +37,14 @@ export function blockName(key: Block, service?: Service) {
   if (key === 'tunnel') return 'Hollow Hill tunnel'
   return service && service.roads.chestnut.stops.quay >= 0 ? 'East viaduct' : 'Brook bridge'
 }
+// Distances are rail chainage relative to each locomotive's own stopping
+// mark. Translate to the common main when testing headways or berths.
+export const chainage = (road: Road, distance: number) => distance + (road.mainOffset ?? 0)
 export type Road = Path & {
+  mainOffset?: number
   id: EngineId
   site: Site
+  joinery?: Site
   stops: Record<Stop, number>
   sights: Sight[]
   // Each interval starts and ends in its own full-length station road.
@@ -136,8 +144,8 @@ export function sidingConflict(plan: Plan, edge: Edge, route: Circuit, sidings: 
   }
 }
 
-function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean, relief: Edge): Road {
-  const id = reverse ? 'kestrel' : 'chestnut'
+function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean, relief: Edge, joinery?: Site, royal = false): Road {
+  const id = reverse ? 'kestrel' : royal ? 'sovereign' : 'chestnut'
   const spans: Road['spans'] = []
   let cursor = 'alder'
   const sections = route.edges.map(key => {
@@ -171,21 +179,25 @@ function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean, rel
     return reverse ? e.samples.toReversed() : e.samples
   })
   const nearest = (p: Point) => points.reduce((a, b) => dist2(p, a) < dist2(p, b) ? a : b)
-  const start = reverse ? nearest(berth(freight.relief.south.berth)) : nearest({ x: -5310, y: -5250 })
+  // The 1910 stopping mark is 233 mm back at the platform centre.
+  // Kestrel's van then clears even the full-width 1.40 m pilot envelope.
+  const start = reverse ? nearest(berth(freight.relief.south.berth)) :
+    nearest(royal ? anchor(plan, 'alder') : { x: -5310, y: -5250 })
   const index = points.indexOf(start)
   const shift = index === 0 ? 0 : pathFrom(points.slice(0, index + 1)).length
   const path = pathFrom([...points.slice(index), ...points.slice(0, index + 1)])
   const at = (p: Point) => path.samples.find(s => s.x === p.x && s.y === p.y)!.d
   const pine = reverse ? at(nearest(berth(freight.relief.north.berth))) : at(anchor(plan, 'pine')) + 1120
-  const apron = at(anchor(plan, freight.sites[site].anchor))
+  const excursion = route.edges.includes('excursion')
   // On the westbound approach the loading apron starts at the tunnel
   // mouth. Pull both open wagons clear of the portal, even on days when
   // the shorter train is in service. Kestrel approaches from outdoors.
-  const mill = site === 'hollow' && !reverse
-    ? apron + centreOffset(freight.engines.chestnut.maxWagons) + 1100 : apron
+  const worksStop = (plot: Site) => at(anchor(plan, freight.sites[plot].anchor)) +
+    (plot === 'hollow' && !reverse ? centreOffset(freight.engines.chestnut.maxWagons) + 1100 : 0)
+  const mill = worksStop(site), shop = joinery ? worksStop(joinery) : -1
   const block = (key: Block, from: number, to: number, exit: string | Point) => ({
     start: from, end: to, clearAt: at(typeof exit === 'string' ? anchor(plan, exit) : exit),
-    resources: [key, ...(mill > from && mill < to ? ['mill'] : [])],
+    resources: [key, ...(mill > from && mill < to ? ['mill'] : []), ...(shop > from && shop < to ? ['joinery'] : [])],
   })
   for (const e of spans) {
     const size = e.end - e.start
@@ -195,12 +207,14 @@ function routeRoad(plan: Plan, route: Circuit, site: Site, reverse: boolean, rel
   const blocks = reverse
     ? { tunnel: block('tunnel', 0, pine, 'cut'), bridge: block('bridge', pine, length, 'west') }
     : { bridge: block('bridge', 0, pine, quay ? relief.samples[0]! : 'head'), tunnel: block('tunnel', pine, length, 'grove') }
-  const stops = { alder: 0, mill, pine, quay: quay ? at(nearest(harbor)) : -1 }
-  return { ...path, id, site, stops, blocks, spans, sights: sightLines(path), key: fingerprint([path.samples, spans, stops]) }
+  const original = { alder: 0, mill, pine, quay: quay ? at(nearest(harbor)) : -1 }
+  const stops = { ...original, joinery: shop, pavilion: excursion ? at(nearest(pavilion)) : -1 }
+  const key = fingerprint([path.samples, spans, plan.terrace ? stops : original])
+  return { ...path, id, site, joinery, stops, blocks, spans, sights: sightLines(path), key }
 }
 
 type Inspection = { ok: true; relief: Edge; sidings: Edge[] } | { ok: false; reason: string }
-export function inspectCircuit(plan: Plan, route: Circuit, site: Site, paired: boolean): Inspection {
+export function inspectCircuit(plan: Plan, route: Circuit, site: Site, paired: boolean, joinery?: Site): Inspection {
   const ids = route.edges
   const quay = ids.includes('wharf')
   const required = quay ? ['departure', 'wharf', ...permanent.slice(2)] : permanent
@@ -211,6 +225,15 @@ export function inspectCircuit(plan: Plan, route: Circuit, site: Site, paired: b
   const siteAt = anchor(plan, freight.sites[site].anchor)
   if (!route.samples.some(p => p.x === siteAt.x && p.y === siteAt.y)) {
     return { ok: false, reason: 'This route bypasses the mill. Choose another line or move the mill.' }
+  }
+  if (joinery) {
+    const point = anchor(plan, freight.sites[joinery].anchor)
+    if (!route.samples.some(p => p.x === point.x && p.y === point.y)) {
+      return { ok: false, reason: 'This route bypasses the joinery. Choose another line or move the joinery.' }
+    }
+  }
+  if (ids.includes('excursion') && (ids.indexOf('excursion') < ids.indexOf('tunnel') || ids.indexOf('excursion') > ids.indexOf('walk'))) {
+    return { ok: false, reason: 'Connect Grand Pavilion between Hollow Hill and the footbridge.' }
   }
   let relief = quay ? quayRelief(plan, route) : north
   if (paired && !clearApproaches(route, relief)) {
@@ -228,22 +251,27 @@ export function inspectCircuit(plan: Plan, route: Circuit, site: Site, paired: b
   return { ok: true, relief, sidings }
 }
 
-export function survey(plan: Plan, route: Circuit | undefined, site: Site | undefined, paired: boolean): Survey {
+export function survey(plan: Plan, route: Circuit | undefined, site: Site | undefined, paired: boolean, joinery?: Site): Survey {
   if (!route) return { ok: false, reason: 'Join the open ends in a continuous circuit before dispatch.' }
   if (!site) return { ok: false, reason: 'Place a sawmill beside the line before dispatch.' }
-  const issue = millConflict(plan, site)
+  const issue = millConflict(plan, site) ?? (joinery && industryConflict(plan, 'joinery', joinery))
   if (issue) return { ok: false, reason: issue }
-  const inspection = inspectCircuit(plan, route, site, paired)
+  const inspection = inspectCircuit(plan, route, site, paired, joinery)
   if (!inspection.ok) return inspection
   const { relief, sidings } = inspection
-  const chestnut = routeRoad(plan, route, site, false, relief)
-  const kestrel = paired ? routeRoad(plan, route, site, true, relief) : chestnut
-  for (const road of [chestnut, kestrel]) {
+  const chestnut = routeRoad(plan, route, site, false, relief, joinery)
+  const kestrel = paired ? routeRoad(plan, route, site, true, relief, joinery) : chestnut
+  // The express follows the surveyed main line. The opposing freight
+  // keeps its own two passing roads. No third set of tracks is implied.
+  const sovereign: Road = plan.terrace ? routeRoad(plan, route, site, false, relief, joinery, true)
+    : { ...chestnut, id: 'sovereign' }
+  if (plan.terrace) sovereign.mainOffset = chestnut.stops.pine - sovereign.stops.pine
+  for (const road of [chestnut, kestrel, sovereign]) {
     for (const block of Object.values(road.blocks)) {
       if (block.end - block.clearAt < tailLength(road.id, freight.engines[road.id].maxWagons)) {
         return { ok: false, reason: 'The train cannot clear the points. Restore the station approaches.' }
       }
     }
   }
-  return { ok: true, service: { roads: { chestnut, kestrel }, sidings: paired ? sidings : [] } }
+  return { ok: true, service: { roads: { chestnut, kestrel, sovereign }, sidings: paired ? sidings : [] } }
 }

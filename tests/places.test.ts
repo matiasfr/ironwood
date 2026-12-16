@@ -31,7 +31,7 @@ describe('Service destinations', () => {
   })
 
   it.each([0, 1, 2, 5])('keeps all unlocked stops across every committed layout in era %i', era => {
-    const expected = era === 0 ? order : stops
+    const expected = era === 0 ? order : stops.filter(id => id !== 'joinery' && (id !== 'pavilion' || era >= 2))
     for (const mill of [undefined, ...plots]) {
       const active = activePlaces({ era, mill })
       expect(active.map(p => p.id).sort()).toEqual(expected.filter(id => id !== 'mill' || mill).sort())

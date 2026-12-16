@@ -141,6 +141,64 @@ def east_leaf():
     return layers
 
 
+def west_leaf():
+    # A pleasure garden around a small regatta lake. The gravel paths
+    # approach the platform from the water, leaving both rail pins clear.
+    rng = np.random.default_rng(1910)
+    h, w = 296, 256
+    j, i = np.indices((h, w))
+    x, y = -31.5 + (i + .5) / 16, (h / 2 - j - .5) / 16
+    patch, small, speck = [noise(rng, h, w, k) for k in (22, 5, 1)]
+    grass = palette('547840', '729449', '91aa59', 'aaba5f', 'bfc667')
+    strip = (np.floor((x + y * .36) * 1.5) % 2) * .18
+    tone = patch * .67 + small * .3 + speck * .23 + strip - np.maximum(0., abs(y) - 8)
+    ground = grass[np.digitize(tone, [-1.2, -.48, .25, .85])]
+    # Ripe wheat and rows of beans above the western village.
+    for cx, cy, angle, half, high, straw in [
+            (-28.6, -6.7, .09, 1.8, 1.36, True), (-25.4, -7.2, .09, 1.03, 1., False),
+            (-28.3, 6.95, -.12, 1.46, .99, True), (-17.8, -5.65, -.2, 1.7, 1.27, True)]:
+        u, v = x - cx + (y - cy) * angle, y - cy - (x - cx) * angle
+        plot = (abs(u) < half) & (abs(v) < high)
+        ink = palette('a67835', 'c89846', 'dfa847', 'efbd62', 'f6d67e') if straw else (
+            palette('577a43', '638a45', '739344', '84a644', '9db053'))
+        ground[plot] = ink[np.clip(np.floor((u[plot] + 10) * 16) % 5 + small[plot] * .74, 0, 4).astype(int)]
+    bank = (np.hypot((x + 23.9) / 2.45, (y - 1.) / 1.58) - 1) * 1.86 + small * .046 + patch * .066
+    paths = np.minimum.reduce([
+        abs(bank - .59) - .138,
+        path_distance(x, y, [(-15.5, -3.2), (-17, -2.6), (-20, -3.7), (-22, -5.1),
+                             (-26.6, -4.97), (-30.5, -3.86), (-31.5, -3.)]) - .18,
+        path_distance(x, y, [(-21.4, -.06), (-21.24, -1.89), (-22., -5.1), (-21., -9.25)]) - .17,
+        path_distance(x, y, [(-21.3, 6.5), (-21.3, 3.35), (-22.76, 2.94)]) - .26,
+        path_distance(x, y, [(-26.9, 1.55), (-29.62, 3.75), (-31.5, 4.23)]) - .14,
+        path_distance(x, y, [(-15.5, 7.26), (-18.64, 7.26), (-21.3, 6.7), (-25., 7.84), (-26.8, 7.2)]) - .26,
+    ]) + .033 * (small + speck)
+    pea = palette('ab804b', 'c7a16b', 'daba81', 'e6c991', 'f4ddae')
+    dust = np.digitize(patch * .4 + speck * .57 - np.maximum(paths + .055, 0) * 12, [-1.5, -.65, .2, .9])
+    ground[paths < .07] = pea[dust[paths < .07]]
+    # Rose parterres on either side of the clock, with clipped hedges.
+    for cx in [-25.12, -17.48]:
+        for cy in [6.38, 8.16]:
+            u, v = abs(x - cx), abs(y - cy)
+            edge = np.maximum(u - .79, v - .43)
+            ground[edge < .08] = rgba('436d3c')
+            ground[edge < -.045] = rgba('dfbe76')
+            petals = edge < -.14
+            bloom = palette('7b2525', 'b53626', 'ec7043', 'f8d68b', 'fff4c2')
+            ground[petals] = bloom[np.digitize(speck[petals] + .26 * small[petals], [-.71, -.15, .43, 1.23])]
+    water = palette('246e77', '29848a', '399994', '60b0a4', '9bcdb0')
+    surface = water[np.digitize(bank + small * .12 + patch * .12, [-1.19, -.82, -.48, -.22])]
+    for _ in range(72):
+        row, col = rng.integers([108, 78], [159, 157])
+        surface[row, col:col+rng.integers(1, 6)] = rgba(rng.choice(('7dc9be', '64bec1', 'dbefd0')))
+    layers = np.zeros((5, h, w, 4), np.uint8)
+    layers[0, bank < .52] = surface[bank < .52]
+    for z, colour in enumerate(('605042', '897050', 'bb925a'), start=1):
+        layers[z, (bank >= .04 * (z - 1)) & (bank < .71)] = rgba(colour)
+    layers[4, bank >= .12] = ground[bank >= .12]
+    layers[4, (bank >= .12) & (bank < .29)] = rgba('dec182')
+    return layers
+
+
 def wood(output: Path):
     rng = np.random.default_rng(1849)
     h, w = 80, 1024
@@ -156,10 +214,11 @@ def wood(output: Path):
 def landscape(Page, output):
     from props import plants, buildings
 
-    # One meadow and two leaf rows fit side by side in the same atlas.
-    terrain = Page(1016)
+    # Four half-width cells fit each shelf, including transparent gutters.
+    terrain = Page(1032)
     terrain.add("meadow", meadow(), 16, pivot=[248, 148, 4.75])
     terrain.add("leaf", east_leaf(), 16, pivot=[128, 148, 4.75])
+    terrain.add("terrace", west_leaf(), 16, pivot=[128, 148, 4.75])
     terrain.save("terrain")
     wood(output)
     decor = Page(1024)

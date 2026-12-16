@@ -434,18 +434,87 @@ dialog.catalogue { width: min(967px,96vw) }
 }
 
 /* The warehouse lamps have a text equivalent even when the wharf is off screen. */
-.quay .station-actions .ringing { color: #352414; background: var(--brass); text-shadow: none }
+.branch .station-actions .ringing { color: #352414; background: var(--brass); text-shadow: none }
 .station-plaque.quay .station-crest { background: var(--sheen), linear-gradient(#305568,#1c3948) }
-.station-plaque.quay small { letter-spacing: .035em }
+.station-plaque.branch small { letter-spacing: .035em }
 .tariff { font: bold .81em/1.15 Georgia, serif; text-align: center; color: #ffefc3; margin: 0 0 2px }
-.quay .station-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto }
-.quay .station-actions .quay-key { background: var(--sheen), var(--enamel); color: #ffedbd }
+.branch .station-actions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto }
+.branch .station-actions .quay-key { background: var(--sheen), var(--enamel); color: #ffedbd }
 .end-pin[data-pin] { width: 45px; height: 45px }
 @media (max-width: 999px), (max-height: 550px) {
-  .station-plaque.quay small { font-size: 10px }
-  .station-plaque.quay h2 { font-size: 16px }
-  .station-plaque.quay .tariff { font-size: 13px }
-  .station-plaque.quay .station-state { font-size: 13px }
-  .quay .station-actions .tool { min-height: 48px; flex-direction: column; gap: 2px }
-  .quay .station-actions .tool span { display: block; font-size: 11px }
+  .station-plaque.branch small { font-size: 10px }
+  .station-plaque.branch h2 { font-size: 16px }
+  .station-plaque.branch .tariff { font-size: 13px }
+  .station-plaque.branch .station-state { font-size: 13px }
+  .branch .station-actions .tool { min-height: 48px; flex-direction: column; gap: 2px }
+  .branch .station-actions .tool span { display: block; font-size: 11px }
+}
+
+/* Keep a wrapped status above the five-slot strip, even when paused. */
+@media (min-width: 1000px) and (min-height: 551px) {
+  .badge-tray[data-slots="5"] ~ .service-ticket {
+    top: calc(var(--top) + 3px); padding-block: 6px; font-size: min(.95em, 17px); line-height: 1.13
+  }
+}
+
+/* The terrace shares the branch controls with the wharf. */
+.station-plaque.pavilion .station-crest, .station-plaque.joinery .station-crest {
+  background: var(--sheen), linear-gradient(#993d43,#621f2a)
+}
+.station-plaque.joinery small { letter-spacing: .05em }
+.fare-board { display: grid; gap: .25em }
+.fare-board span { display: flex; align-items: center; justify-content: center; gap: .4em }
+.fare-board svg { color: var(--gold) }
+.station-plaque.branch .tariff + .tariff { margin-top: -3px }
+.station-plaque.joinery .station-actions { grid-template-columns: repeat(3,1fr) }
+.station-plaque.joinery .station-state { justify-content: center }
+.engine-select.sovereign { color: #ffc5a9 }
+.fleet .sovereign, .train-line.sovereign .operator { color: #852632 }
+.fleet .sovereign[aria-pressed=true], .purchases.golden .equipment:nth-child(-n+2) .purchase {
+  color: #fff2cd; background: var(--sheen),linear-gradient(#902e35,#581728); box-shadow: inset 0 0 0 2px #511820, inset 0 0 0 3px #dbb376
+}
+.purchases.golden { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.purchases.golden .choice { text-wrap: balance; overflow-wrap: break-word }
+.ticket-board { display: grid; gap: .26em; border-block: 1px dotted #ab8b52; padding: .6em 0; font-size: .83em }
+.ticket-board strong { display: flex; align-items: center; gap: .4em; color: #8a2932 }
+.stocklist.industrial:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); row-gap: 12px }
+dialog.works { width: min(528px,94vw) }
+.works .paper { padding-block: 0 12px }
+.works-book .ledger-strip > b { font: bold 1.05em Georgia,serif }
+.works-card { padding: 1em 0; border-bottom: 1px dotted #b58a4b; display: grid; gap: .6em; align-items: center; grid-template-columns: minmax(0,1fr) auto }
+.works-card > div:first-child { display: flex; align-items: center; gap: .75em }
+.works-card > div:first-child svg { color: #813b23; flex: none }
+.works-card > div:first-child div { display: grid; gap: .22em }
+.works-card h3 { margin: 0; font: bold 1.2em/1.2 Georgia,serif; color: #19473a }
+.works-card strong { color: #6d361a; font-size: .92em }
+.works-card small { font-size: .82em; line-height: 1.3 }
+.works-card > small { grid-column: 1/-1; color: #8a3226 }
+.works-actions { display: grid; gap: 4px }
+.works-actions button { margin: 0; min-height: 44px; justify-content: center }
+.works-book p { margin: .7em 0 .1em; font-size: .9em }
+@media (min-width: 551px) {
+  .draft-grid.replacement:has(> :nth-child(5)) { grid-template-columns: repeat(5,minmax(0,1fr)) }
+  .draft-grid.replacement:has(> :nth-child(5)) .badge-offer { padding-inline: 5px; font-size: min(.87em,15px) }
+}
+@media (max-width: 999px), (max-height: 550px) {
+  .station-plaque.joinery .tariff, .station-plaque .fare-board, .station-plaque.joinery .station-state { font-size: 13px }
+  .station-plaque.branch .station-state { max-width: 295px }
+  .service-ticket.fleet-ticket .train-line { display: grid; justify-items: center; gap: 0; text-align: center; line-height: 1.05 }
+  .service-ticket.fleet-ticket .paused { position: absolute; left: 50%; top: 94%; transform: translateX(-50%);
+    background: var(--paper); padding: 3px 8px; border-radius: 3px; border: 1px solid #af864e }
+  .service-ticket.fleet-ticket .tonnage { display: none }
+  .service-ticket.fleet-ticket .operator svg { height: 15px }
+  .station-plaque.joinery h2 { font-size: 16px }
+  .station-plaque.joinery small { font-size: 11px }
+  .station-plaque .fare-board { gap: 0 }
+  .works-book { font-size: min(1em,15px) }
+  .works-card { padding-block: 7px; gap: 4px }
+  .works-actions { gap: 0 }
+  .works-book .ledger-strip { padding-block: 6px }
+  .works-book p { margin-top: 5px }
+  .purchases.golden .choice { font-size: min(.97em,14px) }
+}
+@media (max-width: 550px) {
+  .purchases.golden { grid-template-columns: 1fr }
+  .works-card > div:first-child svg { display: none }
 }

@@ -170,6 +170,9 @@ button.place-nameplate[data-place] > span {
 button.place-nameplate[data-kind=industry] > span {
   --band: #804722; background: var(--sheen), linear-gradient(#85462a,#582f1c); letter-spacing: .07em
 }
+button.place-nameplate[data-kind=pavilion] > span {
+  --band: #793639; background: var(--sheen), linear-gradient(#9c4341,#612229); letter-spacing: .05em
+}
 button.place-nameplate[data-kind=wharf] > span {
   --band: #315767; background: var(--sheen), linear-gradient(#305568,#1c3948); letter-spacing: .06em
 }

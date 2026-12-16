@@ -42,6 +42,40 @@ test('WebGL context restoration resumes from the same track position', async ({ 
   await expect(board.button('Dispatch')).toBeEnabled()
 })
 
+test('a lost context during the atlas limit query starts again with a fresh canvas', async ({ page }) => {
+  await page.addInitScript(() => {
+    const query = WebGL2RenderingContext.prototype.getParameter
+    let first = true
+    WebGL2RenderingContext.prototype.getParameter = function (id) {
+      if (first && id === this.MAX_TEXTURE_SIZE) {
+        first = false
+        this.canvas.addEventListener('webglcontextlost', () => document.body.dataset.lost = 'yes')
+        this.getExtension('WEBGL_lose_context')!.loseContext()
+      }
+      return query.call(this, id)
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveAttribute('data-lost', 'yes')
+  const board = controls(page)
+  await expect(board.button('Choose Pioneer fair')).toBeVisible()
+  expect((await page.evaluate(() => window.__inspectTable())).storage.generation).toBe(1)
+  await board.choose('Choose Pioneer fair')
+  await expect(board.pins).toHaveCount(2)
+})
+
+test('a real texture limit below 4096 still stops the launch and offers the save', async ({ page }) => {
+  await page.addInitScript(() => {
+    const query = WebGL2RenderingContext.prototype.getParameter
+    WebGL2RenderingContext.prototype.getParameter = function (id) {
+      return id === this.MAX_TEXTURE_SIZE ? 2048 : query.call(this, id)
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('4096-pixel textures')
+  await expect(controls(page).button('Export JSON')).toBeVisible()
+})
+
 test('explains a missing WebGL 2 capability', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {

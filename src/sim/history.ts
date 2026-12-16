@@ -5,6 +5,7 @@ import { totals, type Delivery, type Settlement } from './ledger.ts'
 
 export type History = {
   distanceMeters: number; deliveries: number; logsHauled: number; lumberHauled: number; quayExports: number
+  passengers?: number; millworkHauled?: number
   bestDeliveryValuation: string; eraCommissioned: Era; daysWorked: number; traits: Trait[]
   earnedOn: Partial<Record<Trait, number>>
 }
@@ -31,6 +32,9 @@ export function closeService(run: Run) {
     book.distanceMeters = Math.floor(t.travelled / 1000)
     book.logsHauled += stats.logs
     book.lumberHauled += stats.lumber
+    if (stats.millwork) book.millworkHauled = (book.millworkHauled ?? 0) + stats.millwork
+    if (stats.passengers) book.passengers = (book.passengers ?? 0) + stats.passengers
+    if ((book.passengers ?? 0) >= traits.conductor.threshold) award(book, 'conductor', day)
     for (const { delivery, valuation } of trace) {
       if (delivery.engine !== t.id) continue
       if (delivery.to === 'quay') book.quayExports += delivery.lot.count
@@ -54,7 +58,7 @@ export function markVeterans(state: Railway) {
 // the margin multiplied for Prestige, even in a combined award.
 export function applyPremiums(state: Railway, t: Train, entry: Delivery) {
   const { companyId } = state
-  const qualifies = companyId === 'blackstone' ? t.full && t.wagons > 1 :
+  const qualifies = companyId === 'blackstone' ? entry.kind === 'freight' && t.full && t.wagons > 1 :
     companyId === 'crown' && (t.veteran || entry.lot.sights === 3)
   const charter = qualifies ? companies[companyId].premium * entry.lot.count : 0
   const wharf = entry.to === 'quay' && state.trains.length > 1 && t.history.traits.includes('wharf')

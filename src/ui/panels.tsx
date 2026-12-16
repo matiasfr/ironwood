@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { actionNames, type Binding, type Controls, defaults, keyName, type Panel } from '../input/controls.ts'
 import { company } from '../content/company.ts'
-import { engineName } from '../content/freight.ts'
+import { planningError, worksPrice } from '../sim/planning.ts'
+import { money, stopDetails } from './working.tsx'
+import { availableWorks, engineName, freight, industries, stopNames } from '../content/freight.ts'
 import { SaveBanner } from './backup.tsx'
 import { CompanyBook } from './company.tsx'
 import { Orders } from './orders.tsx'
@@ -97,6 +99,36 @@ function Settings({ game }: { game: Controls }) {
   </>
 }
 
+function Works({ game }: { game: Controls }) {
+  const s = game.session
+  const [note, say] = useState('')
+  return <div class="works-book">
+    <div class="ledger-strip"><b>Willowmere works</b><span><Icon name="cash" size={19}/> Cash <b>{money(s.state.cash)}</b></span></div>
+    {availableWorks(s.company.era).map(id => {
+      const site = s.state[id], work = industries[id], name = stopNames[id]
+      const sale = worksPrice(s.revision, id), sell = { kind: 'sellWorks', industry: id } as const
+      const reason = site && planningError(s.revision, sell)
+      return <section key={id} class="works-card">
+        <div><Icon name={id} size={37}/>
+          <div><h3>{name}</h3><strong>{id === 'mill' ? 'Logs → Lumber' : 'Lumber → Fine Millwork'}</strong>
+            <small>{site ? freight.sites[site].name + ' · ' + stopDetails(s, id) :
+              id === 'mill' ? 'Cut timber from Alderbrook.' : 'Sell crates at Pine Ridge or Copper Quay.'}</small>
+          </div>
+        </div>
+        <div class="works-actions">
+          <button class="choice" aria-label={(site ? 'Move ' : 'Place ') + work.name} onClick={() => game.siteIndustry(id)}>
+            {site ? 'Move' : 'Place · ' + money(work.price)}<Icon name="chevron" size={16}/></button>
+          {site && <button class="ink-link" aria-label={'Sell ' + work.name} aria-describedby={reason ? 'sell-' + id : undefined}
+            disabled={!!reason} onClick={() => say(s.commit(sell) ?? name + ' returned for ' + money(sale) + '.')}>
+            {sale === work.price ? 'Refund' : 'Sell'} · {money(sale)}</button>}
+        </div>
+        {reason && <small id={'sell-' + id}>{reason}</small>}
+      </section>
+    })}
+    <p role="status">{note || 'Move works free of charge. Undo any sale or purchase before dispatch.'}</p>
+  </div>
+}
+
 function Help({ game }: { game: Controls }) {
   const key = (k: Binding) => <kbd>{keyName(game.bindings[k])}</kbd>
   return <>
@@ -133,6 +165,12 @@ function Help({ game }: { game: Controls }) {
       second pair across the river. Adjust either curve before confirming.</p>
     <p>Choose <b>Serve quay</b> and check <b>Orders</b>. Both trains can sell lumber for a
       ${company.quay.premium} export premium per bundle. Loaded wagons keep their buyer.</p>
+    <h3>The Golden Age · 1910</h3>
+    <p>Choose <b>Works</b> to place a Timber Joinery on a second plot. Order a train from the sawmill to
+      the joinery to earn the lumber tariff. Then carry the crates to town or export them at Copper Quay.</p>
+    <p>Find <b>Grand Pavilion</b> and choose <b>Show connection</b>. Join both pairs of pins, select the
+      new route, then commission <b>The Sovereign</b> in the Catalogue. Each Clerestory Coach holds six
+      passengers. They pay on arrival at their own station. You can also run between the two original towns.</p>
     <h3>Watch the working day</h3>
     <p>Pull the brass lever or press {key('dispatch')}. The trains run themselves from six to six.
       Speed up with {key('double')} or {key('fast')}. Pause to inspect the table. Orders and construction resume after sunset.</p>
@@ -197,10 +235,10 @@ export function Drawer({ game, panel }: { game: Controls; panel: Panel }) {
         <ReceiptSlip game={game}/>
       </> : <>
       <header><h2 id="drawer-title">{panel === 'orders' && <Icon name="train" size={24}/>} {panel === 'network' && <Icon name="network" size={24}/>}
-        {{ catalogue: 'Equipment catalogue', badges: 'Company badges', network: 'Find on map', settings: 'Settings', help: 'How to play', orders: game.session.planning ? 'Train orders' : 'Manifest' }[panel]}</h2>
+        {{ works: 'Works', catalogue: 'Equipment catalogue', badges: 'Company badges', network: 'Find on map', settings: 'Settings', help: 'How to play', orders: game.session.planning ? 'Train orders' : 'Manifest' }[panel]}</h2>
         <button aria-label="Close panel" onClick={() => game.togglePanel()}><Icon name="close"/></button></header>
       <div class="paper">
-        {panel === 'catalogue' || panel === 'badges' ? <CompanyBook game={game} panel={panel}/> :
+        {panel === 'works' ? <Works game={game}/> : panel === 'catalogue' || panel === 'badges' ? <CompanyBook game={game} panel={panel}/> :
           panel === 'network' ? <Directory game={game}/> : panel === 'orders' ? <Orders game={game}/> :
           panel === 'settings' ? <Settings game={game}/> : <Help game={game}/>}
       </div>
