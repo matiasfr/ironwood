@@ -35,6 +35,8 @@ Open the address Vite prints. Choose a Pioneer contract. Its cash reward depends
 
 **Lay track** starts with **Auto-route** on. Drag, tap two ends or use N and Enter. The preview bends around obstacles as you draw. Tap **Confirm** to build the whole section, or drag its middle or either end to adjust it. Tap **Auto-route** or press D to try **Manual** with the same ends. If the line stays red, move one end or try a shorter section.
 
+**Changed your mind?** Tap away from a preview, right-click or press Escape to drop it. Drag away from the handles to pan without losing your work. With only the first end chosen, tap its checkmark to release it. After you build to open ground, tap the ringed **+** or press N and Enter to continue. You can leave the end for later and dispatch on a working circuit.
+
 You can lay, adjust and remove track under a train. In **Pan**, tap an open pin to start building or a turnout to choose a section. Trains stay put when their rails still line up. If an edit or route switch moves one, the ticket names the train and its return stop before you confirm. It keeps its cargo and earns nothing for the move. Deliver lumber promised to Copper Quay before closing its route.
 
 For a keyboard start, choose a contract with Tab and Enter, then press N, Enter, N, Enter, Enter, M, Enter, Space. Use Option+Tab to visit buttons on macOS WebKit if Full Keyboard Access is off. L opens **Find**. Q and E rotate, H fits the table, and the question mark opens help. Settings includes key remapping, text scale, reduced motion and separate audio levels.

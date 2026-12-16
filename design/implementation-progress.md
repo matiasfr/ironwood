@@ -4,6 +4,32 @@
 
 Start with the [play instructions](../README.md#play-milestone-c), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
 
+## Leaving a track proposal and continuing from a free end
+
+The iPad follow-up in `1d73048` takes two familiar conventions from rail builders. [Transport Fever 2](https://www.transportfever2.com/wiki/gamemanual/streetstracks.html) lets the player confirm or dismiss a proposed section. [Factorio](https://wiki.factorio.com/Rail_planner) continues from the new rail end. In Ironwood, tapping away dismisses a preview and starting another section is optional.
+
+**Leave the preview.** Once both ends are set, a tap or click off the line and its handles clears the drawing, quote and any train return warning. Dragging away from the handles pans. Pinching, opening Settings or looking in Find preserves the proposal. Choosing a destination or switching to Orders, Catalogue or badges clears it. A different open pin can start the next drawing directly. The same tap-away gesture releases a section chooser, adjustment, removal or proposed service change. No cash, cargo, reservation, undo step or replay entry changes.
+
+**Keep the railway.** Tapping away from the Copper Quay return leaves the paid approach and one real open end. Pan and Dispatch are available immediately on the existing circuit. An introductory table with no circuit keeps Lay track ready. The opening gap still has to be closed to run trains.
+
+**Continue the line.** A double ring highlights the new free end or the other end of the wharf. Tap or click its **+**, or press N then Enter. A checkmark shows the selected start, including on bare ground or partway along a rail. Tap it again, use the cancel button or press Escape to release it. A different point sets the second end. Selecting the start alone leaves Dispatch available. Selection and dismissal are silent and use no motion. Only a confirmed build plays the construction cue. [Input checks](../tests/e2e/track-dismiss.spec.ts), [gesture tests](../tests/e2e/gestures.spec.ts), [audio checks](../tests/e2e/stations.spec.ts) and the [overlay audit](../tests/visual/drawing.ts) exercise this with pointer, keyboard, touch, mute and reduced motion.
+
+### Verification of tap-away and continuation
+
+All gates ran in sequence at `1d73048` on macOS using the local Node 26.13.0 and npm 11.20.0 runtime.
+
+| Check | Result |
+| --- | --- |
+| Typecheck, unit tests, replay and production build | `npm run check` passed in 1.66 s. The separate Vitest run passed 152 tests in 15 files in 1.24 s. |
+| Traffic stress | 344 days, 302,720 ticks, 1,130 edits, 31 assisted returns, 47 displacements and 2,554 deliveries in 2.98 s. No collisions, deadlocks or clearance violations. |
+| Playwright | 12 parity checks passed in 36.2 s. WebKit passed 67 tests in 54.9 s with two Chromium-only multi-touch skips. Chromium passed all 69 in 48.2 s. |
+| Visual audit | WebKit captured 155 views in 56.68 s. Chromium captured 155 in 68.71 s. Neither report found errors, clipped or covered controls, or targets below 44 × 44 CSS px. All 101 visible nameplates matched. |
+| Seed 1830 | Both replay logs matched `fe908fc` byte for byte. Content `a3841bf1`, Direct `ab9f10ab`, Scenic `51564703`, mortgage `0c5dbd64`, boiler `181aa412`, restarts `e6236697`. |
+
+Inspect `ipad-occupied-track-130.png` and `ipad-cleared-130.png` in `.local/snap/latest/` (WebKit) or `.local/snap/chromium/`. The $234 proposal disappears, cash stays at $2,143 and Kestrel keeps its log wagon at the bridge. Compare `ipad-extend-130.png` with `ipad-continue-130.png` for the next start. All four have `desktop-` and `phone-` versions.
+
+An additional one-finger Chromium run at 1210 × 748 and 640 × 360 kept the quote during a 24 px pan, then cleared it on a tap with 2 px of drift on each axis. The camera, journal and simulation remained unchanged by that tap. In both cases the player could redraw from the quay pin, confirm, undo, redo and dispatch. Each run delivered three additional loads and ended with hash `13e6b55f`. [Physical iPad testing](prototype.md#drawing-through-traffic-on-ipad) is still outstanding.
+
 ## Drawing around obstacles and through occupied points
 
 The owner’s iPad playtest on `fe908fc` put Kestrel’s cab over the Brook bridge turnout while the player was trying to connect Copper Quay. The [three-day reproduction](../tests/occupied.ts) brings Kestrel to within 326 mm of the points, hauling two logs. Chestnut is still unloading at Pine Ridge. Local commits `84f3797`, `eeb8115` and `c529242` address this case and the misleading red preview across obstacles.
