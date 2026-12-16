@@ -4,7 +4,7 @@
 //   npm run snap -- [--browser webkit|chromium|firefox] [--views csv]
 //                   [--out .local/snap/latest] [--baseline .local/snap/baseline]
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
-import { chromium, firefox, webkit, type Page } from '@playwright/test'
+import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
 import { centre, chooseClassic, controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
 import { commissionExpress, goldenPicks } from '../tests/e2e/golden.ts'
@@ -51,7 +51,8 @@ const { values } = parseArgs({ options: {
   'no-build': { type: 'boolean', default: false },
 } })
 
-const jobs = Number(values.jobs ?? Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2))))
+const maxDefaultJobs = platform() === 'darwin' ? 2 : 4
+const jobs = Number(values.jobs ?? Math.max(1, Math.min(maxDefaultJobs, Math.floor(availableParallelism() / 2))))
 if (!Number.isInteger(jobs) || jobs < 1 || jobs > 4) throw new Error('Choose one to four snapshot workers.')
 const engines = { webkit, chromium, firefox }
 if (!(values.browser in engines)) {
@@ -653,7 +654,9 @@ const args = values.browser === 'chromium'
       ? ['--use-gl=angle', '--use-angle=metal']
       : []
   : []
-const browser = await engine.launch({ args })
+// On macOS, recycle browser instances between session batches so WebKit.GPU /
+// Chromium Metal processes exit and return IOSurface allocations to WindowServer.
+const batchSize = platform() === 'darwin' ? 16 : Infinity
 
 try {
   const audits: ViewAudit[] = []
@@ -662,7 +665,7 @@ try {
   // Isolate each table in its own browser context. Preserve sheet order
   // regardless of how long a given dispatch or screenshot takes.
   const sessions = [...new Set(specs.map(spec => spec.run))]
-  async function capture(run: ViewSpec['run']) {
+  async function capture(browser: Browser, run: ViewSpec['run']) {
     const queue = new Set(specs.filter(spec => spec.run === run).map(spec => spec.name))
     const index = specs.findIndex(spec => spec.run === run)
     const spec = specs[index]!
@@ -756,109 +759,127 @@ try {
     captured[index] = { name: spec.name, audit }
   }
 
-  let next = 0
-  await Promise.all(Array.from({ length: Math.min(jobs, sessions.length) }, async () => {
-    while (next < sessions.length) await capture(sessions[next++]!)
-  }))
-
-  // Render a labeled contact sheet (+ optional baseline pixel diffs) in one page.
-  const sheetPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
-  // Serve only the files in this capture over intercepted, same-origin
-  // requests. A single JSON message of dozens of @2x PNGs can exhaust V8.
-  const gallery = baseUrl + '__contact__/'
-  const files = new Map<string, string>()
-  await sheetPage.route(gallery + '**', async route => {
-    const url = route.request().url()
-    if (url === gallery) return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
-    const path = files.get(url)
-    if (!path) return route.abort()
-    return route.fulfill({ path, contentType: 'image/png' })
-  })
-  await sheetPage.goto(gallery)
-  const tiles = captured.map(({ name, audit }) => {
-    const baseFile = join(baselineDir, `${name}.png`)
-    const src = gallery + name + '.png'
-    const baseSrc = existsSync(baseFile) ? gallery + 'base-' + name + '.png' : null
-    files.set(src, audit.file)
-    if (baseSrc) files.set(baseSrc, baseFile)
-    return {
-      name, src, baseSrc,
-      meta: `${audit.viewport.width}×${audit.viewport.height}${audit.viewport.dpr > 1 ? ` @${audit.viewport.dpr}x` : ''}` +
-        (audit.errors.length ? ` · ${audit.errors.length} ERR` : '') +
-        (audit.clipped.length ? ` · ${audit.clipped.length} CLIP` : ''),
+  const chunk = Number.isFinite(batchSize) ? batchSize : Math.max(1, sessions.length)
+  for (let start = 0; start < sessions.length; start += chunk) {
+    const batch = sessions.slice(start, start + chunk)
+    const browser = await engine.launch({ args })
+    try {
+      let next = 0
+      await Promise.all(Array.from({ length: Math.min(jobs, batch.length) }, async () => {
+        while (next < batch.length) await capture(browser, batch[next++]!)
+      }))
+    } finally {
+      await browser.close()
     }
-  })
+  }
 
-  const { sheetB64, diffs } = await sheetPage.evaluate(async items => {
-    const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => {
-      const img = new Image()
-      img.onload = () => res(img)
-      img.onerror = rej
-      img.src = src
+  // Render a labeled contact sheet (+ optional baseline pixel diffs) in a fresh browser.
+  const sheetBrowser = await engine.launch({ args })
+  let sheetB64 = ''
+  let diffs: Record<string, number> = {}
+  try {
+    const sheetPage = await sheetBrowser.newPage({ viewport: { width: 1280, height: 900 } })
+    // Serve only the files in this capture over intercepted, same-origin
+    // requests. A single JSON message of dozens of @2x PNGs can exhaust V8.
+    const gallery = baseUrl + '__contact__/'
+    const files = new Map<string, string>()
+    await sheetPage.route(gallery + '**', async route => {
+      const url = route.request().url()
+      if (url === gallery) return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+      const path = files.get(url)
+      if (!path) return route.abort()
+      return route.fulfill({ path, contentType: 'image/png' })
     })
-    // Keep the complete table of views small enough to inspect as one
-    // image. Targeted reviews and each individual capture stay detailed.
-    const compact = items.length > 12
-    const cols = compact ? 4 : Math.min(2, items.length)
-    const rows = Math.ceil(items.length / cols)
-    const tileW = compact ? 396 : 680, tileH = compact ? 232 : 420, headerH = 34, pad = 12
-    const canvas = document.createElement('canvas')
-    canvas.width = cols * tileW + (cols + 1) * pad
-    canvas.height = rows * (tileH + headerH) + (rows + 1) * pad
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#1b1410'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    const diffPcts: Record<string, number> = {}
-    const tmp = document.createElement('canvas')
-    const tctx = tmp.getContext('2d', { willReadFrequently: true })!
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]!
-      const img = await load(item.src)
-      let diffLabel = ''
-      if (item.baseSrc) {
-        const base = await load(item.baseSrc)
-        if (base.width === img.width && base.height === img.height) {
-          tmp.width = img.width
-          tmp.height = img.height
-          tctx.drawImage(img, 0, 0)
-          const a = tctx.getImageData(0, 0, img.width, img.height).data
-          tctx.clearRect(0, 0, img.width, img.height)
-          tctx.drawImage(base, 0, 0)
-          const b = tctx.getImageData(0, 0, img.width, img.height).data
-          let changed = 0
-          for (let p = 0; p < a.length; p += 4) {
-            if (Math.abs(a[p]! - b[p]!) + Math.abs(a[p + 1]! - b[p + 1]!) + Math.abs(a[p + 2]! - b[p + 2]!) > 18) {
-              changed++
-            }
-          }
-          const pct = Math.round((changed / (img.width * img.height)) * 10000) / 100
-          diffPcts[item.name] = pct
-          diffLabel = ` · Δ${pct}%`
-        }
+    await sheetPage.goto(gallery)
+    const tiles = captured.map(({ name, audit }) => {
+      const baseFile = join(baselineDir, `${name}.png`)
+      const src = gallery + name + '.png'
+      const baseSrc = existsSync(baseFile) ? gallery + 'base-' + name + '.png' : null
+      files.set(src, audit.file)
+      if (baseSrc) files.set(baseSrc, baseFile)
+      return {
+        name, src, baseSrc,
+        meta: `${audit.viewport.width}×${audit.viewport.height}${audit.viewport.dpr > 1 ? ` @${audit.viewport.dpr}x` : ''}` +
+          (audit.errors.length ? ` · ${audit.errors.length} ERR` : '') +
+          (audit.clipped.length ? ` · ${audit.clipped.length} CLIP` : ''),
       }
-      const col = i % cols, row = Math.floor(i / cols)
-      const x = pad + col * (tileW + pad)
-      const y = pad + row * (tileH + headerH + pad)
-      ctx.fillStyle = '#2c221b'
-      ctx.fillRect(x, y, tileW, headerH)
-      ctx.fillStyle = '#f8edcf'
-      ctx.font = 'bold 15px system-ui, sans-serif'
-      ctx.fillText(item.name, x + 10, y + 22)
-      ctx.fillStyle = '#c8b48a'
-      ctx.font = '13px system-ui, sans-serif'
-      const rightText = item.meta + diffLabel
-      ctx.fillText(rightText, x + tileW - ctx.measureText(rightText).width - 10, y + 22)
+    })
 
-      ctx.fillStyle = '#111'
-      ctx.fillRect(x, y + headerH, tileW, tileH)
-      const scale = Math.min(tileW / img.width, tileH / img.height)
-      const dw = img.width * scale, dh = img.height * scale
-      ctx.drawImage(img, x + (tileW - dw) / 2, y + headerH + (tileH - dh) / 2, dw, dh)
-    }
-    return { sheetB64: canvas.toDataURL('image/png').split(',')[1]!, diffs: diffPcts }
-  }, tiles)
+    const rendered = await sheetPage.evaluate(async items => {
+      const load = (src: string) => new Promise<HTMLImageElement>((res, rej) => {
+        const img = new Image()
+        img.onload = () => res(img)
+        img.onerror = rej
+        img.src = src
+      })
+      // Keep the complete table of views small enough to inspect as one
+      // image. Targeted reviews and each individual capture stay detailed.
+      const compact = items.length > 12
+      const cols = compact ? 4 : Math.min(2, items.length)
+      const rows = Math.ceil(items.length / cols)
+      const tileW = compact ? 396 : 680, tileH = compact ? 232 : 420, headerH = 34, pad = 12
+      const canvas = document.createElement('canvas')
+      canvas.width = cols * tileW + (cols + 1) * pad
+      canvas.height = rows * (tileH + headerH) + (rows + 1) * pad
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = '#1b1410'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      const diffPcts: Record<string, number> = {}
+      const tmp = document.createElement('canvas')
+      const tctx = tmp.getContext('2d', { willReadFrequently: true })!
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i]!
+        const img = await load(item.src)
+        let diffLabel = ''
+        if (item.baseSrc) {
+          const base = await load(item.baseSrc)
+          if (base.width === img.width && base.height === img.height) {
+            tmp.width = img.width
+            tmp.height = img.height
+            tctx.drawImage(img, 0, 0)
+            const a = tctx.getImageData(0, 0, img.width, img.height).data
+            tctx.clearRect(0, 0, img.width, img.height)
+            tctx.drawImage(base, 0, 0)
+            const b = tctx.getImageData(0, 0, img.width, img.height).data
+            let changed = 0
+            for (let p = 0; p < a.length; p += 4) {
+              if (Math.abs(a[p]! - b[p]!) + Math.abs(a[p + 1]! - b[p + 1]!) + Math.abs(a[p + 2]! - b[p + 2]!) > 18) {
+                changed++
+              }
+            }
+            const pct = Math.round((changed / (img.width * img.height)) * 10000) / 100
+            diffPcts[item.name] = pct
+            diffLabel = ` · Δ${pct}%`
+          }
+        }
+        const col = i % cols, row = Math.floor(i / cols)
+        const x = pad + col * (tileW + pad)
+        const y = pad + row * (tileH + headerH + pad)
+        ctx.fillStyle = '#2c221b'
+        ctx.fillRect(x, y, tileW, headerH)
+        ctx.fillStyle = '#f8edcf'
+        ctx.font = 'bold 15px system-ui, sans-serif'
+        ctx.fillText(item.name, x + 10, y + 22)
+        ctx.fillStyle = '#c8b48a'
+        ctx.font = '13px system-ui, sans-serif'
+        const rightText = item.meta + diffLabel
+        ctx.fillText(rightText, x + tileW - ctx.measureText(rightText).width - 10, y + 22)
+
+        ctx.fillStyle = '#111'
+        ctx.fillRect(x, y + headerH, tileW, tileH)
+        const scale = Math.min(tileW / img.width, tileH / img.height)
+        const dw = img.width * scale, dh = img.height * scale
+        ctx.drawImage(img, x + (tileW - dw) / 2, y + headerH + (tileH - dh) / 2, dw, dh)
+      }
+      return { sheetB64: canvas.toDataURL('image/png').split(',')[1]!, diffs: diffPcts }
+    }, tiles)
+    sheetB64 = rendered.sheetB64
+    diffs = rendered.diffs
+  } finally {
+    await sheetBrowser.close()
+  }
 
   for (const audit of audits) {
     if (audit.view in diffs) audit.pixelDiffPct = diffs[audit.view]
@@ -895,6 +916,5 @@ try {
   }
   console.log(`snap (${values.browser}): ${audits.length} views in ${report.durationSec}s -> ${sheetPath}`)
 } finally {
-  await browser.close()
   await server.close()
 }

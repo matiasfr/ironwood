@@ -11,7 +11,9 @@ export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 4,
+  // Cap macOS to 2 parallel GPU browser workers so overnight WebKit/Chromium Metal
+  // sweeps do not exhaust WindowServer IOSurface limits.
+  workers: process.env.CI || process.platform === 'darwin' ? 2 : 4,
   reporter: 'list',
   expect: { timeout: 12_000 },
   use: {
