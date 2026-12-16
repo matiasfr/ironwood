@@ -74,9 +74,9 @@ export const company = z.object({
     contract: {
       name: 'Freight Contract', group: 'Economic', rarity: 'Common', miss: 'No freight changed hands.',
       ranks: [
-        { value: 9, rule: '+$9 per log or lumber bundle delivered.' },
-        { value: 16, rule: '+$16 per log or lumber bundle delivered.' },
-        { value: 20, bonus: 25, rule: '+$20 per bundle, plus $25 for hauls of 13 m or more.' },
+        { value: 9, rule: '+$9 per unit of freight delivered.' },
+        { value: 16, rule: '+$16 per unit of freight delivered.' },
+        { value: 20, bonus: 25, rule: '+$20 per freight unit, plus $25 on hauls of 13 m or more.' },
       ],
     },
     bounty: {
@@ -88,11 +88,11 @@ export const company = z.object({
       ],
     },
     export: {
-      name: 'Board Merchant', group: 'Economic', rarity: 'Uncommon', miss: 'No lumber reached a buyer.',
+      name: 'Board Merchant', group: 'Economic', rarity: 'Uncommon', miss: 'No lumber sold at Pine Ridge or Copper Quay.',
       ranks: [
-        { value: 35, rule: '+$35 per lumber bundle sold.' },
-        { value: 55, rule: '+$55 per lumber bundle sold.' },
-        { value: 70, bonus: 45, rule: '+$70 per lumber bundle, plus $45 at Copper Quay.' },
+        { value: 35, rule: '+$35 per lumber bundle sold in town or at the quay.' },
+        { value: 55, rule: '+$55 per lumber bundle sold in town or at the quay.' },
+        { value: 70, bonus: 45, rule: '+$70 per bundle sold in town, $115 at the quay.' },
       ],
     },
     boiler: {
@@ -100,7 +100,7 @@ export const company = z.object({
       ranks: [
         { value: 40, rule: 'Accelerate and brake 40% faster.' },
         { value: 65, rule: 'Accelerate and brake 65% faster.' },
-        { value: 85, bonus: 1, rule: '85% faster starts and stops. Two wagons save $1/m.' },
+        { value: 85, bonus: 1, rule: '85% faster starts and stops. Two wagons or coaches save $1/m.' },
       ],
     },
     hoist: {
@@ -124,7 +124,7 @@ export const company = z.object({
       ranks: [
         { value: 2, rule: '×2 valuation on full trains.' },
         { value: 3, rule: '×3 valuation on full trains.' },
-        { value: 4, bonus: 0, rule: '×4 on full trains or any train with two wagons.' },
+        { value: 4, bonus: 0, rule: '×4 on full trains or any train with two wagons or coaches.' },
       ],
     },
     scenic: {
@@ -132,22 +132,22 @@ export const company = z.object({
       ranks: [
         { value: 9, rule: '×9 past the folly and lake. Bend the gap inland.' },
         { value: 14, rule: '×14 past both the folly and the lake.' },
-        { value: 20, bonus: 35, rule: '×20 and +$35 per bundle past both sights.' },
+        { value: 20, bonus: 35, rule: '×20 and +$35 per passenger or freight unit past both sights.' },
       ],
     },
     junction: {
-      name: 'Grand Junction', group: 'Prestige', rarity: 'Uncommon', miss: 'No qualifying delivery after the other engine.',
+      name: 'Grand Junction', group: 'Prestige', rarity: 'Uncommon', miss: 'No qualifying delivery after another engine.',
       ranks: [
-        { value: 3, rule: '×3 after the other engine delivers here today.' },
-        { value: 4, rule: '×4 after the other engine delivers here today.' },
-        { value: 5, bonus: 0, rule: '×5 after the other engine delivers anywhere today.' },
+        { value: 3, rule: '×3 after another engine delivers here today.' },
+        { value: 4, rule: '×4 after another engine delivers here today.' },
+        { value: 5, bonus: 0, rule: '×5 after another engine delivers anywhere today.' },
       ],
     },
     history: {
-      name: 'Living History', group: 'Prestige', rarity: 'Rare', miss: 'No profitable service with a Pioneer veteran.',
+      name: 'Living History', group: 'Prestige', rarity: 'Rare', miss: 'No profitable service with a veteran.',
       ranks: [
-        { value: 2, rule: '×2 for an engine that worked in the previous era.' },
-        { value: 3, rule: '×3 for a veteran of the previous era.' },
+        { value: 2, rule: '×2 for an engine that worked in an earlier era.' },
+        { value: 3, rule: '×3 for a veteran of an earlier era.' },
         { value: 4, bonus: 0, rule: '×4 for the whole fleet if one engine is a veteran.' },
       ],
     },
@@ -160,7 +160,7 @@ export const company = z.object({
       ],
     },
     master: {
-      name: 'Station Master', group: 'Prestige', rarity: 'Rare', miss: 'No Prestige effect fired immediately to the left.',
+      name: 'Station Master', group: 'Prestige', rarity: 'Rare', miss: 'No neighbouring Prestige multiplier to repeat.',
       ranks: [
         { value: 1, rule: 'Repeat the Prestige multiplier immediately to the left.' },
         { value: 2, rule: 'Repeat the left Prestige multiplier with +1 (×2 becomes ×3).' },

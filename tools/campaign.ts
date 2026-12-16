@@ -147,12 +147,19 @@ export function sweepRoutes(first: number) {
   return ([false, true, 'golden'] as const).map(scenic => {
     let pioneer = 0, industrial = 0, golden = 0, excursions = 0, millwork = 0, nineDays = 0, saved = 0, built = 0, exported = 0
     const defeats = [], missedQuay = []
+    const growth: bigint[] = []
+    const metAtSunset = [0, 0, 0]
     for (let i = 0; i < count; ++i) {
       const seed = first + i
       const { days, branch, result } = campaign(seed, scenic)
       if (days.some(d => !d.rescue && d.era === 0 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(0).target)) ++pioneer
       if (days.some(d => !d.rescue && d.era === 1 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(1).target)) ++industrial
       if (days.some(d => !d.rescue && d.era === 2 && d.eraDay === 3 && BigInt(d.growth) >= eraAt(2).target)) ++golden
+      const finalEra = days.filter(d => d.era === 2 && !d.rescue)
+      for (const [index, d] of finalEra.entries()) {
+        if (BigInt(d.growth) >= eraAt(2).target) metAtSunset[index]!++
+      }
+      if (finalEra.length) growth.push(BigInt(finalEra.at(-1)!.growth))
       if (days.some(d => d.pavilion)) ++excursions
       if (days.some(d => d.units.millwork)) ++millwork
       if (result === 'defeat') defeats.push(seed)
@@ -162,8 +169,16 @@ export function sweepRoutes(first: number) {
       if (days.some(d => d.exports)) ++exported
       else if (scenic && days.some(d => d.era)) missedQuay.push(seed)
     }
+    // Keep the full three-day distribution separate from rescue results.
+    // Reference cuts use the same decisions, grants and equipment.
+    growth.sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
+    const percentile = (p: number) => growth[Math.ceil(growth.length * p) - 1]?.toString()
+    const thresholds = [1000000, eraAt(2).target, 1562500, 2500000].map(target =>
+      ({ target, met: growth.filter(g => g >= target).length }))
+    assert.equal(golden, metAtSunset[2])
     return { first, count, route: scenic === 'golden' ? 'golden' : scenic ? 'scenic' : 'direct', pioneer, industrial,
-      golden, excursions, millwork, nineDays, saved, victories: nineDays + saved, built, exported, missedQuay, defeats }
+      golden, excursions, millwork, nineDays, saved, victories: nineDays + saved, built, exported, missedQuay, defeats,
+      goldenAge: { entrants: growth.length, metAtSunset, p25: percentile(.25), median: percentile(.5), p75: percentile(.75), thresholds } }
   })
 }
 

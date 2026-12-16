@@ -59,6 +59,16 @@ export function tariff(stage: Goods, from: Point, to: Point) {
   return { base, demand, completion, factor, distance, amount: base + demand + completion + distance }
 }
 
+// Look forward through a repeating order, including an unfinished lift
+// or delivery at the current call. Only lumber can go to the Joinery.
+export function nextBuyer(order: readonly Stop[], from: Stop, stage: 'lumber' | 'millwork') {
+  const start = Math.max(0, order.indexOf(from))
+  for (let i = 0; i < order.length; ++i) {
+    const stop = order[(start + i) % order.length]
+    if (stop === 'pine' || stop === 'quay' || (stage === 'lumber' && stop === 'joinery')) return stop
+  }
+}
+
 export function destination(to: Stop, site: Site, joinery?: Site) {
   switch (to) {
     case 'mill': return millPoint(site)

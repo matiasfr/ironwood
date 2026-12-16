@@ -6,8 +6,8 @@ import { activePlaces } from '../src/content/places.ts'
 import { emptyProfile, recordProfile } from '../src/persistence/profile.ts'
 import { capture, exportJSON, importJSON, restore, seal } from '../src/persistence/schema.ts'
 import { Session } from '../src/session/session.ts'
-import { applyBadges, validateStrip } from '../src/sim/badges.ts'
-import { boardingTicks, craftTicks, eraValue, eventResult, performanceFor } from '../src/sim/company.ts'
+import { applyBadges, eligible, validateStrip } from '../src/sim/badges.ts'
+import { boardingTicks, craftTicks, draw, eraValue, eventResult, performanceFor } from '../src/sim/company.ts'
 import { capacity } from '../src/sim/day.ts'
 import { millPoint, quantity, settle, stationPoint, type Ledger, type Lot, type Delivery } from '../src/sim/ledger.ts'
 import { pavilionLinks } from '../src/sim/network.ts'
@@ -155,6 +155,70 @@ describe('D2 • A third working railway', () => {
 })
 
 describe('Golden Age badges, contracts and collection', () => {
+  it('recognises a shared delivery between any two engines and keeps express traffic out of Board Merchant', () => {
+    const game = goldenMorning()
+    const s = structuredClone(game.state)
+    s.company.badges = [{ id: 'junction', rank: 1 }, { id: 'master', rank: 1 }, { id: 'export', rank: 2 }]
+    const lamps = () => s.company.badges.map((_, i) => eligible(s, game.service, i))
+    for (const t of s.trains) {
+      t.order = t.id === 'sovereign' ? ['pine', 'pavilion'] : ['alder', 'mill']
+      t.cargo = []
+    }
+    // Two trains can deliver logs to the mill while the express only carries people.
+    expect(lamps()).toEqual([true, true, false])
+    const other = s.trains.find(t => t.id === 'kestrel')!
+    other.order = ['mill', 'joinery', 'quay']
+    expect(lamps()).toEqual([false, false, false])
+    other.order = ['mill', 'quay']
+    expect(lamps()).toEqual([false, false, true])
+    other.order = ['mill', 'pine']
+    expect(lamps()).toEqual([true, true, true])
+    // Calling at Alderbrook for passengers and collecting logs there is not a joint delivery.
+    other.order = ['mill', 'quay']
+    express(s)!.order = ['alder', 'pavilion']
+    expect(lamps()).toEqual([false, false, true])
+    s.company.badges[0] = { id: 'junction', rank: 3 }
+    expect(lamps()).toEqual([true, true, true])
+  })
+
+  it('uses the actual passenger endpoints for Long Haul instead of measuring from the sawmill', () => {
+    const game = goldenMorning()
+    const s = structuredClone(game.state)
+    s.company.badges = [{ id: 'distance', rank: 1 }]
+    s.mill = 'orchard'
+    for (const t of s.trains) {
+      t.order = t.id === 'sovereign' ? ['alder', 'pine'] : ['alder', 'mill']
+      t.cargo = []
+    }
+    // Neither town lies 13 m from Orchard Bank, but the two platforms are 14.5 m apart.
+    expect(eligible(s, game.service, 0)).toBe(true)
+    s.trains = s.trains.filter(t => t.id !== 'sovereign')
+    expect(eligible(s, game.service, 0)).toBe(false)
+  })
+
+  it('keeps Master Joiner lit until the already dispatched crates are sold', () => {
+    const game = goldenMorning('dispatch', 9)
+    expect(game.commit({ kind: 'sellWorks', industry: 'joinery' })).toBeUndefined()
+    const slot = game.company.badges.findIndex(p => p.id === 'joiner')
+    expect(eligible(game.state, game.service, slot)).toBe(true)
+    closeDay(game, 4)
+    expect(game.paper!.deliveries.some(d => d.hits?.some(h => h.badge === 'joiner'))).toBe(true)
+    expect(eligible(game.state, game.service, slot)).toBe(false)
+  })
+
+  it('still offers the final unowned Golden Age badge when two rank-ups fill the other cards', () => {
+    const game = goldenMorning()
+    const s = structuredClone(game.state)
+    s.company.badges = [{ id: 'full', rank: 1 }, { id: 'contract', rank: 1 },
+      { id: 'excursion', rank: 1 }, { id: 'joiner', rank: 1 }, { id: 'comfort', rank: 1 }]
+    for (let i = 0; i < 64; ++i) {
+      draw(s)
+      expect(s.company.draft[2]).toBe('timetable')
+      expect(new Set(s.company.draft).size).toBe(3)
+      expect(s.company.draft.slice(0, 2).every(id => s.company.badges.some(p => p.id === id))).toBe(true)
+    }
+  })
+
   it.each([1, 2, 3] as Rank[])('applies each new rank %i to actual eligibility, ticket counts and service times', rank => {
     const s = goldenMorning(), motor = express(s.state)!, book = emptyBook()
     s.company.badges = goldenBadges.map(id => ({ id, rank }))

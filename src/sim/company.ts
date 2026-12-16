@@ -67,11 +67,12 @@ export function draw(s: Railway) {
   if (s.trains.length > 1) relevant.push('junction')
   if (c.era) relevant.push('history')
   if (s.mill === 'meadow') relevant.push('distance')
-  // One invitation from the new catalogue on each Golden Age draw,
-  // including upgrades. Keep both historic RNG streams unchanged.
+  // Keep one unowned Golden Age badge available for the third card.
+  // Otherwise the wildcard can take the last one and be replaced by a
+  // rank-up. Keep both historic RNG streams and the three draws intact.
   const golden = hasTerrace(c.era) ? goldenBadges.filter(id => pool.includes(id)) : []
   const first = take(pool.filter(id => relevant.includes(id)))
-  const second = take(pool)
+  const second = take(golden.length === 1 ? pool.filter(id => id !== golden[0]) : pool)
   const rare = pool.filter(id => badges[id].rarity === 'Rare' && (id !== 'history' || c.era) &&
     (id !== 'master' || c.badges.some(b => badges[b.id].group === 'Prestige')))
   const third = take(golden.length ? pool.filter(id => golden.some(g => g === id)) : rare.reverse())

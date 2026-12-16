@@ -8,7 +8,7 @@ import { type Company, craftTicks, openCompany, performanceFor, transferTicks, p
 import { advanceMotion } from './motion.ts'
 import { stream } from './seed.ts'
 import { chainage, frontLength, wrap, grants, tailClear, tailLength, type Block, type Road, type Service } from './traffic.ts'
-import { type Ledger, type Lot, quantity, storeLot, take, cost, settle, stationPoint, millPoint, totals, destination } from './ledger.ts'
+import { type Ledger, type Lot, quantity, storeLot, take, cost, settle, stationPoint, millPoint, totals, destination, nextBuyer } from './ledger.ts'
 
 export type Activity = 'boarding' | 'platform' | 'loading' | 'unloading' | 'supply' | 'traffic' | 'queued' | 'ready' | 'moving'
 export type Train = {
@@ -108,11 +108,7 @@ const buyer = (stops: Stop[]) => stops.includes('pine') || stops.includes('quay'
 export function lumberBuyer(t: Train, stops = t.order) {
   const stage = t.cargo[0]?.stage ?? (t.activity === 'loading' ? loadingGoods(t) : undefined)
   if (stage !== 'lumber' && stage !== 'millwork') return
-  const start = Math.max(0, stops.indexOf(t.next))
-  for (let i = 0; i < stops.length; i++) {
-    const stop = stops[(start + i) % stops.length]
-    if (stop === 'pine' || stop === 'quay' || (stage === 'lumber' && stop === 'joinery')) return stop
-  }
+  return nextBuyer(stops, t.next, stage)
 }
 
 export function orderError(stops: Stop[], t: Train) {
@@ -225,10 +221,7 @@ function stockAt(s: Railway, t: Train) {
 // raw logs. If the racks are full the empty train can still collect crates.
 function spaceForBoards(s: Railway, t: Train) {
   if (!s.joinery || !t.order.includes('joinery')) return true
-  const i = t.order.indexOf('mill')
-  const firstBuyer = t.order.slice(i + 1).concat(t.order.slice(0, i)).find(stop =>
-    stop === 'joinery' || stop === 'pine' || stop === 'quay')
-  if (firstBuyer !== 'joinery') return true
+  if (nextBuyer(t.order, 'mill', 'lumber') !== 'joinery') return true
   let space = yardLimit - quantity(s.golden!.intake)
   for (const engine of s.trains) if (lumberBuyer(engine) === 'joinery') space -= quantity(engine.cargo)
   return space > 0
