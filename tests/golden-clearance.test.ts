@@ -22,6 +22,18 @@ function bridges() {
   return { parts, blocks: { block, local } as Blocks }
 }
 
+it('measures the rebuilt engine and its guard independently of their operating IDs', () => {
+  for (const rebuilt of [false, true]) {
+    const game = goldenMorning('planning', 7, rebuilt)
+    const lead = game.trains[0]!
+    expect(lead.id).toBe('chestnut')
+    const train = bodies(game.service!.roads.chestnut, lead, game.company.rebuilt)
+    expect(train[0]).toMatchObject(rebuilt ? { front: 1.08, rear: 1.08, width: .494 } : { front: 1.18, rear: 1.10, width: .48 })
+    expect(train[1]!.width).toBe(.51)
+    expect(train.at(-1)!.width).toBe(.5)
+  }
+})
+
 it('sweeps the express through both bridges, the arch, the footbridge and opposing platform roads at 10 mm intervals', () => {
   expect(frontLength('sovereign')).toBe(1400)
   const roof = stock.sovereign.chimney[2]! + railHeight
@@ -36,7 +48,8 @@ it('sweeps the express through both bridges, the arch, the footbridge and opposi
     wharf(blocks)
     eastViaduct(blocks, game.plan)
     const { sovereign, kestrel, chestnut } = game.service!.roads
-    const royal = game.trains[2]!, opposing = game.trains[1]!
+    const royal = game.trains.find(t => t.id === 'sovereign')!, opposing = game.trains.find(t => t.id === 'kestrel')!
+    expect(royal.wagons).toBe(2)
     expect(chainage(sovereign, sovereign.stops.pine)).toBe(chestnut.stops.pine)
     expect(sovereign.mainOffset).toBe(-233)
     const parked = [0, kestrel.stops.pine].flatMap(distance => bodies(kestrel, { ...opposing, distance }))
@@ -82,8 +95,10 @@ it('keeps both clerestories apart on a sustained 1.83 m minimum-radius curve', (
     return { x: r * Math.cos(a), y: r * Math.sin(a), z: 0, d: a * r }
   })
   const tight = { ...road, samples, length: 2 * Math.PI * r }
+  const express = game.trains.find(t => t.id === 'sovereign')!
+  expect(express.wagons).toBe(2)
   for (const { d: distance } of samples) {
-    const cars = bodies(tight, { ...game.trains[2]!, distance })
+    const cars = bodies(tight, { ...express, distance })
     expect(separation(cars[0]!, cars[1]!)).toBeGreaterThan(0)
     expect(separation(cars[1]!, cars[2]!)).toBeGreaterThan(0)
   }

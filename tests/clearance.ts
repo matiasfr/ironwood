@@ -5,9 +5,12 @@ import { pose } from '../src/sim/motion.ts'
 import dimensions from '../art/rolling-stock.json' with { type: 'json' }
 
 // Physical body envelopes, independent of the block checks in the scheduler.
-export function bodies(road: Road, t: Train) {
+export function bodies(road: Road, t: Train, rebuilt = false) {
+  // A rebuild keeps Chestnut's operating ID but changes both its length
+  // and its width. Use the physical model, including the trailing van.
+  const engine = t.id === 'chestnut' && rebuilt ? dimensions.monarch : dimensions[t.id]
   return Array.from({ length: 1 + t.wagons + Number(freight.engines[t.id].guard) }, (_, i) => {
-    const part = i ? (t.id === 'sovereign' ? dimensions.coach : dimensions.open) : dimensions[t.id]
+    const part = !i ? engine : i > t.wagons ? dimensions.van : t.id === 'sovereign' ? dimensions.coach : dimensions.open
     return { ...pose(road, t.distance, i), id: t.id, body: t.id === 'sovereign' ? i ? .90 : 1.10 : i ? .86 : 1.01, width: part.bounds[1]![1]!,
       front: part.front[0]!, rear: -part.rear[0]! }
   })

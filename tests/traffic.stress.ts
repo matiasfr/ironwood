@@ -44,7 +44,7 @@ function checkClearance({ state, service }: Run) {
       held.add(key)
     }
   }
-  const stock = state.trains.flatMap(t => bodies(service.roads[t.id], t))
+  const stock = state.trains.flatMap(t => bodies(service.roads[t.id], t, state.company.rebuilt))
   for (let i = 0; i < stock.length; i++) for (let j = 0; j < i; j++) {
     const d = separation(stock[i]!, stock[j]!)
     assert.ok(d > 0, 'Overlap between vehicles ' + i + ' and ' + j)
