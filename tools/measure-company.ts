@@ -30,6 +30,7 @@ try {
       page.on('request', req => { if (/^https?:/.test(req.url()) && !req.url().startsWith(base)) errors.push(req.url()) })
       await page.goto(base)
       await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+      for (const name of ['New company', 'Entrepreneur', 'Start company']) await choose(name)
       await choose('Choose Pioneer fair')
       await board.build(touch)
       const days = []

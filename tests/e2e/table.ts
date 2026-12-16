@@ -56,6 +56,14 @@ export function controls(page: Page) {
   return { button, pins, point, press, choose, join, mill, build, hold, until, sunset, tomorrow, drag, status: page.getByRole('status'), canvas: page.locator('canvas') }
 }
 
+// The public first visit is Hobbyist. Reference campaigns explicitly
+// charter the original Entrepreneur rules through the launcher's real UI.
+export async function chooseClassic(page: Page, touch = false) {
+  const { choose } = controls(page)
+  for (const name of ['New company', 'Entrepreneur', 'Start company']) await choose(name, touch)
+  await expect(page.locator('.decision .banner')).toContainText('Entrepreneur')
+}
+
 // Follow the ordinary Scenic route to the day-four planning table.
 export async function openEasternLeaf(page: Page, { touch = true, bridge = false } = {}) {
   const board = controls(page)
@@ -156,6 +164,7 @@ export const test = base.extend<{ board: ReturnType<typeof controls> }>({
       if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) errors.push(request.url())
     })
     await page.goto('/')
+    await chooseClassic(page)
     const board = controls(page)
     await board.choose('Choose Pioneer fair')
     await expect(board.pins).toHaveCount(2)

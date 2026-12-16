@@ -47,6 +47,7 @@ try {
       page.on('request', req => { if (/^https?:/.test(req.url()) && !req.url().startsWith(url)) errors.push(req.url()) })
       await page.goto(url)
       const board = controls(page), choose = (name: string) => board.choose(name, touch)
+      for (const name of ['New company', 'Entrepreneur', 'Start company']) await choose(name)
       await choose('Choose Pioneer fair')
       await board.pins.nth(1).waitFor()
       // Read the manual-copy field without touching the system clipboard.

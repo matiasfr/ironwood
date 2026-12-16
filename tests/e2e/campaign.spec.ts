@@ -1,4 +1,4 @@
-import { expect, test, controls, pairedHarbor } from './table.ts'
+import { expect, test, controls, pairedHarbor, chooseClassic } from './table.ts'
 import { campaign } from '../../tools/campaign.ts'
 
 test('a keyboard-only direct company matches Node despite missing the roof contract', async ({ page, browserName }) => {
@@ -24,6 +24,9 @@ test('a keyboard-only direct company matches Node despite missing the roof contr
     await activate(day % 3 ? 'Plan day ' + (day + 1) : 'Accept day')
   }
   await page.goto('/')
+  await activate('New company')
+  await activate('Entrepreneur')
+  await activate('Start company')
   await activate('Choose Pioneer fair')
   await press('KeyN', 'Enter', 'KeyN', 'Enter', 'Enter', 'KeyM', 'Enter')
   await run(1)
@@ -66,6 +69,12 @@ test('a keyboard-only direct company matches Node despite missing the roof contr
   await expect(page.locator('.final-book')).toContainText('Reward missed')
   await expect(page.locator('.final-book')).toContainText('280,939 / 75,000')
   await expect(page.locator('.decision code')).toHaveText(campaign(1830, false).finalHash)
+  await activate('Hobby Room')
+  await expect(page.locator('.record')).toContainText('Victory')
+  await expect(page.locator('.trophy-shelf')).toContainText('Entrepreneur')
+  await activate('Use setup')
+  await expect(page.getByLabel('Company seed')).toHaveValue('1830')
+  await activate('Continue saved run')
   await activate('Restart')
   await expect(page.getByRole('dialog', { name: 'Pioneer · 1830' })).toContainText('$800 to invest')
   expect(errors).toEqual([])
@@ -301,6 +310,7 @@ for (const saved of [true, false]) {
       await choose(next)
     }
     await page.goto('/')
+    await chooseClassic(page)
     await choose('Choose Canal timber tender')
     await build()
     await run('Plan day 2')
@@ -328,6 +338,10 @@ for (const saved of [true, false]) {
       }
     }
     await expect(page.getByRole('dialog', { name: 'Defeat' })).toContainText((saved ? 7 : 4) + ' dispatches')
+    await choose('Hobby Room')
+    await expect(page.locator('.record')).toContainText('Defeat')
+    await expect(page.locator('.record')).toContainText('Seed 1830')
+    await choose('Continue saved run')
     await choose('Restart')
     await expect(page.locator('.funding')).toContainText('$800 to invest')
   })

@@ -6,7 +6,7 @@
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
-import { centre, controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
+import { centre, chooseClassic, controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
 import { eastReturn, enlarge, lakeEnds, projection } from '../tests/e2e/drawing.ts'
 import { auditNameplates } from '../tests/visual/nameplates.ts'
 import { auditDrawing } from '../tests/visual/drawing.ts'
@@ -59,6 +59,7 @@ if (!(values.browser in engines)) {
 const engine = engines[values.browser as keyof typeof engines]
 
 async function waitReady(page: Page) {
+  await chooseClassic(page)
   await page.getByRole('button', { name: 'Choose Pioneer fair' }).click()
   await page.locator('.end-pin').nth(1).waitFor({ state: 'visible', timeout: 15_000 })
   await page.waitForTimeout(120)
@@ -160,8 +161,9 @@ function freightView(screen: 'desktop' | 'ipad' | 'phone', shot: FreightView): V
 // Keep the whole walk on one page. The only verification controls are a
 // tick hold and extra ticks per frame. All planning goes through real buttons.
 const story = ['event', 'rewind', 'draft', 'scenic', 'rank-up', 'badges', 'missed', 'triggers', 'tallies', 'newspaper', 'industrial-event',
-  'unfolding', 'expanded', 'quay-open', 'quay-bell', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
-  'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike', 'victory', 'restart', 'rescue', 'defeat']
+  'unfolding', 'expanded', 'engine-traits-130', 'quay-open', 'quay-bell', 'quay-pins', 'quay-return', 'quay-connected', 'catalogue', 'hires', 'routing',
+  'quay', 'replacement', 'carried', 'masterwork', 'ranked', 'gold-strike', 'victory',
+  'ledger-130', 'hobby-room-130', 'cabinet-130', 'save-export-130', 'company-select-130', 'restart', 'rescue', 'defeat']
 function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
   const touch = screen !== 'desktop'
   const [width, height] = screen === 'phone' ? [640, 360] as const :
@@ -187,7 +189,7 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
       await choose('Confirm sawmill')
     }
     await page.goto(base)
-    await button('Choose Pioneer fair').waitFor()
+    await chooseClassic(page, touch)
     if (await snap('event')) return
     await choose('Choose Pioneer fair')
     await choose('Settings')
@@ -249,6 +251,11 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await page.waitForTimeout(1220)
     await button('Visit Copper Quay').waitFor()
     if (await snap('expanded')) return
+    await choose('Train orders')
+    await tapOrClick(page.locator('.service-history summary'), touch)
+    await page.locator('.service-history').evaluate(el => el.scrollIntoView({ block: 'center' }))
+    if (await snap('engine-traits-130')) return
+    await choose('Done')
     await choose('Visit Copper Quay')
     if (await snap('quay-open')) return
     await choose('Mute')
@@ -308,6 +315,20 @@ function companyViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await choose('Accept day')
     await page.getByRole('dialog', { name: 'Victory' }).waitFor()
     if (await snap('victory')) return
+    await choose('Hobby Room')
+    if (await snap('ledger-130')) return
+    await choose('Badge album')
+    await choose('Scenic Route · Silver')
+    if (await snap('hobby-room-130')) return
+    await choose('Cabinet')
+    if (await snap('cabinet-130')) return
+    await choose('Backups')
+    if (await snap('save-export-130')) return
+    await choose('New company')
+    await choose('Blackstone & Co.')
+    await choose('Tycoon')
+    if (await snap('company-select-130')) return
+    await choose('Continue saved run')
     await choose('Restart')
     if (await snap('restart')) return
     await choose('Choose Canal timber tender')
