@@ -38,6 +38,14 @@ For the next physical playtest, start a fresh company and observe before prompti
 
 [Seeded comparisons and screen checks](implementation-progress.md) establish possible outcomes. The physical C+ observations and five-player thresholds remain open.
 
+### Drawing through traffic on iPad
+
+The owner found Kestrel and its log wagon parked on the Brook bridge points while connecting Copper Quay. A red straight line also hid useful ways around obstacles. Repeat both tasks in Safari at 130% interface size.
+
+1. On a fresh table, draw across Copper Folly and Willowmere Lake. Before explaining the tools, observe whether the player sees the detour and can confirm it in one tap. Try **Manual** and **Auto-route** on the same two ends, drag a handle and undo. Watch for pauses under the finger, missed targets and obstructed prices.
+2. To recreate the [bridge setup](../tests/occupied.ts), choose Pioneer fair, close the gap and build at Brook Meadow. After day one take Scenic Route and set the Scenic curve to 1.3 m (one Shift+Left from the preset). Commission Kestrel and buy a wagon. Take Station Master after day two. After day three open the eastern leaf, choose Steamship launch and skip both drafts.
+3. Connect the approach, then start from the quay and finish on East curve near the bridge. Try the occupied junction with **Adjust** and **Remove**. Ask which train will move, where it will go and what happens to the logs. Compare the ticket with the result. Undo and try the two suggested pins and **Serve quay**. Verify both trains can leave Pine Ridge.
+
 ## Before expanding to the full campaign
 
 | Risk | Evidence to collect |

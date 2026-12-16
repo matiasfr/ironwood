@@ -1,8 +1,43 @@
 # Ironwood · Milestone C+
 
-**Depth & Agency · Willowmere · 1830 and 1870 · local build 0.3.1 · 2026-12-15 UTC**
+**Depth & Agency · Willowmere · 1830 and 1870 · local build 0.3.1 · 2026-12-16 UTC**
 
 Start with the [play instructions](../README.md#play-milestone-c), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
+
+## Drawing around obstacles and through occupied points
+
+The owner’s iPad playtest on `fe908fc` put Kestrel’s cab over the Brook bridge turnout while the player was trying to connect Copper Quay. The [three-day reproduction](../tests/occupied.ts) brings Kestrel to within 326 mm of the points, hauling two logs. Chestnut is still unloading at Pine Ridge. Local commits `84f3797`, `eeb8115` and `c529242` address this case and the misleading red preview across obstacles.
+
+**Occupied track.** Lay track, Adjust and Remove pick the rail or joint under a train. Pan lets an open pin start a line and a turnout open the section chooser. The [edit and route quotes](../src/sim/planning.ts) check the whole consist on the proposed service. A split under Chestnut’s last wagon leaves both trains exactly in place. A return that replaces Kestrel’s approach names its return to Pine Ridge before confirmation. Switching the standard loop can send both trains back to separate Pine Ridge berths. Each keeps cargo, distance earned and any unfinished transfer there. A return clears reservations and pays nothing. Closing the wharf uses the preceding private berth unless a loaded consignment needs the quay. [Occupied-track tests](../tests/occupied.test.ts) cover the buyer promise, Monarch, recovery, planning history, rewind and later delivery.
+
+**Auto-route.** [Live drawing](../src/sim/routing.ts) tries the direct fit, then pairs of 100 mm bends. When ordinary bends fail it searches a bounded set of straight and curved steps with a water, obstacle and track map. Compound sections meet the rail tangents, check the 1,830 mm radius along each cubic and pass the ordinary wheelbase, clearance, price and service checks. A repeated snapped target reuses the quote until the endpoints, mode or planning revision change. One confirm records one bend or a sequence of integer-millimetre cubic controls. One undo removes the entire section. [Routing tests](../tests/routing.test.ts) cover parallel rails, the Folly, lake, station, mill, quay, river crossings, cuts, resale, undo and replay. The search can miss a route. A red preview still lets the player move an end or build a shorter section.
+
+**Interaction contract.** In Lay track the pressed **Auto-route** button starts on. Tap, click, activate the focused button or press D to try **Manual** on the same pair of ends. The label, icon, live line, ticket and Confirm state update immediately. A switch click accompanies the change. The dashed line and return text are informational. Drag the handles or use G and the arrows to adjust the line. If the quay return has no room to turn at the fixed bridge end, the ticket suggests moving along East curve toward Pine Ridge. Both selected ends stay put until the player moves one. Confirm or cancel a proposed move with the buttons or Enter and Escape. [Drawing tests](../tests/e2e/drawing.spec.ts) exercise pointer, touch, keyboard, mute and reduced motion. [Audio tests](../tests/e2e/stations.spec.ts) check the sound. The [layout audit](../tests/visual/drawing.ts) compares full button rectangles, the ticket and the surrounding controls at 130% interface size.
+
+### Local verification of the track editor
+
+The following checks ran sequentially on macOS with the project runtime (Node 26.13.0 and npm 11.20.0) at `c529242`.
+
+| Gate | Observed result |
+| --- | --- |
+| `npm run check` | Typecheck, unit tests, campaign replay and production build passed in 1.70 s. |
+| `npm test` | 149 passed in 15 files in 1.28 s. |
+| `npm run test:traffic` | 344 days, 302,720 ticks, 1,130 edits and 2,554 deliveries in 2.93 s. The 32 bridge scenarios included 31 assisted East curve returns and 47 train displacements. No collisions, deadlocks or clearance violations. Minimum gaps were 48 mm between coupled vehicles and 89 mm between opposing trains. |
+| `npm run test:e2e:parity` | All 12 passed in 36.9 s across WebKit and Chromium. |
+| `npm run test:e2e:webkit` | 59 passed in 50.9 s. Two Chromium-only multi-touch cases skipped. |
+| `npm run test:e2e:chromium` | All 61 passed in 44.0 s, including both multi-touch cases. |
+| `npm run snap` | WebKit captured 146 views in 54.89 s. |
+| `npm run snap -- --browser chromium --out .local/snap/chromium` | Chromium captured 146 views in 66.82 s. |
+
+**Replay parity.** The output of `npm run replay -- --seed 1830` and `npm run replay -- --plan recovery --seed 1830` matched the output from `fe908fc` byte for byte. The results also matched the checked-in [campaign](evidence/campaign-cplus.json) and [recovery](evidence/recovery-cplus.json) records. Content stayed at `a3841bf1`, Direct at `ab9f10ab`, Scenic at `51564703`, mortgage at `0c5dbd64`, boiler at `181aa412` and both restarts at `e6236697`.
+
+**Additional traffic checks.** Two local probes applied the planning rules to copies of trains in motion or working at stations. Across 879 serviceable switches they checked 1,038 unchanged train positions and 720 quoted returns. These included 55 empty Chestnut returns from the wharf to Alderbrook and 39 empty Kestrel returns to Pine Ridge. Another 392 attempts retained the promised quay delivery and 321 had no clear relief road on the requested circuit. The probes dispatched 324 of the serviceable plans for 285,120 further ticks with no overlapping vehicles or conflicting reservations.
+
+**Screen review.** Both reports recorded zero errors, clipped controls, covered controls or touch targets smaller than 44 × 44 CSS px. All 92 nameplates agreed across browsers. Each run included 18 new views at 130% interface size on desktop (1366 × 768), iPad (1210 × 748 at 2×) and phone (640 × 360 at 2×). The drawing tests also checked button and ticket overlap at 11 viewport sizes. Review the PNGs in `.local/snap/latest/` for WebKit and `.local/snap/chromium/` for Chromium. Compare `desktop-auto-route-130` with `desktop-manual-130` for the lake, `ipad-bridge-end-130` with `ipad-occupied-track-130` for the $234 return under Kestrel, and `phone-occupied-route-130` for the two-train quote.
+
+**Touch and timing.** An additional one-finger Chromium check at both mobile sizes verified the lake detour, bridge hint and Kestrel ticket while the finger was still down. After confirmation, undo and redo, each dispatch delivered three more loads with the same hash (`13e6b55f`). Two local passes per browser and one in Node agreed on the selected edits, prices and rejections across 3,580 drawing calls per pass. Repeating a snapped endpoint 10,000 times caused no further preview updates. The lake and Folly detour took at most 1 ms at the 95th percentile. Across 31 East curve destinations the 95th percentile was 2–3 ms in WebKit and 3.4–3.7 ms in Chromium, with individual calls up to 7 and 12.3 ms respectively.
+
+Short pointer drags across the lake and along East curve ran at about 60 frames per second in both desktop browsers at the iPad viewport. WebKit recorded 15 and 29 frames, Chromium 136 and 121. No frame interval exceeded 20 ms. Sustained performance and touch feel in Safari on a physical iPad remain [playtest questions](prototype.md#drawing-through-traffic-on-ipad).
 
 ## Phase 1 · Destination & Affordance Consistency Hardening
 
