@@ -297,6 +297,25 @@ describe('Rules 5 recovery', () => {
     expect(() => restore(seal(altered))).toThrow(/decisions/)
   })
 
+  it.each(['export', 'history', 'junction', 'master'] as const)('validates the original D1 explanation for a missed %s before translating the receipt', id => {
+    // Captured from f00ad69. Crown Heritage, Hobbyist, a log-only
+    // service on days 2 and 3. No D2 strings enter the old checksum.
+    const file = readFileSync(new URL('./fixtures/d1-missed-' + id + '.json', import.meta.url), 'utf8')
+    const { session } = importJSON(file)
+    expect(session.phase).toBe('receipt')
+    const old = JSON.parse(file)
+    const miss = old.recovery.pending.badgeReport.find((b: { id: string }) => b.id === id)
+    const current = session.paper!.badgeReport.find(b => b.id === id)!
+    expect(current.count).toBe(0)
+    expect(current.reason).toBeTruthy()
+    expect(current.reason).not.toBe(miss.reason)
+    expect(roundTrip(session).paper).toEqual(session.paper)
+    // A resealed but invented sentence is still not a valid D1 receipt.
+    miss.reason = current.reason
+    const { checksum: _sum, ...body } = old
+    expect(() => restore({ ...body, checksum: fingerprint(body) })).toThrow(/protected/)
+  })
+
   it('validates real D1 journals before migrating a live dispatch, a pending receipt and a former victory', () => {
     expect(rulesVersion).toBe(5)
     for (const state of ['running', 'receipt', 'victory']) {

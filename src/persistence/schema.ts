@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { badgeIds, eventIds, hireIds } from '../content/company.ts'
+import { badgeIds, eventIds, hireIds, type Badge } from '../content/company.ts'
 import { charterSchema } from '../content/companies.ts'
 import { engineIds, freight, industryIds, rulesHash, rulesVersion, siteIds, stopIds } from '../content/freight.ts'
 import { buildId } from '../content/table.ts'
@@ -131,14 +131,26 @@ export function exportJSON(save: Save) {
 // stored state field. Never reinterpret an unknown pack or a Sandbox day
 // beyond the former end of the campaign.
 const d1 = { build: 'ironwood-d1/0.4.0', rules: 4, contentHash: 'a1e00c79' }
+// D1 printed these explanations into the sealed receipt. Compare the
+// historical text exactly, then let the current receipt supply its own.
+const d1Misses: Partial<Record<Badge, string>> = {
+  export: 'No lumber reached a buyer.',
+  junction: 'No qualifying delivery after the other engine.',
+  history: 'No profitable service with a Pioneer veteran.',
+  master: 'No Prestige effect fired immediately to the left.',
+}
 function previousReceipt(paper: Receipt) {
   const { fares: _fares, ...old } = paper
+  const badgeReport = old.badgeReport.map(b => {
+    if (!b.reason || b.id === 'master' && b.rank === 3) return b
+    return { ...b, reason: d1Misses[b.id] ?? b.reason }
+  })
   const { millwork: _m, passengers: _p, ...units } = old.units
   const { millwork: _orders, ...freight } = old.freight
   const { sovereign: _express, ...earned } = old.earned
   const engines = old.engines.map(({ millwork: _crates, passengers: _tickets, ...engine }) =>
     old.era === 1 ? { ...engine, earned: engine.earned.filter(trait => trait !== 'veteran') } : engine)
-  return { ...old, units, freight, earned, engines }
+  return { ...old, badgeReport, units, freight, earned, engines }
 }
 
 function upgradeD1(raw: Record<string, unknown>, durableCursor?: Cursor): Restored {
