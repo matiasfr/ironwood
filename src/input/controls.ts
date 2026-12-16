@@ -10,7 +10,7 @@ import { FrameProbe, inspectTable } from '../ui/diagnostics.ts'
 import { millSites, type EngineId, type Site, type Stop } from '../content/freight.ts'
 import { activePlaces, unknownPlace } from '../content/places.ts'
 import { planningError } from '../sim/planning.ts'
-import { eastEdge, type StationId, type VisitId } from '../content/table.ts'
+import { eastEdge, halfHeight, halfWidth, type StationId, type VisitId } from '../content/table.ts'
 import { type Framing, placeAt, watchFraming } from './stations.ts'
 
 export const defaults = {
@@ -285,6 +285,9 @@ export class Controls {
     this.interrupt()
     this.rebinding = undefined
     this.panel = panel === this.panel ? undefined : panel
+    // Looking at help or searching the map is reversible. Switching
+    // planning tasks must not strand an edit behind a read-only panel.
+    if (this.panel === 'orders' || this.panel === 'catalogue' || this.panel === 'badges') this.editor.leave()
     this.searchOnOpen = this.panel === 'network' && shortcut
     this.updateUI()
   }
@@ -476,6 +479,7 @@ export class Controls {
 
   // Finding a place never pulls the camera back from a closer look.
   focus(p: Point, zoom = 1.8, closer = false) {
+    this.editor.leave()
     this.glide = this.watch = undefined
     this.view.zoom = closer ? Math.max(this.view.zoom, zoom) : zoom
     this.view.focus(p.x / 1000, p.y / 1000)
@@ -645,6 +649,10 @@ export class Controls {
         }
       }
     }
+    return this.tapPlace(screen)
+  }
+
+  private tapPlace(screen: Point) {
     const id = placeAt(this.view, screen, this.places)
     // The new stop is in Find while the leaf unfolds. Its physical model
     // only accepts taps once the warehouse has landed on the table.
@@ -659,8 +667,8 @@ export class Controls {
     else if (session.phase === 'paused') session.resume()
     else if (session.completed) this.nextDay()
     else if (this.site) { this.canvas.focus(); this.updateUI() }
-    else if (this.editor.pending || session.issue) {
-      this.editor.note = this.editor.pending ? 'Confirm or cancel this edit before dispatch.' : session.issue!
+    else if (this.editor.reviewing || session.issue) {
+      this.editor.note = this.editor.reviewing ? 'Confirm or cancel this edit before dispatch.' : session.issue!
       this.updateUI()
     } else {
       this.editor.select('view')
@@ -704,6 +712,25 @@ export class Controls {
     return typeof rail === 'string' || 'edge' in rail ? rail : target
   }
 
+  private outside(target: Target) {
+    return typeof target === 'object' && 'x' in target &&
+      (target.x < -halfWidth || target.x > (this.editor.plan.expanded ? eastEdge : halfWidth) || Math.abs(target.y) > halfHeight)
+  }
+
+  // A settled proposal owns its line and its three handles. Elsewhere,
+  // defer dismissal until release so inspecting it by panning or pinching
+  // never loses the bend. Consume the tap instead of laying another end.
+  private leaveProposal(g: Gesture, touch: boolean) {
+    const ed = this.editor, at = g.down
+    const tolerance = touch ? 22 : 11
+    if (ed.curve?.samples.some(p => dist2(at, marker(this.view, p)) <= tolerance ** 2)) return
+    const next = ed.edit?.kind === 'build' && ed.isOpen(g.target) && location(ed.plan, g.target)
+    ed.leave()
+    this.selectedPlace = undefined
+    if (next && dist2(at, marker(this.view, next)) <= 23 ** 2) ed.begin(g.target)
+    else this.tapPlace(at)
+  }
+
   private down = (e: PointerEvent) => {
     if (e.button === 2 || (this.pageZoomed && e.pointerType === 'touch')) return
     this.cameraOpen = false
@@ -729,7 +756,9 @@ export class Controls {
     if (e.button === 1) kind = 'pan'
     else if (e.shiftKey && e.pointerType === 'mouse') { kind = 'turn'; this.rotation = 0 }
     else if (handle) { kind = 'handle'; ed.handle = handle }
-    else if (this.site || ed.edit || ed.route || !this.session.planning) kind = 'pan'
+    else if (this.site || ed.reviewing || !this.session.planning) kind = 'pan'
+    // The roof of a tall model can project beyond the far table edge.
+    else if (this.outside(target) && !placeAt(this.view, p, this.places)) kind = 'pan'
     else if (ed.mode === 'build' || (ed.mode === 'view' && ed.isOpen(target))) kind = 'draw'
     else if (ed.mode === 'view') kind = 'pan'
     this.gesture = { kind, down: p, last: p, target, moved: false, radius }
@@ -802,18 +831,29 @@ export class Controls {
     } else if (g.kind === 'draw') {
       // Rails, open ends and a started line keep the tap. Only a first tap
       // on clear ground can land on a station or on Chestnut instead.
-      const ground = typeof g.target === 'object' && !('edge' in g.target) && this.editor.start === undefined
-      if (!ground || !this.tap(g.down)) {
+      const ed = this.editor
+      const start = ed.start !== undefined && location(ed.plan, ed.start)
+      const ground = typeof g.target === 'object' && !('edge' in g.target) && ed.start === undefined
+      if (ground && ed.extension) this.leaveProposal(g, e.pointerType === 'touch')
+      else if (start && dist2(g.down, marker(this.view, start)) <= 23 ** 2 && !ed.isOpen(g.target)) ed.clear()
+      else if (!ground || !this.tap(g.down)) {
         if (ground) this.selectedPlace = undefined
-        this.editor.begin(g.target)
+        ed.begin(g.target)
       }
-    } else if (g.kind === 'pan' && !this.editor.edit && !this.editor.route && e.button === 0) {
-      if (this.session.planning && !this.site && typeof g.target === 'string' &&
+    } else if (g.kind === 'pan' && e.button === 0) {
+      if (this.editor.reviewing) this.leaveProposal(g, e.pointerType === 'touch')
+      else if (this.editor.start !== undefined && this.outside(g.target)) {
+        this.editor.leave()
+        this.selectedPlace = undefined
+      } else if (this.session.planning && !this.site && typeof g.target === 'string' &&
           incident(this.editor.plan, g.target).length > 2) {
         this.selectedPlace = undefined
         this.editor.select('adjust')
         this.hit(nearestEdges(this.view, this.editor.plan, g.down, g.radius * 0.85))
-      } else if (!this.tap(g.down)) this.selectedPlace = undefined
+      } else {
+        this.editor.extension = undefined
+        if (!this.tap(g.down)) this.selectedPlace = undefined
+      }
     }
     if (g.kind === 'draw' || g.kind === 'pick' || g.kind === 'handle') this.frameEdit()
     this.updateUI()
@@ -881,8 +921,8 @@ export class Controls {
         const at = ed.cursor ?? anchor(ed.plan, 'west')
         const delta = e.shiftKey ? 100 : 500
         const s = Math.sin(this.view.yaw), c = Math.cos(this.view.yaw)
-        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -15500, ed.plan.expanded ? eastEdge : 15500),
-          clamp(at.y + Math.round((dx * s - dy * c) * delta), -9250, 9250))
+        ed.cursor = point(clamp(at.x + Math.round((dx * c + dy * s) * delta), -halfWidth, ed.plan.expanded ? eastEdge : halfWidth),
+          clamp(at.y + Math.round((dx * s - dy * c) * delta), -halfHeight, halfHeight))
         this.keepVisible(ed.cursor)
         ed.aim(ed.pick(this.view, marker(this.view, ed.cursor), 14))
       } else {

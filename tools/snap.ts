@@ -6,8 +6,8 @@
 //                   [--save-baseline] [--no-build] [--jobs 1..4]
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { build, preview } from 'vite'
-import { controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
-import { eastReturn, enlarge, lakeEnds } from '../tests/e2e/drawing.ts'
+import { centre, controls, openEasternLeaf, pairedHarbor } from '../tests/e2e/table.ts'
+import { eastReturn, enlarge, lakeEnds, projection } from '../tests/e2e/drawing.ts'
 import { auditNameplates } from '../tests/visual/nameplates.ts'
 import { auditDrawing } from '../tests/visual/drawing.ts'
 import { stopNames } from '../src/content/freight.ts'
@@ -344,6 +344,20 @@ function drawingViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     if (await save(name('routing'))) return
     const board = controls(page)
     const tap = (label: string) => board.choose(label, touch)
+    const select = touch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
+    await board.press('Equal')
+    await select(...await board.point(0))
+    await select(...(await projection(page))({ x: 1200, y: -5200 }))
+    await tap('Confirm track')
+    const end = page.locator('.end-pin.extend')
+    await end.waitFor()
+    if (await save(name('extend'))) return
+    await select(...await centre(end))
+    await board.button('Cancel start').waitFor()
+    if (await save(name('continue'))) return
+    await tap('Cancel start')
+    await tap('Undo')
+    await board.press('KeyH')
     const [a, b] = await lakeEnds(page)
     if (touch) {
       await page.touchscreen.tap(...a)
@@ -363,13 +377,15 @@ function drawingViews(screen: 'desktop' | 'ipad' | 'phone'): ViewSpec[] {
     await tap('Cancel edit')
     await eastReturn(page, touch)
     if (await save(name('occupied-track'))) return
-    await tap('Cancel edit')
+    await select(width / 2, height * .55)
+    await board.button('Lay track').waitFor()
+    if (await save(name('cleared'))) return
     await board.join(touch)
     await tap('Serve quay')
     await board.button('Confirm route').waitFor()
     await save(name('occupied-route'))
   }
-  return ['routing', 'auto-route', 'manual', 'bridge-end', 'occupied-track', 'occupied-route'].map(shot => ({
+  return ['routing', 'extend', 'continue', 'auto-route', 'manual', 'bridge-end', 'occupied-track', 'cleared', 'occupied-route'].map(shot => ({
     name: name(shot), width, height, dpr: touch ? 2 : 1, touch, run,
   }))
 }

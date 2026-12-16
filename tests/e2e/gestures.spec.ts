@@ -84,5 +84,17 @@ test.describe('mobile viewport', () => {
     await expect.poll(scale).toBeCloseTo(1)
     await expect(board.canvas).toHaveCSS('touch-action', 'none')
     expect(await gap()).toEqual(turned)
+
+    // A pinch over the board inspects the proposal even when the
+    // first finger lands away from it.
+    await board.press('KeyH')
+    await drag([await board.point(0)], [await board.point(1)])
+    await expect(board.button('Confirm track')).toBeEnabled()
+    const path = page.locator('.preview-path')
+    const beforePinch = await path.getAttribute('d')
+    await drag([[352, 160], [484, 160]], [[311, 142], [525, 177]])
+    await expect(path).not.toHaveAttribute('d', beforePinch!)
+    await expect(board.button('Confirm track')).toBeEnabled()
+    await expect(page.locator('.knob')).toHaveCount(3)
   })
 })

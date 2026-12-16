@@ -5,7 +5,7 @@ import { stationIds, stationInfo } from '../../src/content/table.ts'
 import { anchor, startingPlan } from '../../src/sim/network.ts'
 import life from '../../assets/baked/station-life.json' with { type: 'json' }
 import stock from '../../art/rolling-stock.json' with { type: 'json' }
-import { expect, test, controls, spot } from './table.ts'
+import { expect, test, centre, controls, spot } from './table.ts'
 
 declare global {
   interface Window { cues: string[] }
@@ -154,7 +154,7 @@ test('Watch platform, Peek inside, Show gap and Find keep the camera close and t
   expect(Math.abs(centre - 683)).toBeLessThan(60)
 })
 
-test('the routing key clicks once per change without throwing the running line', async ({ page }) => {
+test('the routing key clicks once, only confirmed construction sounds when drawing or extending track', async ({ page }) => {
   const heard = await listen(page), board = controls(page)
   const before = await page.evaluate(() => window.__inspectTable().simulation)
   await board.button('Auto-route').focus()
@@ -165,6 +165,17 @@ test('the routing key clicks once per change without throwing the running line',
   await expect(board.button('Auto-route')).toHaveAttribute('aria-pressed', 'true')
   expect(await heard()).toEqual(['switch'])
   expect(await page.evaluate(() => window.__inspectTable().simulation)).toEqual(before)
+  const west = await board.point(0), end = await spot(board, 1.2, -5.2, .19)
+  await board.drag(west, end)
+  await page.mouse.click(600, 300)
+  await expect(board.button('Confirm track')).toHaveCount(0)
+  expect(await heard()).toEqual([])
+  await board.drag(west, end)
+  await board.choose('Confirm track')
+  expect(await heard()).toEqual(['track'])
+  await page.mouse.click(...await centre(page.locator('.end-pin.extend')))
+  await expect(board.button('Cancel start')).toBeVisible()
+  expect(await heard()).toEqual([])
 })
 
 test('the bell, a route switch and a tap on Chestnut are all heard, and a second tap follows', async ({ page }) => {

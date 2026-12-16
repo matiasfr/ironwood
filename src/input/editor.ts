@@ -88,6 +88,9 @@ export class Editor {
   session: Session
   mode: Mode = 'build'
   start?: Target
+  // A real free end offered for the next section. It owns no gesture,
+  // quote or money until the player explicitly chooses it.
+  extension?: string
   edit?: Edit
   route?: { choice: number; notice: string }
   preview?: ReturnType<Session['quote']>
@@ -121,12 +124,28 @@ export class Editor {
     return this.guide
   }
 
-  get open() { return ends(this.plan, this.connection) }
+  get open() {
+    const pins = ends(this.plan, this.connection)
+    // A guide can borrow a through rail as its second pin. In Pan,
+    // keep the actual loose end, without suggesting an active turnout.
+    return this.mode === 'view' && this.connection ? pins.filter(p => incident(this.plan, p.id).length === 1) : pins
+  }
+  get pins() {
+    const pins = this.open, start = this.start
+    // A picked point on bare ground or mid-rail has no permanent pin.
+    // Give it the same visible check and tap-to-release as an open end.
+    if (start !== undefined && !pins.some(n => (n.target ?? n.id) === start)) {
+      const p = location(this.plan, start)
+      if (p) pins.push({ ...p, id: 'draft-start', target: start })
+    }
+    return pins
+  }
   isOpen(target: Target) { return this.open.some(n => (n.target ?? n.id) === target) }
   pick(view: View, screen: Point, radius: number) {
     return pick(view, this.plan, screen, radius, this.connection)
   }
-  get pending() { return this.start !== undefined || !!this.edit || !!this.route || !!this.ambiguous.length }
+  get reviewing() { return !!this.edit || !!this.route || !!this.ambiguous.length }
+  get pending() { return this.start !== undefined || this.reviewing }
 
   // The revision also covers money, mill site, traffic and route choice.
   // Its identity changes even across undo followed by a different edit.
@@ -170,6 +189,7 @@ export class Editor {
 
   clear() {
     this.note = ''
+    this.extension = undefined
     this.edit = this.preview = this.start = this.hover = undefined
     this.route = this.hoverDrawing = undefined
     this.handle = 'bend'
@@ -188,8 +208,16 @@ export class Editor {
     this.select(this.pending ? this.mode : 'view')
   }
 
+  // Leaving construction should restore the existing circuit's controls.
+  // On the first morning keep the gap ready for another attempt.
+  leave() {
+    if ((this.pending || this.extension) && this.session.routes.length) this.mode = 'view'
+    this.clear()
+  }
+
   prepare(edit: Edit, preview = this.session.quote(edit)) {
     if (!this.session.planning) return
+    this.extension = undefined
     this.note = ''
     this.ambiguous = []
     this.cursor = undefined
@@ -204,9 +232,11 @@ export class Editor {
     if (!this.session.planning) return
     this.mode = 'build'
     if (this.start === undefined) {
-      const cursor = this.cursor
+      const { cursor, extension } = this
       this.clear()
       this.cursor = cursor
+      // Keep the snap order stable until N reaches the other open end.
+      if (target === extension) this.extension = extension
       this.start = target
       this.update()
     } else {
@@ -315,12 +345,23 @@ export class Editor {
       return
     }
     if (!this.edit || !this.session.planning || !this.preview?.ok) return
-    const edit = this.edit
+    const edit = this.edit, edge = this.preview.edge
     this.clear()
     this.mode = 'view'
     const error = this.session.commit(edit)
     if (error) this.note = error
-    else if (edit.kind === 'build' && this.connection) this.mode = 'build'
+    else if (edit.kind === 'build') {
+      // Start-to-ground and ground-to-start gestures should offer the
+      // same continuation. A completed connection has no new loose end.
+      if (typeof edit.to === 'object' && 'x' in edit.to) this.extension = edge.b
+      else if (typeof edit.from === 'object' && 'x' in edit.from) this.extension = edge.a
+      else if (this.connection && [edit.from, edit.to].some(id => id === 'quay' || id === 'landing')) {
+        // After building one wharf arm, offer the other in either
+        // direction. The guide can be left just like a free end.
+        this.mode = 'build'
+        this.extension = this.connection.from === 'quay' ? 'quay' : 'landing'
+      }
+    }
     this.update()
   }
 
@@ -334,7 +375,9 @@ export class Editor {
 
   snapNext(dir: number) {
     if (!this.session.planning || this.edit || this.route) return
-    const open = this.open
+    // Snap uses the suggested pair even if the player started in Pan.
+    const open = ends(this.plan, this.connection)
+    if (this.extension) open.sort((a, b) => Number(b.id === this.extension) - Number(a.id === this.extension))
     const all: Pin[] = [...open, ...this.plan.anchors.filter(n => !open.includes(n))]
     const i = all.findIndex(n => this.cursor && dist2(n, this.cursor) < 100 ** 2)
     const node = all[(i < 0 ? (dir > 0 ? 0 : all.length - 1) : (i + dir + all.length) % all.length)]!

@@ -102,8 +102,8 @@ export function MapLayer({ game }: { game: Controls }) {
   const waiting = s.run && !s.completed ? s.trains.filter(t =>
     t.activity === 'supply' || t.activity === 'traffic' || t.activity === 'queued') : []
   const picking = s.planning && !game.site && !ed.edit && !ed.route
-  const pins = picking && ed.mode !== 'adjust' && ed.mode !== 'remove' ? ed.open : []
-  const junctions = picking && !v.follow ? ed.plan.anchors.filter(a => incident(ed.plan, a.id).length > 2) : []
+  const pins = picking && ed.mode !== 'adjust' && ed.mode !== 'remove' ? ed.pins : []
+  const junctions = picking && !v.follow ? ed.plan.anchors.filter(a => a.id !== ed.start && incident(ed.plan, a.id).length > 2) : []
   const handles = ed.handles()
   const gap = pins.some(p => p.id === 'west') && pins.some(p => p.id === 'east')
   const guide = pins.length && !gap ? ed.connection : undefined
@@ -238,7 +238,9 @@ export function MapLayer({ game }: { game: Controls }) {
       labels.forEach((el, i) => {
         const destination = destinations[i]!
         const chosen = game.selectedPlace === destination.id
-        if (game.site || v.follow) return place(el)
+        // After choosing the first pin, a second tap belongs to the
+        // railway. A floating station sign must not steal that endpoint.
+        if (game.site || v.follow || (ed.start !== undefined && !ed.edit)) return place(el)
         const p = screen
         switch (destination.kind) {
           case 'station': {
@@ -298,12 +300,14 @@ export function MapLayer({ game }: { game: Controls }) {
       const aim = ed.hoverDrawing?.preview
       line.classList.toggle('blocked', !!aim && !aim.ok)
       if (aim?.edge) hintD = pathData(aim.edge.samples)
-      else if (guide && showPins && (!ed.start || ed.start === guide.from || ed.start === guide.to) &&
+      else if (ed.mode === 'build' && guide && showPins && (!ed.start || ed.start === guide.from || ed.start === guide.to) &&
           (!ed.hover || ed.hover === guide.from || ed.hover === guide.to)) {
         hintD = pathData(guide.path)
       } else if (!ed.edit && ed.start !== undefined && ed.hover !== undefined) {
         hintD = pathData([location(ed.plan, ed.start)!, location(ed.plan, ed.hover)!])
-      } else if (!ed.edit && gap) hintD = pathData([anchor(ed.plan, 'west'), anchor(ed.plan, 'east')])
+      } else if (!ed.edit && gap && (!ed.start || ed.start === 'west' || ed.start === 'east')) {
+        hintD = pathData([anchor(ed.plan, 'west'), anchor(ed.plan, 'east')])
+      }
       drawPath(line, hintD)
       drawPath(lineShadow, hintD)
       let road = ''
@@ -356,7 +360,7 @@ export function MapLayer({ game }: { game: Controls }) {
     })}
     <div aria-hidden="true" class="map-cursor"/>
     {junctions.map(n => <span key={n.id} aria-hidden="true" class="switch"><Icon name="junction" size={24}/></span>)}
-    {pins.map(n => <span key={n.id} data-pin={n.id} aria-hidden="true" class={'end-pin' + (ed.start === (n.target ?? n.id) ? ' selected' : '')}>
+    {pins.map(n => <span key={n.id} data-pin={n.id} aria-hidden="true" class={'end-pin' + (ed.start === (n.target ?? n.id) ? ' selected' : n.id === ed.extension ? ' extend' : '')}>
       <span><Icon name={ed.start === (n.target ?? n.id) ? 'check' : 'plus'} size={19}/></span></span>)}
     {handles.map(h => <span key={h.id} aria-hidden="true" class={'knob' + (ed.handle === h.id ? ' selected' : '')}>
       <Icon name={h.id === 'bend' ? 'adjust' : 'plus'} size={19}/></span>)}

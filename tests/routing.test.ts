@@ -56,6 +56,52 @@ function route(s: Session, from: Target, to: Target) {
 
 const from = point(0, -4500), to = point(9700, 1700)
 describe('Assisted drawing', () => {
+  it.each([true, false])('offers the new end first without starting or spending on the next section (reverse %s)', reverse => {
+    const s = start(), ed = new Editor(s, () => {})
+    const ground = point(1200, -5200)
+    ed.draw(reverse ? ground : 'west', reverse ? 'west' : ground)
+    ed.confirm()
+    const built = s.revision, rail = s.plan.edges.at(-1)!
+    expect(ed.extension).toBe(reverse ? rail.a : rail.b)
+    expect(ed.pending).toBe(false)
+    ed.snapNext(1)
+    expect(ed.hover).toBe(ed.extension)
+    ed.begin(ed.hover!)
+    expect(ed.reviewing).toBe(false)
+    ed.snapNext(1)
+    expect(ed.hover).toBe('east')
+    ed.begin(ed.hover!)
+    expect(ed.preview?.ok).toBe(true)
+    expect(s.revision).toBe(built)
+    ed.confirm()
+    expect(s.routes).toHaveLength(1)
+    expect(ed.open).toHaveLength(0)
+    expect(ed.extension).toBeUndefined()
+    ed.history('undo')
+    expect(s.revision).toBe(built)
+    expect(ed.pending).toBe(false)
+    ed.history('redo')
+    expect(ed.open).toHaveLength(0)
+  })
+
+  it('discards both handles and the return warning without moving Kestrel or borrowing a second pin', () => {
+    const s = atBrookBridge(), ed = new Editor(s, () => {})
+    expect(s.commit(quayLinks[0])).toBeUndefined()
+    const before = s.revision, journal = s.snapshot()
+    ed.draw('quay', { edge: 'upper', index: 32 })
+    expect(ed.preview).toMatchObject({ ok: true, affected: ['Kestrel returns to Pine Ridge with cargo intact'] })
+    ed.leave()
+    expect(ed.pending).toBe(false)
+    expect(ed.handles()).toEqual([])
+    expect(ed.preview).toBeUndefined()
+    expect(ed.mode).toBe('view')
+    expect(ed.open.map(n => n.id)).toEqual(['quay'])
+    expect(s.revision).toBe(before)
+    expect(s.snapshot()).toEqual(journal)
+    ed.begin('quay')
+    expect(ed.open.map(n => n.id)).toEqual(['quay', 'rise'])
+  })
+
   it('reuses the live quote across jitter, two taps, a mode round trip and handle moves, then invalidates it on edit', () => {
     const s = start()
     let updates = 0

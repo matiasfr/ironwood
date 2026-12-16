@@ -128,6 +128,7 @@ function status(game: Controls) {
   if (e.edit?.kind === 'build' && e.auto) return 'Route clear · Confirm or adjust'
   if (e.edit) return 'Adjust the bend, then confirm'
   if (e.start !== undefined) return e.isOpen(e.start) ? 'Choose the other track end' : 'Choose the end of your track'
+  if (e.extension && !s.routes.length) return 'Tap the ringed + to extend'
   if (e.mode === 'remove') return 'Select a section to remove'
   if (e.mode === 'adjust') return 'Select a section to reshape'
   if (s.routes.length && e.mode === 'build' && e.connection) return e.connection.to === 'landing' ?
@@ -144,7 +145,7 @@ function status(game: Controls) {
 
 function Lever({ game, unlocked }: { game: Controls; unlocked: boolean }) {
   const s = game.session
-  const ready = !s.issue && !game.editor.pending && !game.site
+  const ready = !s.issue && !game.editor.reviewing && !game.site
   const label = s.planning ? 'Dispatch' : s.completed ? 'Next day' : s.phase === 'paused' ? 'Resume' : 'Pause'
   const hint = game.site ? 'Choose site' : !s.routes.length ? 'Track open' : !s.state.mill ? 'Mill needed' : 'Check plan'
   return <button class={'lever plaque ' + (!s.planning ? 'pulled' : ready ? 'ready' : 'locked') + (unlocked && ready ? ' unlocked' : '')}
@@ -268,7 +269,7 @@ export function Interface({ game }: { game: Controls }) {
   return <>
     <span id="instructions" class="sr">{keyName(game.bindings.snap)} cycles snap points. Enter selects each end, then confirms.{' '}
       {keyName(game.bindings.routing)} switches between auto-route and manual drawing.{' '}
-      {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape cancels.{' '}
+      {keyName(game.bindings.handle)} cycles handles. Arrow keys move or bend. Escape or a tap away from the line cancels a preview.{' '}
       {keyName(game.bindings.mill)} previews a mill. Use the arrows and Enter to place it.{' '}
       {keyName(game.bindings.orders)} edits train orders. {keyName(game.bindings.dispatch)} dispatches or pauses. The controls and remapping are in Settings.</span>
     <MapLayer game={game}/>
