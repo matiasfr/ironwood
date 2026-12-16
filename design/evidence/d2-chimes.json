@@ -1,0 +1,65 @@
+{
+  "note": "One five-slot delivery. Mono source files resampled linearly to 48 kHz, no other effects. The calculation models the pre-output mix.",
+  "cues": [
+    {
+      "slot": 1,
+      "name": "badge-chime-1",
+      "sourceRate": 22050,
+      "sourceSha256": "b67b8e7128c7ce62f1c2a8a716786d237359e7695cfea221eb44373ca8ee0a1f",
+      "assetGain": 0.26,
+      "eventGain": 0.68,
+      "playbackRate": 1,
+      "atMs": 0,
+      "volume": 0.1768
+    },
+    {
+      "slot": 2,
+      "name": "badge-chime-2",
+      "sourceRate": 22050,
+      "sourceSha256": "b5c25f19398893ad37d4f287586360841676557a9dfbf46de9bf74dd89a9e689",
+      "assetGain": 0.22,
+      "eventGain": 0.68,
+      "playbackRate": 1,
+      "atMs": 90,
+      "volume": 0.1496
+    },
+    {
+      "slot": 3,
+      "name": "badge-chime-3",
+      "sourceRate": 22050,
+      "sourceSha256": "ea8a5b9337bb955e61c3301d0eec344314ea4b0e748b04eccaf022f436b68401",
+      "assetGain": 0.26,
+      "eventGain": 0.68,
+      "playbackRate": 1,
+      "atMs": 180,
+      "volume": 0.1768
+    },
+    {
+      "slot": 4,
+      "name": "badge-chime-4",
+      "sourceRate": 22050,
+      "sourceSha256": "b4bdaed4576e66fd0840e953235a10e40117e9c0f7174dd0ccc092d0fd97e7af",
+      "assetGain": 0.24,
+      "eventGain": 0.68,
+      "playbackRate": 1,
+      "atMs": 270,
+      "volume": 0.1632
+    },
+    {
+      "slot": 5,
+      "name": "badge-chime-4",
+      "sourceRate": 22050,
+      "sourceSha256": "b4bdaed4576e66fd0840e953235a10e40117e9c0f7174dd0ccc092d0fd97e7af",
+      "assetGain": 0.24,
+      "eventGain": 0.51,
+      "playbackRate": 1.122462048309373,
+      "atMs": 360,
+      "volume": 0.1224
+    }
+  ],
+  "unscaledPeakCeiling": 0.7888,
+  "peakAtFullChannel": 0.203006,
+  "fullChannelDbfs": -13.85,
+  "defaultChannel": 0.38,
+  "defaultChannelDbfs": -22.25
+}

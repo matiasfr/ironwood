@@ -1,6 +1,6 @@
 # Golden Age kit (Era 3, 1910)
 
-Source models for the Sovereign express engine, a clerestory coach, the Timber Joinery, the Willowmere Grand Pavilion and a millwork crate. Nothing here is wired into the game yet: this folder holds sources, measurements and a checker. Every number below is in [metrics.json](metrics.json), which [verify.py](verify.py) regenerates and compares.
+Source models for the Sovereign express engine, a clerestory coach, the Timber Joinery, the Willowmere Grand Pavilion and a millwork crate. Milestone D2 uses these sources on the [Golden Age atlas](../../assets/baked/golden.json). See the [production workflow](../../tools/ART.md) for the complete graph and runtime checks. Every number below is in [metrics.json](metrics.json), which [verify.py](verify.py) regenerates and compares.
 
 ```sh
 .local/art-venv/bin/python art/golden/verify.py            # build all, compare with metrics.json
@@ -70,7 +70,7 @@ The two closed loops mean the residual is solved, not identically zero. Measured
 - A horizontal face within half a texel of a layer boundary bleeds into the next layer. Keep such faces about 4 mm clear of multiples of 1/26 m or 1/20 m.
 - `lamp`, `lantern` and `glow` in a material name bake unshaded: cab and coach windows, headlamp, skylights, pavilion glazing, cupola and globes.
 
-## Wiring
+## Wiring reference
 
 In `tools/planner_assets.py`, beside the existing products:
 
@@ -92,7 +92,7 @@ In `tools/bake_table.py`:
 ```python
 sovereign = bake_model("sovereign", models["express"], 26, 12, args.verify)   # 68x30 x 48 layers x 12 poses
 coach = bake_model("coach", models["coach"], 26)                              # 52x30 x 39
-# millwork 26, joinery 20, pavilion 20 join the `freight` dict or a new page
+# millwork 26, joinery 20, pavilion 20 share the dedicated Golden Age page
 ```
 
 The Sovereign's pivot is the source origin: column 30.1, row 15 of its 68×30 cell (the cell is centred on the bounds, whose centre is x = 0.15). The other four pivot on the cell centre.

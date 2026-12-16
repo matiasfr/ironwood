@@ -1,0 +1,406 @@
+{
+  "build": "ironwood-d2/0.5.0",
+  "content": "763d062f",
+  "rules": 5,
+  "gameCommit": "6390b89ad6d8840f5015996f48159c0154cd061e",
+  "sequence": {
+    "01-art": {
+      "startedUTC": "2026-12-16T17:39:02Z",
+      "finishedUTC": "2026-12-16T17:40:05Z"
+    },
+    "01b-art-sha": {
+      "startedUTC": "2026-12-16T17:40:05Z",
+      "finishedUTC": "2026-12-16T17:40:05Z"
+    },
+    "02-bake": {
+      "startedUTC": "2026-12-16T17:40:05Z",
+      "finishedUTC": "2026-12-16T17:40:06Z"
+    },
+    "02b-bake-sha": {
+      "startedUTC": "2026-12-16T17:40:06Z",
+      "finishedUTC": "2026-12-16T17:40:06Z"
+    },
+    "03-icons": {
+      "startedUTC": "2026-12-16T17:40:06Z",
+      "finishedUTC": "2026-12-16T17:40:06Z"
+    },
+    "03b-icon-sha": {
+      "startedUTC": "2026-12-16T17:40:06Z",
+      "finishedUTC": "2026-12-16T17:40:06Z"
+    },
+    "04-check": {
+      "startedUTC": "2026-12-16T17:40:06Z",
+      "finishedUTC": "2026-12-16T17:40:09Z"
+    },
+    "05-tests": {
+      "startedUTC": "2026-12-16T17:40:09Z",
+      "finishedUTC": "2026-12-16T17:40:11Z"
+    },
+    "06-traffic": {
+      "startedUTC": "2026-12-16T17:40:11Z",
+      "finishedUTC": "2026-12-16T17:40:19Z"
+    },
+    "07-parity": {
+      "startedUTC": "2026-12-16T17:40:19Z",
+      "finishedUTC": "2026-12-16T17:41:20Z"
+    },
+    "08-webkit": {
+      "startedUTC": "2026-12-16T17:41:20Z",
+      "finishedUTC": "2026-12-16T17:42:52Z"
+    },
+    "09-chromium": {
+      "startedUTC": "2026-12-16T17:42:52Z",
+      "finishedUTC": "2026-12-16T17:44:13Z"
+    },
+    "10-snap-webkit": {
+      "startedUTC": "2026-12-16T17:44:13Z",
+      "finishedUTC": "2026-12-16T17:45:40Z"
+    },
+    "11-snap-chromium": {
+      "startedUTC": "2026-12-16T17:45:40Z",
+      "finishedUTC": "2026-12-16T17:47:26Z"
+    },
+    "11b-sheets": {
+      "startedUTC": "2026-12-16T17:47:26Z",
+      "finishedUTC": "2026-12-16T17:47:30Z"
+    },
+    "12-benchmark": {
+      "startedUTC": "2026-12-16T17:47:30Z",
+      "finishedUTC": "2026-12-16T17:55:20Z"
+    },
+    "13-interruption": {
+      "startedUTC": "2026-12-16T17:55:20Z",
+      "finishedUTC": "2026-12-16T17:56:29Z"
+    },
+    "14-comparison": {
+      "startedUTC": "2026-12-16T17:56:29Z",
+      "finishedUTC": "2026-12-16T17:56:45Z"
+    },
+    "15-final-sha": {
+      "startedUTC": "2026-12-16T17:56:45Z",
+      "finishedUTC": "2026-12-16T17:56:45Z"
+    },
+    "16-rules4": {
+      "startedUTC": "2026-12-16T17:56:45Z",
+      "finishedUTC": "2026-12-16T17:56:53Z"
+    },
+    "17-charters": {
+      "startedUTC": "2026-12-16T17:56:53Z",
+      "finishedUTC": "2026-12-16T17:56:56Z"
+    },
+    "18-continuity": {
+      "startedUTC": "2026-12-16T17:56:56Z",
+      "finishedUTC": "2026-12-16T17:57:18Z"
+    },
+    "19-phone": {
+      "startedUTC": "2026-12-16T17:57:18Z",
+      "finishedUTC": "2026-12-16T18:01:22Z"
+    },
+    "20-golden": {
+      "startedUTC": "2026-12-16T18:01:27Z",
+      "finishedUTC": "2026-12-16T18:02:21Z"
+    },
+    "21-release-sha": {
+      "startedUTC": "2026-12-16T18:02:21Z",
+      "finishedUTC": "2026-12-16T18:02:21Z"
+    },
+    "22-orders": {
+      "startedUTC": "2026-12-16T18:02:21Z",
+      "finishedUTC": "2026-12-16T18:02:36Z"
+    }
+  },
+  "commands": {
+    "01-art": "npm run art:verify",
+    "01b-art-sha": "shasum -a 256 -c design/evidence/d2-art.sha256",
+    "02-bake": "npm run bake",
+    "02b-bake-sha": "shasum -a 256 -c design/evidence/d2-art.sha256",
+    "03-icons": "npm run bake:icons -- --audit",
+    "03b-icon-sha": "shasum -a 256 -c design/evidence/d2-art.sha256",
+    "04-check": "npm run check",
+    "05-tests": "npm test",
+    "06-traffic": "npm run test:traffic",
+    "07-parity": "npm run test:e2e:parity",
+    "08-webkit": "npm run test:e2e:webkit",
+    "09-chromium": "npm run test:e2e:chromium",
+    "10-snap-webkit": "npm run snap",
+    "11-snap-chromium": "npm run snap -- --browser chromium --out .local/snap/chromium",
+    "11b-sheets": "node .local/d2/sheets.mjs",
+    "12-benchmark": "npm run benchmark:campaign",
+    "13-interruption": "node tests/interruption.smoke.ts",
+    "14-comparison": "node .local/d2/reverify.mjs",
+    "15-final-sha": "shasum -a 256 -c design/evidence/d2-art.sha256",
+    "16-rules4": "node .local/d2/legacy-check.mjs",
+    "17-charters": "node tests/charters.stress.ts",
+    "18-continuity": "node tests/endurance.stress.ts",
+    "19-phone": "npm run benchmark:campaign -- --phone",
+    "20-golden": ".local/art-venv/bin/python art/golden/verify.py",
+    "21-release-sha": "shasum -a 256 -c design/evidence/d2-art.sha256",
+    "22-orders": "node .local/d2/orders.mjs 1910 64"
+  },
+  "localHelpers": {
+    "11b-sheets": "Contact sheets generated from the two snap reports for visual review.",
+    "14-comparison": "node tools/replay.ts, then --plan sweep, then --plan sweep --seed 1930. Compare seed 1830 with d2-campaign.json.",
+    "16-rules4": "Generate 378 checksummed D1 backups with f00ad69, import them and verify a rules 5 round trip. Representative fixtures are checked in under tests/fixtures/.",
+    "22-orders": "Additional local Sandbox trial. The input and results are described in d2-switching.json."
+  },
+  "art": {
+    "fullMs": 40778.3,
+    "repeatMs": 6.7,
+    "newProcessMs": 7.1,
+    "cachedProducts": 28,
+    "icons": 71,
+    "independentKitMetrics": "matched",
+    "digestsMatchedPerPass": 89
+  },
+  "unit": {
+    "passed": 205,
+    "files": 19
+  },
+  "browser": {
+    "parity": {
+      "passed": 14,
+      "skipped": []
+    },
+    "webkit": {
+      "passed": 91,
+      "skipped": [
+        "HUD pinch, canvas pinch and twist, list scroll and recovery from page zoom",
+        "a two-finger twist cancels a one-finger start"
+      ]
+    },
+    "chromium": {
+      "passed": 93,
+      "skipped": []
+    }
+  },
+  "views": {
+    "webkit": {
+      "errors": 0,
+      "clipped": 0,
+      "covered": 0,
+      "tinyTouchTargets": 0,
+      "count": 236,
+      "seconds": 86.5,
+      "nameplates": 129,
+      "platesByDestination": {
+        "alder": 42,
+        "joinery": 2,
+        "mill": 24,
+        "pavilion": 2,
+        "pine": 37,
+        "quay": 22
+      },
+      "named130": 109,
+      "selected": [
+        {
+          "file": "d2-webkit-desktop-gazette.png",
+          "view": "desktop-gazette-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "2d80a24dc5446698f42b223b294bf02e33ff12f09ffc5991c2997597d4610352"
+        },
+        {
+          "file": "d2-webkit-desktop-works.png",
+          "view": "desktop-works-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "7343a4330f9a47aa8e71b3ccee3a5aac5bb73961f580551290346bd9ad6911ec"
+        },
+        {
+          "file": "d2-webkit-phone-five-slots.png",
+          "view": "phone-five-slots-130",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "cafab92cd646052bb82fba740247737d83240e81d58107afe3d968eda6b50b63"
+        },
+        {
+          "file": "d2-webkit-ipad-boarding.png",
+          "view": "ipad-boarding-130",
+          "px": [
+            2420,
+            1496
+          ],
+          "sha256": "6a1e2694b35e89c7dff10d398290a77ea2e149ef6910da31c052d6d5168115c4"
+        },
+        {
+          "file": "d2-webkit-desktop-joinery.png",
+          "view": "desktop-joinery-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "d058f629f3d9c2ed399b7f058fcc914089d627e7493ce2d3acbe81d93fdfc9ef"
+        },
+        {
+          "file": "d2-webkit-desktop-fifth-strike.png",
+          "view": "desktop-fifth-strike-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "7b1a1c36ff5d2d519ec7971cd5cd6f7ab49368163a39141122fa645d724cbbb4"
+        },
+        {
+          "file": "d2-webkit-phone-victory.png",
+          "view": "phone-victory",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "f6f0c7fcebac89fabce4ac070ce921817d50604ce23a25d12029207d2d6c57b8"
+        },
+        {
+          "file": "d2-webkit-phone-album.png",
+          "view": "phone-hobby-room-130",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "81b63eceefffe45db6264331ed2f451a7d65c97a9e058492fb13ff693dd15405"
+        }
+      ]
+    },
+    "chromium": {
+      "errors": 0,
+      "clipped": 0,
+      "covered": 0,
+      "tinyTouchTargets": 0,
+      "count": 236,
+      "seconds": 105.16,
+      "nameplates": 129,
+      "platesByDestination": {
+        "alder": 42,
+        "joinery": 2,
+        "mill": 24,
+        "pavilion": 2,
+        "pine": 37,
+        "quay": 22
+      },
+      "named130": 109,
+      "selected": [
+        {
+          "file": "d2-chromium-desktop-terrace.png",
+          "view": "desktop-terrace-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "36ad968ce5405995c058de752c7eb7390a356d83053366bee6c91cad53de32db"
+        },
+        {
+          "file": "d2-chromium-ipad-pavilion.png",
+          "view": "ipad-pavilion-bell-130",
+          "px": [
+            2420,
+            1496
+          ],
+          "sha256": "013a01528334516e3267f2a61f6e82f141c91997378a62a723b054d398784a19"
+        },
+        {
+          "file": "d2-chromium-phone-catalogue.png",
+          "view": "phone-express-shop-130",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "32e6fe8c39c422fd765b798c704ab1c98ab777fec4b1b9c53ee3133df2364435"
+        },
+        {
+          "file": "d2-chromium-desktop-manifest.png",
+          "view": "desktop-manifest-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "7863e3e76e385b5be63f3b73cb6679a92c41473f36ddf54d38b9c0a70f27f41f"
+        },
+        {
+          "file": "d2-chromium-desktop-millwork.png",
+          "view": "desktop-millwork-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "5da723aabc8fd202c464f4cbb87ca647335bc98a9711b535e11ae0ea4c18909c"
+        },
+        {
+          "file": "d2-chromium-desktop-receipt.png",
+          "view": "desktop-golden-receipt-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "a008dde565ee5d129540b42d678bd806ea70e93e4424896008c397744ae8c247"
+        },
+        {
+          "file": "d2-chromium-desktop-cabinet.png",
+          "view": "desktop-cabinet-130",
+          "px": [
+            1366,
+            768
+          ],
+          "sha256": "d595f2f5b3f482fdeee4f5cf06c85269a5f1d16db7bb58e8b8d29e414c1a77a4"
+        },
+        {
+          "file": "d2-chromium-phone-ledger.png",
+          "view": "phone-ledger-130",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "7bb57459e089f76964fc33f818590e05e67bec6bdfb5f2ec935ee5648bbc2abf"
+        },
+        {
+          "file": "d2-chromium-phone-plot.png",
+          "view": "phone-joinery-plot-130",
+          "px": [
+            1280,
+            720
+          ],
+          "sha256": "05d9bafa2229049de0bbe85dad311c06af9bf57fbc798b80a7d7b827ebbd0e5e"
+        }
+      ]
+    }
+  },
+  "charters": {
+    "total": 24,
+    "victories": 18,
+    "sandboxDay10": 6
+  },
+  "endurance": {
+    "companies": 128,
+    "days": 1536,
+    "ticks": 1351680,
+    "reloads": 128,
+    "stationTrips": 8687,
+    "trainDaysBetweenStations": 32
+  },
+  "production": {
+    "companies": 6,
+    "days": 54,
+    "orbitChecks": 12,
+    "restarts": 6
+  },
+  "reports": {
+    "d2-art.sha256": "c5fcfb4bff0b0eaed19751f25ce66f626c7413df012fc0b79332fd9d25637ec6",
+    "d2-traffic.json": "941664231839031b77eb2e5fdfa1624bd41b556a203d4d371500782d79a96a62",
+    "d2-campaign.json": "4b4d027843d66f5ed255290e5f072f5e5d6667b319f42fe4b2c35e2ddb5f904d",
+    "d2-sweep.json": "bf6a4bae3b880644d6c48efa5534c86982e849725c4936c319cb4038c5d1c818",
+    "d2-holdout.json": "7d69cbff882435857c01ca1501e52889802d15cbfa12829bdeea8a33cfd7c92d",
+    "d2-production.json": "da0bd6fd38b0760cf074b66ec37a70966939b204990a042b37dc93334c6fbb50",
+    "d2-interruption.json": "579c4ffced2b24ea5e52dc482ecd38ac79e59a22de22f3ba0f4f9f28c90d4e82",
+    "d2-chimes.json": "dcb1d891f14e6dd5d6aa24cc2411d8d03d7926f4d0e89b4c90abd0201a122e53",
+    "d2-compatibility.json": "72cfa475b3f7c17f26eb5417786aacc2d5aadb3f019266521066a4687c14b928",
+    "d2-charters.json": "08f37ffa3df0255a7751815ee13b367deb35f798914aa74737140edc1ff0ba40",
+    "d2-continuity.json": "bda98f1ff3bb43aa2221dea5f182c854c2b39ddb1c9004dc492581750ea4d58f",
+    "d2-phone-production.json": "337dcdc91344769c2617aeae7ba6b1e418d2d33fba0296bd015d34cbb8476409",
+    "d2-rail-repaint.json": "4ba08bfe143dc470d44695c13697540ae95416d0e0edc1d6548f85cf675cb805",
+    "d2-switching.json": "a7939ea0e05265e411195fae047ac56caa589e7d2536efde6d76a9609c8c2867"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "campaignSeed": 1830,
+  "decisionSeed": 1910,
+  "mode": "sandbox",
+  "dayRange": [
+    7,
+    14
+  ],
+  "method": "Supplementary local trial outside the regular suite. Recover the seed 1830 plan from tests/golden.ts with or without the Monarch rebuild. Vary the circuit, works plots, direction of construction, coach count and commissioning order. Each morning, make 12 planning attempts using next() from src/sim/seed.ts. Vary routes, calling orders, wagon and coach counts, works placement or sale, line bends and hires. Undo plans with a dispatch issue. Undo and redo every ninth successful change. The changes count includes repeat orders and unchanged positions accepted by the game.",
+  "checks": "Check reservations and oriented vehicle envelopes at every tick with tests/clearance.ts. Also check ticket totals, timber conservation, capacity and valid destinations. Export and import day 10 at ticks 320 through 383, one per company. Compare state before continuing. noTrips and noMoves count individual train-days. maxWait counts ticks waiting for a block. longest includes all consecutive stationary ticks including transfers.",
+  "result": {
+    "rulesHash": "763d062f",
+    "plans": 64,
+    "days": 512,
+    "ticks": 450560,
+    "reloads": 64,
+    "acceptedChanges": 3556,
+    "exercised": {
+      "route": 295,
+      "kestrel": 466,
+      "industry": 497,
+      "wagon": 400,
+      "hire": 357,
+      "reshape": 366,
+      "sovereign": 291,
+      "sellWorks": 227,
+      "coach": 222,
+      "chestnut": 435
+    },
+    "rejected": {
+      "reshape": 214,
+      "hire": 223,
+      "industry": 439,
+      "sovereign": 320,
+      "route": 208,
+      "chestnut": 169,
+      "coach": 417,
+      "sellWorks": 65,
+      "wagon": 195,
+      "kestrel": 168
+    },
+    "noTrips": 5,
+    "noMoves": 0,
+    "freight": 2266,
+    "arrived": 7469,
+    "crates": 254,
+    "maxWait": 794,
+    "longest": 863,
+    "minExpressClearanceMm": 131,
+    "minBodyClearanceMm": 48,
+    "minOpposingClearanceMm": 98
+  }
+}

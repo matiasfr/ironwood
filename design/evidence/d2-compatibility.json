@@ -1,0 +1,24 @@
+{
+  "base": "f00ad69",
+  "build": "ironwood-d1/0.4.0",
+  "rules": 4,
+  "content": "a1e00c79",
+  "campaigns": "Direct and Scenic, Ironwood Entrepreneur, seeds 1830 to 1841. Each dispatch at a running tick, receipt and the final result.",
+  "opening": "All twelve company and difficulty combinations, seed 1830, at the first contract, first plan, first receipt and next draft.",
+  "total": 378,
+  "phases": {
+    "event": 12,
+    "planning": 12,
+    "receipt": 165,
+    "draft": 12,
+    "paused": 153,
+    "victory": 23,
+    "defeat": 1
+  },
+  "counts": {
+    "firstCompany": 48,
+    "direct": 168,
+    "scenic": 162
+  },
+  "failures": []
+}

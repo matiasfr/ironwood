@@ -1,0 +1,1685 @@
+[
+  {
+    "buildId": "ironwood-d2/0.5.0",
+    "contentHash": "763d062f",
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "seed": 1830,
+    "route": "direct",
+    "days": [
+      {
+        "hash": "090991b0",
+        "ledger": "9342cbef",
+        "offers": "0fa4dd09",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 2,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [],
+        "nextOffers": "92fe561d"
+      },
+      {
+        "hash": "828181cd",
+        "ledger": "513db764",
+        "offers": "e863d4f8",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 869,
+        "growth": "4479",
+        "valuation": "3218",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          }
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 6,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "hoist",
+              "bounty",
+              "scenic"
+            ],
+            "pick": "hoist",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "2c56f536"
+      },
+      {
+        "hash": "6ac9daf6",
+        "ledger": "e3ea164f",
+        "offers": "6f8b3ab1",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 620,
+        "growth": "9086",
+        "valuation": "4607",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          }
+        ],
+        "cash": 2489,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "hoist",
+              "scenic"
+            ],
+            "pick": "full",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "13440aa5"
+      },
+      {
+        "hash": "97d918ab",
+        "ledger": "b9250ea3",
+        "offers": "5c60c275",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 766,
+        "growth": "21041",
+        "valuation": "21041",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          },
+          {
+            "id": "history",
+            "rank": 1
+          }
+        ],
+        "cash": 1210,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "full",
+              "history"
+            ],
+            "pick": "master",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "history",
+              "full",
+              "express"
+            ],
+            "pick": "history",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "79765bd2"
+      },
+      {
+        "hash": "65082254",
+        "ledger": "29b008e3",
+        "offers": "ad260934",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1000,
+        "growth": "121082",
+        "valuation": "100041",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "history",
+            "rank": 1
+          }
+        ],
+        "cash": 2265,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 8,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "history",
+              "junction"
+            ],
+            "pick": "full",
+            "rank": 2
+          },
+          {
+            "offers": [
+              "history",
+              "master",
+              "junction"
+            ],
+            "pick": "master",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "6c8127c1"
+      },
+      {
+        "hash": "1a46c85c",
+        "ledger": "4ae556db",
+        "offers": "b1fc4271",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "roof",
+          "count": 4,
+          "reward": 0
+        },
+        "net": 770,
+        "growth": "280939",
+        "valuation": "159857",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "history",
+            "rank": 2
+          }
+        ],
+        "cash": 3090,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "history",
+              "scenic"
+            ],
+            "pick": "full",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "hoist",
+              "history",
+              "distance"
+            ],
+            "pick": "history",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "1e099550"
+      },
+      {
+        "hash": "31facd14",
+        "ledger": "288917d4",
+        "offers": "5924c29f",
+        "day": 7,
+        "era": 2,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 1004,
+        "growth": "395539",
+        "valuation": "395539",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "history",
+            "rank": 3
+          },
+          {
+            "id": "distance",
+            "rank": 1
+          }
+        ],
+        "cash": 4149,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 8,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "distance",
+              "hoist",
+              "joiner"
+            ],
+            "pick": "distance",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "history",
+              "distance",
+              "comfort"
+            ],
+            "pick": "history",
+            "rank": 3
+          }
+        ],
+        "nextOffers": "548c8202"
+      },
+      {
+        "hash": "122d1153",
+        "ledger": "92147556",
+        "offers": "06d56e12",
+        "day": 8,
+        "era": 2,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1290,
+        "growth": "3240278",
+        "valuation": "2844739",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "history",
+            "rank": 3
+          },
+          {
+            "id": "distance",
+            "rank": 2
+          }
+        ],
+        "cash": 5494,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 8,
+          "lumber": 8,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "hoist",
+              "comfort"
+            ],
+            "pick": "master",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "hoist",
+              "distance",
+              "excursion"
+            ],
+            "pick": "distance",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "3921ff9a"
+      },
+      {
+        "hash": "b5e71254",
+        "ledger": "e8bddd88",
+        "offers": "68b3c96c",
+        "day": 9,
+        "era": 2,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "exhibition",
+          "count": 0,
+          "reward": 0
+        },
+        "net": 751,
+        "growth": "8400201",
+        "valuation": "5159923",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "hoist",
+            "rank": 2
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "history",
+            "rank": 3
+          },
+          {
+            "id": "distance",
+            "rank": 3
+          }
+        ],
+        "cash": 6300,
+        "grant": 0,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "distance",
+              "hoist",
+              "excursion"
+            ],
+            "pick": "distance",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "contract",
+              "hoist",
+              "joiner"
+            ],
+            "pick": "hoist",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "68b3c96c"
+      }
+    ],
+    "branch": 0,
+    "terrace": 0,
+    "result": "victory",
+    "finalHash": "9fd8ee4d"
+  },
+  {
+    "buildId": "ironwood-d2/0.5.0",
+    "contentHash": "763d062f",
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "seed": 1830,
+    "route": "scenic",
+    "days": [
+      {
+        "hash": "090991b0",
+        "ledger": "9342cbef",
+        "offers": "0fa4dd09",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 2,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [],
+        "nextOffers": "92fe561d"
+      },
+      {
+        "hash": "562c8f60",
+        "ledger": "4dc550e8",
+        "offers": "9f112e66",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 876,
+        "growth": "7699",
+        "valuation": "6438",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          }
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 6,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "hoist",
+              "bounty",
+              "scenic"
+            ],
+            "pick": "scenic",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "f164bb93"
+      },
+      {
+        "hash": "bda48f61",
+        "ledger": "bbf6b674",
+        "offers": "94deb444",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 618,
+        "growth": "42118",
+        "valuation": "34419",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          }
+        ],
+        "cash": 2487,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "boiler",
+              "scenic",
+              "master"
+            ],
+            "pick": "master",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "0c6e60b6"
+      },
+      {
+        "hash": "ae16d7db",
+        "ledger": "e9755d3a",
+        "offers": "44719443",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 838,
+        "growth": "72554",
+        "valuation": "72554",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 865,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "master",
+              "express"
+            ],
+            "pick": "full",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "distance",
+              "master",
+              "express"
+            ],
+            "pick": "express",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "7117d55d"
+      },
+      {
+        "hash": "ba64ca1b",
+        "ledger": "6964aefb",
+        "offers": "d59d156c",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1118,
+        "growth": "311899",
+        "valuation": "239345",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 2038,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "history"
+            ],
+            "pick": "master",
+            "rank": 2
+          },
+          {
+            "offers": [
+              "express",
+              "full",
+              "history"
+            ],
+            "pick": "full",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "08d4adbb"
+      },
+      {
+        "hash": "73d71025",
+        "ledger": "d9209073",
+        "offers": "70ef3e11",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "steamship",
+          "count": 8,
+          "reward": 520
+        },
+        "net": 1708,
+        "growth": "1313952",
+        "valuation": "1002053",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 4321,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 8,
+        "units": {
+          "logs": 4,
+          "lumber": 8,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "junction"
+            ],
+            "pick": "master",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "scenic",
+              "express",
+              "junction"
+            ],
+            "pick": "scenic",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "0e9bf35c"
+      },
+      {
+        "hash": "7b41e02b",
+        "ledger": "0b1f98b1",
+        "offers": "d49eb3eb",
+        "day": 7,
+        "era": 2,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 811,
+        "growth": "2886707",
+        "valuation": "2886707",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 2
+          },
+          {
+            "id": "distance",
+            "rank": 1
+          }
+        ],
+        "cash": 5187,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "distance",
+              "scenic",
+              "joiner"
+            ],
+            "pick": "distance",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "express",
+              "distance",
+              "comfort"
+            ],
+            "pick": "express",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "41dd8f79"
+      },
+      {
+        "hash": "0b368621",
+        "ledger": "31a7b43a",
+        "offers": "ef47b26b",
+        "day": 8,
+        "era": 2,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 939,
+        "growth": "12310123",
+        "valuation": "9423416",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "express",
+            "rank": 2
+          },
+          {
+            "id": "distance",
+            "rank": 1
+          }
+        ],
+        "cash": 6181,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "express",
+              "full",
+              "comfort"
+            ],
+            "pick": "full",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "scenic",
+              "express",
+              "excursion"
+            ],
+            "pick": "scenic",
+            "rank": 3
+          }
+        ],
+        "nextOffers": "0e93e059"
+      },
+      {
+        "hash": "38a933c3",
+        "ledger": "75b326ef",
+        "offers": "4c9b4d18",
+        "day": 9,
+        "era": 2,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "exhibition",
+          "count": 0,
+          "reward": 0
+        },
+        "net": 1348,
+        "growth": "39457510",
+        "valuation": "27147387",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "express",
+            "rank": 3
+          },
+          {
+            "id": "distance",
+            "rank": 2
+          }
+        ],
+        "cash": 7584,
+        "grant": 0,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "distance",
+              "express",
+              "excursion"
+            ],
+            "pick": "express",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "export",
+              "distance",
+              "joiner"
+            ],
+            "pick": "distance",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "4c9b4d18"
+      }
+    ],
+    "branch": 415,
+    "terrace": 0,
+    "result": "victory",
+    "finalHash": "37a4f95b"
+  },
+  {
+    "buildId": "ironwood-d2/0.5.0",
+    "contentHash": "763d062f",
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "seed": 1830,
+    "route": "golden",
+    "days": [
+      {
+        "hash": "090991b0",
+        "ledger": "9342cbef",
+        "offers": "0fa4dd09",
+        "day": 1,
+        "era": 0,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 382,
+        "growth": "1261",
+        "valuation": "1261",
+        "skipCash": 0,
+        "badges": [],
+        "cash": 855,
+        "grant": 55,
+        "length": 62352,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 2,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [],
+        "nextOffers": "92fe561d"
+      },
+      {
+        "hash": "562c8f60",
+        "ledger": "4dc550e8",
+        "offers": "9f112e66",
+        "day": 2,
+        "era": 0,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 876,
+        "growth": "7699",
+        "valuation": "6438",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          }
+        ],
+        "cash": 1604,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 6,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "hoist",
+              "bounty",
+              "scenic"
+            ],
+            "pick": "scenic",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "f164bb93"
+      },
+      {
+        "hash": "bda48f61",
+        "ledger": "bbf6b674",
+        "offers": "94deb444",
+        "day": 3,
+        "era": 0,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "fair",
+          "count": 4,
+          "reward": 210
+        },
+        "net": 618,
+        "growth": "42118",
+        "valuation": "34419",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          }
+        ],
+        "cash": 2487,
+        "grant": 55,
+        "length": 63056,
+        "quay": false,
+        "exports": 0,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 3,
+        "drafts": [
+          {
+            "offers": [
+              "boiler",
+              "scenic",
+              "master"
+            ],
+            "pick": "master",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "0c6e60b6"
+      },
+      {
+        "hash": "ae16d7db",
+        "ledger": "e9755d3a",
+        "offers": "44719443",
+        "day": 4,
+        "era": 1,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 838,
+        "growth": "72554",
+        "valuation": "72554",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 1
+          },
+          {
+            "id": "full",
+            "rank": 1
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 865,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 4,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "full",
+              "master",
+              "express"
+            ],
+            "pick": "full",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "distance",
+              "master",
+              "express"
+            ],
+            "pick": "express",
+            "rank": 1
+          }
+        ],
+        "nextOffers": "7117d55d"
+      },
+      {
+        "hash": "ba64ca1b",
+        "ledger": "6964aefb",
+        "offers": "d59d156c",
+        "day": 5,
+        "era": 1,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1118,
+        "growth": "311899",
+        "valuation": "239345",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 1
+          },
+          {
+            "id": "master",
+            "rank": 2
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 2038,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 8,
+          "lumber": 4,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "history"
+            ],
+            "pick": "master",
+            "rank": 2
+          },
+          {
+            "offers": [
+              "express",
+              "full",
+              "history"
+            ],
+            "pick": "full",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "08d4adbb"
+      },
+      {
+        "hash": "73d71025",
+        "ledger": "d9209073",
+        "offers": "70ef3e11",
+        "day": 6,
+        "era": 1,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "steamship",
+          "count": 8,
+          "reward": 520
+        },
+        "net": 1708,
+        "growth": "1313952",
+        "valuation": "1002053",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          }
+        ],
+        "cash": 4321,
+        "grant": 55,
+        "length": 93941,
+        "quay": true,
+        "exports": 8,
+        "units": {
+          "logs": 4,
+          "lumber": 8,
+          "millwork": 0,
+          "passengers": 0
+        },
+        "fares": 0,
+        "pavilion": 0,
+        "slots": 4,
+        "drafts": [
+          {
+            "offers": [
+              "master",
+              "express",
+              "junction"
+            ],
+            "pick": "master",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "scenic",
+              "express",
+              "junction"
+            ],
+            "pick": "scenic",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "0e9bf35c"
+      },
+      {
+        "hash": "71f93f9d",
+        "ledger": "18e12d93",
+        "offers": "6e8cd68a",
+        "day": 7,
+        "era": 2,
+        "eraDay": 1,
+        "rescue": false,
+        "net": 210,
+        "growth": "6086721",
+        "valuation": "6086721",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 2
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 2
+          },
+          {
+            "id": "express",
+            "rank": 1
+          },
+          {
+            "id": "joiner",
+            "rank": 2
+          }
+        ],
+        "cash": 1479,
+        "grant": 55,
+        "length": 132401,
+        "quay": true,
+        "exports": 0,
+        "units": {
+          "logs": 2,
+          "lumber": 0,
+          "millwork": 0,
+          "passengers": 15
+        },
+        "fares": 870,
+        "pavilion": 9,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "distance",
+              "scenic",
+              "joiner"
+            ],
+            "pick": "joiner",
+            "rank": 1
+          },
+          {
+            "offers": [
+              "express",
+              "joiner",
+              "timetable"
+            ],
+            "pick": "joiner",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "f0a505e3"
+      },
+      {
+        "hash": "b2ddf490",
+        "ledger": "affd9669",
+        "offers": "e4a86c3b",
+        "day": 8,
+        "era": 2,
+        "eraDay": 2,
+        "rescue": false,
+        "net": 1759,
+        "growth": "31718877",
+        "valuation": "25632156",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "express",
+            "rank": 1
+          },
+          {
+            "id": "joiner",
+            "rank": 2
+          }
+        ],
+        "cash": 3293,
+        "grant": 55,
+        "length": 132401,
+        "quay": true,
+        "exports": 2,
+        "units": {
+          "logs": 4,
+          "lumber": 6,
+          "millwork": 0,
+          "passengers": 15
+        },
+        "fares": 1154,
+        "pavilion": 0,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "express",
+              "full",
+              "comfort"
+            ],
+            "pick": "full",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "scenic",
+              "express",
+              "excursion"
+            ],
+            "pick": "scenic",
+            "rank": 3
+          }
+        ],
+        "nextOffers": "dc6e4f48"
+      },
+      {
+        "hash": "93b47247",
+        "ledger": "f534c802",
+        "offers": "efe2438b",
+        "day": 9,
+        "era": 2,
+        "eraDay": 3,
+        "rescue": false,
+        "event": {
+          "id": "regatta",
+          "count": 8,
+          "reward": 850
+        },
+        "net": 2997,
+        "growth": "994850267",
+        "valuation": "963131390",
+        "skipCash": 0,
+        "badges": [
+          {
+            "id": "scenic",
+            "rank": 3
+          },
+          {
+            "id": "master",
+            "rank": 3
+          },
+          {
+            "id": "full",
+            "rank": 3
+          },
+          {
+            "id": "express",
+            "rank": 2
+          },
+          {
+            "id": "joiner",
+            "rank": 3
+          }
+        ],
+        "cash": 7195,
+        "grant": 0,
+        "length": 132401,
+        "quay": true,
+        "exports": 4,
+        "units": {
+          "logs": 0,
+          "lumber": 0,
+          "millwork": 4,
+          "passengers": 24
+        },
+        "fares": 1932,
+        "pavilion": 8,
+        "slots": 5,
+        "drafts": [
+          {
+            "offers": [
+              "joiner",
+              "express",
+              "comfort"
+            ],
+            "pick": "joiner",
+            "rank": 3
+          },
+          {
+            "offers": [
+              "contract",
+              "express",
+              "timetable"
+            ],
+            "pick": "express",
+            "rank": 2
+          }
+        ],
+        "nextOffers": "efe2438b"
+      }
+    ],
+    "branch": 415,
+    "terrace": 407,
+    "result": "victory",
+    "finalHash": "1f4718ad"
+  }
+]

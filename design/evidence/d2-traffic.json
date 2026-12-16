@@ -1,0 +1,30 @@
+{
+  "seed": 1830,
+  "days": 536,
+  "timberDays": 240,
+  "industrialDays": 104,
+  "goldenDays": 192,
+  "fastDays": 48,
+  "fares": 3012,
+  "excursions": 567,
+  "boards": 373,
+  "crates": 324,
+  "branchBuilds": 24,
+  "assistedReturns": 31,
+  "displacements": 47,
+  "quayDays": 81,
+  "ticks": 471680,
+  "edits": 1694,
+  "deliveries": 4103,
+  "quayDeliveries": 377,
+  "kestrelExports": 100,
+  "longestWaitAgeTicks": {
+    "traffic": 810,
+    "supply": 43,
+    "queued": 64
+  },
+  "minExpressClearanceMm": 131,
+  "minBodyClearanceMm": 48,
+  "minOpposingClearanceMm": 97,
+  "seconds": 7.16
+}

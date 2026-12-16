@@ -1,0 +1,108 @@
+{
+  "method": "Local CPU check in Node 26.13.0 on Apple M1 Max. Prime the eastern railway, then time construction and painting of the western extension. Seven repeats after the first sample. This excludes GPU upload, layout and browser presentation.",
+  "plans": {
+    "unfold": "Same morning with the Grand Pavilion berth added. All original edge references retained.",
+    "complete": "Replay the connected railway independently including Kestrel passing roads. The edge objects are new."
+  },
+  "units": "Times in ms. Total is RGBA8 bytes. Dirty counts are repainted 6 m chunks, ordered from west to east. SHA-256 uses rows joined left to right across the seam.",
+  "before": {
+    "commit": "210fe15",
+    "pages": [
+      {
+        "plan": "unfold",
+        "split": false,
+        "cold": [
+          73.34
+        ],
+        "median": 51.86,
+        "samples": [
+          56.03,
+          51.86,
+          50.51,
+          53.55,
+          50.86,
+          52.1,
+          51.76
+        ],
+        "dirty": [
+          36
+        ],
+        "total": 21415680,
+        "hash": "92415842335e730a494fd395ee5db169eb8d7da0d1be018c7418f6fe67b41749"
+      },
+      {
+        "plan": "complete",
+        "split": false,
+        "cold": [
+          103.87
+        ],
+        "median": 95.7,
+        "samples": [
+          93.8,
+          93.55,
+          95.79,
+          94.02,
+          95.7,
+          96.17,
+          96.72
+        ],
+        "dirty": [
+          41
+        ],
+        "total": 21415680,
+        "hash": "7523c29489e048e765a97414a2272ea79c8afccc8d1c447c544ce54d1552b529"
+      }
+    ]
+  },
+  "after": {
+    "commit": "1f03784",
+    "pages": [
+      {
+        "plan": "unfold",
+        "split": true,
+        "cold": [
+          4.45
+        ],
+        "median": 2.88,
+        "samples": [
+          2.66,
+          4.25,
+          2.86,
+          2.57,
+          2.88,
+          4.78,
+          3.07
+        ],
+        "dirty": [
+          4,
+          0
+        ],
+        "total": 21415680,
+        "hash": "92415842335e730a494fd395ee5db169eb8d7da0d1be018c7418f6fe67b41749"
+      },
+      {
+        "plan": "complete",
+        "split": true,
+        "cold": [
+          104.46
+        ],
+        "median": 94.33,
+        "samples": [
+          94.37,
+          95.36,
+          93.54,
+          96.83,
+          93.73,
+          90.93,
+          94.33
+        ],
+        "dirty": [
+          9,
+          32
+        ],
+        "total": 21415680,
+        "hash": "7523c29489e048e765a97414a2272ea79c8afccc8d1c447c544ce54d1552b529"
+      }
+    ]
+  }
+}

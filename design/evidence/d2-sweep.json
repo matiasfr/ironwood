@@ -1,0 +1,201 @@
+[
+  {
+    "first": 1830,
+    "count": 100,
+    "route": "direct",
+    "pioneer": 66,
+    "industrial": 84,
+    "golden": 49,
+    "excursions": 0,
+    "millwork": 0,
+    "nineDays": 33,
+    "saved": 23,
+    "victories": 56,
+    "built": 0,
+    "exported": 0,
+    "missedQuay": [],
+    "defeats": [
+      1831,
+      1832,
+      1833,
+      1835,
+      1837,
+      1839,
+      1842,
+      1843,
+      1844,
+      1845,
+      1846,
+      1847,
+      1851,
+      1854,
+      1856,
+      1857,
+      1860,
+      1861,
+      1863,
+      1864,
+      1866,
+      1869,
+      1870,
+      1873,
+      1876,
+      1877,
+      1883,
+      1884,
+      1885,
+      1889,
+      1895,
+      1896,
+      1897,
+      1898,
+      1899,
+      1905,
+      1907,
+      1910,
+      1914,
+      1915,
+      1917,
+      1919,
+      1922,
+      1926
+    ],
+    "goldenAge": {
+      "entrants": 87,
+      "metAtSunset": [
+        2,
+        31,
+        49
+      ],
+      "p25": "695163",
+      "median": "2137609",
+      "p75": "4400624",
+      "thresholds": [
+        {
+          "target": 1000000,
+          "met": 53
+        },
+        {
+          "target": 1250000,
+          "met": 49
+        },
+        {
+          "target": 1562500,
+          "met": 48
+        },
+        {
+          "target": 2500000,
+          "met": 37
+        }
+      ]
+    }
+  },
+  {
+    "first": 1830,
+    "count": 100,
+    "route": "scenic",
+    "pioneer": 99,
+    "industrial": 93,
+    "golden": 88,
+    "excursions": 0,
+    "millwork": 0,
+    "nineDays": 86,
+    "saved": 2,
+    "victories": 88,
+    "built": 100,
+    "exported": 100,
+    "missedQuay": [],
+    "defeats": [
+      1832,
+      1834,
+      1839,
+      1846,
+      1857,
+      1861,
+      1870,
+      1882,
+      1887,
+      1892,
+      1897,
+      1899
+    ],
+    "goldenAge": {
+      "entrants": 98,
+      "metAtSunset": [
+        34,
+        74,
+        88
+      ],
+      "p25": "2363007",
+      "median": "8040171",
+      "p75": "22321715",
+      "thresholds": [
+        {
+          "target": 1000000,
+          "met": 89
+        },
+        {
+          "target": 1250000,
+          "met": 88
+        },
+        {
+          "target": 1562500,
+          "met": 86
+        },
+        {
+          "target": 2500000,
+          "met": 71
+        }
+      ]
+    }
+  },
+  {
+    "first": 1830,
+    "count": 100,
+    "route": "golden",
+    "pioneer": 99,
+    "industrial": 93,
+    "golden": 98,
+    "excursions": 98,
+    "millwork": 98,
+    "nineDays": 93,
+    "saved": 5,
+    "victories": 98,
+    "built": 100,
+    "exported": 100,
+    "missedQuay": [],
+    "defeats": [
+      1882,
+      1899
+    ],
+    "goldenAge": {
+      "entrants": 98,
+      "metAtSunset": [
+        44,
+        82,
+        98
+      ],
+      "p25": "24017450",
+      "median": "67513894",
+      "p75": "245502262",
+      "thresholds": [
+        {
+          "target": 1000000,
+          "met": 98
+        },
+        {
+          "target": 1250000,
+          "met": 98
+        },
+        {
+          "target": 1562500,
+          "met": 98
+        },
+        {
+          "target": 2500000,
+          "met": 93
+        }
+      ]
+    }
+  }
+]

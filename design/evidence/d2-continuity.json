@@ -1,0 +1,58 @@
+{
+  "buildId": "ironwood-d2/0.5.0",
+  "rulesVersion": 5,
+  "rulesHash": "763d062f",
+  "seed": 1830,
+  "mode": "sandbox",
+  "daysPerCompany": 12,
+  "companies": 128,
+  "days": 1536,
+  "ticks": 1351680,
+  "reloads": 128,
+  "stationTrips": 8687,
+  "trainDaysBetweenStations": 32,
+  "shortestDistanceMm": 3759,
+  "longestStationary": 859,
+  "worstWaitByEngineTicks": {
+    "median": 348,
+    "p95": 710,
+    "max": 838
+  },
+  "minExpressClearanceMm": 131,
+  "minBodyClearanceMm": 48,
+  "minOpposingClearanceMm": 98,
+  "results": [
+    {
+      "excursion": false,
+      "quay": false,
+      "companies": 32,
+      "passengers": 6885,
+      "crates": 1170,
+      "stationTrips": 3019
+    },
+    {
+      "excursion": false,
+      "quay": true,
+      "companies": 32,
+      "passengers": 4398,
+      "crates": 752,
+      "stationTrips": 1940
+    },
+    {
+      "excursion": true,
+      "quay": false,
+      "companies": 32,
+      "passengers": 5736,
+      "crates": 720,
+      "stationTrips": 1896
+    },
+    {
+      "excursion": true,
+      "quay": true,
+      "companies": 32,
+      "passengers": 5352,
+      "crates": 704,
+      "stationTrips": 1832
+    }
+  ]
+}

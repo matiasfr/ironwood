@@ -1,0 +1,76 @@
+[
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 1210,
+    "height": 748,
+    "dpr": 2,
+    "before": 110,
+    "restored": 80,
+    "runHash": "eb97b4f5",
+    "watches": 2,
+    "totals": [
+      "+$382",
+      "+1,261"
+    ],
+    "dayHash": "e14baca8",
+    "accepted": 1,
+    "badges": [
+      {
+        "id": "scenic",
+        "rank": 1
+      }
+    ],
+    "golden": {
+      "before": 615,
+      "restored": 581,
+      "runHash": "46ad9ff0",
+      "watches": 1,
+      "crafted": 2,
+      "arrived": 22,
+      "activity": "loading",
+      "dayHash": "b2ddf490",
+      "accepted": 8,
+      "passengers": 30,
+      "firstClass": 8
+    },
+    "errors": []
+  },
+  {
+    "browser": "chromium",
+    "version": "160.0.8195.19",
+    "width": 640,
+    "height": 360,
+    "dpr": 2,
+    "before": 110,
+    "restored": 110,
+    "runHash": "0aedc2db",
+    "watches": 2,
+    "totals": [
+      "+$382",
+      "+1,261"
+    ],
+    "dayHash": "e14baca8",
+    "accepted": 1,
+    "badges": [
+      {
+        "id": "scenic",
+        "rank": 1
+      }
+    ],
+    "golden": {
+      "before": 615,
+      "restored": 583,
+      "runHash": "5df3acbf",
+      "watches": 1,
+      "crafted": 2,
+      "arrived": 22,
+      "activity": "loading",
+      "dayHash": "b2ddf490",
+      "accepted": 8,
+      "passengers": 30,
+      "firstClass": 8
+    },
+    "errors": []
+  }
+]

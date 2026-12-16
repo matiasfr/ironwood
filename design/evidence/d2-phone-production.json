@@ -1,0 +1,574 @@
+[
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "width": 640,
+    "height": 360,
+    "dpr": 2,
+    "uiScale": 1.3,
+    "speed": 4,
+    "build": "ironwood-d2/0.5.0",
+    "content": "763d062f",
+    "seed": 1830,
+    "route": "golden",
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "days": [
+      {
+        "day": 1,
+        "hash": "090991b0",
+        "seconds": 11.034,
+        "frames": 664,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 27,
+        "over50": 0,
+        "states": [
+          "platform",
+          "loading",
+          "moving",
+          "unloading",
+          "supply"
+        ],
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 2,
+        "hash": "562c8f60",
+        "seconds": 11.015,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 20,
+        "over50": 0,
+        "states": [
+          "moving",
+          "unloading",
+          "loading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 19,
+          "layers": 8514,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 3,
+        "hash": "bda48f61",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 24,
+        "over50": 0,
+        "states": [
+          "moving",
+          "loading",
+          "unloading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 19,
+          "layers": 8563,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 4,
+        "hash": "ae16d7db",
+        "seconds": 11.016,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 19,
+        "over50": 0,
+        "states": [
+          "moving",
+          "loading",
+          "unloading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 11167,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 5,
+        "hash": "ba64ca1b",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 20,
+        "over50": 0,
+        "states": [
+          "moving",
+          "unloading",
+          "loading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 18,
+          "layers": 7672,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 6,
+        "hash": "73d71025",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 21,
+        "over50": 0,
+        "states": [
+          "supply",
+          "loading",
+          "moving",
+          "unloading"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 11304,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 7,
+        "hash": "71f93f9d",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 24,
+        "over50": 0,
+        "states": [
+          "platform",
+          "queued",
+          "boarding",
+          "traffic",
+          "moving"
+        ],
+        "graphics": {
+          "draws": 25,
+          "layers": 12114,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 9
+        },
+        "passengers": 15,
+        "fares": 870,
+        "crates": 0
+      },
+      {
+        "day": 8,
+        "hash": "b2ddf490",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 20,
+        "over50": 0,
+        "states": [
+          "moving",
+          "boarding",
+          "traffic"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 7956,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 7
+        },
+        "passengers": 15,
+        "fares": 1154,
+        "crates": 0
+      },
+      {
+        "day": 9,
+        "hash": "93b47247",
+        "seconds": 11.017,
+        "frames": 663,
+        "fps": 60.2,
+        "p95Ms": 19,
+        "maxMs": 26,
+        "over50": 0,
+        "states": [
+          "moving",
+          "boarding",
+          "traffic"
+        ],
+        "graphics": {
+          "draws": 25,
+          "layers": 12176,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 9
+        },
+        "passengers": 24,
+        "fares": 1932,
+        "crates": 4
+      }
+    ],
+    "orbits": [
+      {
+        "day": 4,
+        "samples": 300,
+        "fps": 60,
+        "p50Ms": 17,
+        "p95Ms": 19,
+        "maxMs": 19,
+        "over33Ms": 0,
+        "over50Ms": 0,
+        "cpuP50Ms": 1,
+        "cpuP95Ms": 2,
+        "draws": 20,
+        "layers": 11167,
+        "dirty": 0,
+        "bytes": 43393760,
+        "vehicles": 4,
+        "renderer": "Apple GPU"
+      },
+      {
+        "day": 7,
+        "samples": 300,
+        "fps": 59.99,
+        "p50Ms": 17,
+        "p95Ms": 19,
+        "maxMs": 19,
+        "over33Ms": 0,
+        "over50Ms": 0,
+        "cpuP50Ms": 1,
+        "cpuP95Ms": 2,
+        "draws": 25,
+        "layers": 12114,
+        "dirty": 0,
+        "bytes": 49234400,
+        "vehicles": 9,
+        "renderer": "Apple GPU"
+      }
+    ],
+    "hash": "1f4718ad",
+    "result": "victory",
+    "restart": true,
+    "errors": []
+  },
+  {
+    "browser": "chromium",
+    "version": "160.0.8195.19",
+    "width": 640,
+    "height": 360,
+    "dpr": 2,
+    "uiScale": 1.3,
+    "speed": 4,
+    "build": "ironwood-d2/0.5.0",
+    "content": "763d062f",
+    "seed": 1830,
+    "route": "golden",
+    "companyId": "ironwood",
+    "difficulty": "entrepreneur",
+    "days": [
+      {
+        "day": 1,
+        "hash": "090991b0",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "platform",
+          "loading",
+          "moving",
+          "unloading",
+          "supply"
+        ],
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 2,
+        "hash": "562c8f60",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "unloading",
+          "loading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 19,
+          "layers": 8514,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 3,
+        "hash": "bda48f61",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "loading",
+          "unloading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 19,
+          "layers": 8563,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 4,
+        "hash": "ae16d7db",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "loading",
+          "unloading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 11167,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 5,
+        "hash": "ba64ca1b",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "unloading",
+          "loading",
+          "supply"
+        ],
+        "graphics": {
+          "draws": 18,
+          "layers": 7672,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 6,
+        "hash": "73d71025",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "supply",
+          "loading",
+          "moving",
+          "unloading"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 11304,
+          "dirty": 0,
+          "bytes": 43393760,
+          "vehicles": 4
+        },
+        "passengers": 0,
+        "fares": 0,
+        "crates": 0
+      },
+      {
+        "day": 7,
+        "hash": "71f93f9d",
+        "seconds": 11.066,
+        "frames": 664,
+        "fps": 60,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "platform",
+          "queued",
+          "boarding",
+          "traffic",
+          "moving"
+        ],
+        "graphics": {
+          "draws": 25,
+          "layers": 12114,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 9
+        },
+        "passengers": 15,
+        "fares": 870,
+        "crates": 0
+      },
+      {
+        "day": 8,
+        "hash": "b2ddf490",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "boarding",
+          "traffic"
+        ],
+        "graphics": {
+          "draws": 20,
+          "layers": 7956,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 7
+        },
+        "passengers": 15,
+        "fares": 1154,
+        "crates": 0
+      },
+      {
+        "day": 9,
+        "hash": "93b47247",
+        "seconds": 11.05,
+        "frames": 663,
+        "fps": 60,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "over50": 0,
+        "states": [
+          "moving",
+          "boarding",
+          "traffic"
+        ],
+        "graphics": {
+          "draws": 25,
+          "layers": 12176,
+          "dirty": 0,
+          "bytes": 49234400,
+          "vehicles": 9
+        },
+        "passengers": 24,
+        "fares": 1932,
+        "crates": 4
+      }
+    ],
+    "orbits": [
+      {
+        "day": 4,
+        "samples": 300,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over33Ms": 0,
+        "over50Ms": 0,
+        "cpuP50Ms": 1.6,
+        "cpuP95Ms": 3.3,
+        "draws": 20,
+        "layers": 11167,
+        "dirty": 0,
+        "bytes": 43393760,
+        "vehicles": 4,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)"
+      },
+      {
+        "day": 7,
+        "samples": 300,
+        "fps": 60,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "over33Ms": 0,
+        "over50Ms": 0,
+        "cpuP50Ms": 1.6,
+        "cpuP95Ms": 3.7,
+        "draws": 25,
+        "layers": 12114,
+        "dirty": 0,
+        "bytes": 49234400,
+        "vehicles": 9,
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)"
+      }
+    ],
+    "hash": "1f4718ad",
+    "result": "victory",
+    "restart": true,
+    "errors": []
+  }
+]

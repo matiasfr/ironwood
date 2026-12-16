@@ -1,8 +1,137 @@
-# Ironwood · Milestone D1
+# Ironwood · Milestone D2
+
+**The Golden Age · 1910 · December 16, 2026**
+
+Local `ironwood-d2/0.5.0` on `master` uses rules 5, content `763d062f` and save schema 1. Start with the [play instructions](../README.md#play-milestone-d2--the-golden-age). The [campaign guide](campaign.md#timber-joinery-and-the-excursion-line) lists fares and freight rates. The [upgrade guide](upgrades.md#the-sixteen-progressions) lists all 16 badges and their three ranks.
+
+## What to try in 1910
+
+1. Meet the Industrial target and accept the last receipt. The Gazette opens a new growth account, a fresh watch allowance, slot V and two picks per morning. Choose **Willowmere regatta** for six Pavilion arrivals or **Arts & Crafts exhibition** for three crate sales on the third Golden Age day. The rewards are $850 and $950 respectively.
+2. Find **Grand Pavilion** on the western terrace. Confirm both suggested connections for $407, then choose **Serve Pavilion**. The railway can use the valley or lake and the bridge or quay independently. **Watch platform** frames the arriving express. **Bell** lights the windows even when muted.
+3. Commission **The Sovereign** with one coach, then add the other for 12 seats. Follow a party through a stop and inspect its destination, ticket count and fare. Three separate passenger stations replenish their queues. A useful second-day distinction is **First Class**, which pays $3 per passenger on subsequent days.
+4. **Sawmill** remains a one-tap tool through Industrial. The 1910 **Works** drawer adds **Timber Joinery**. With the mill in Brook Meadow, place the Joinery at Hollow Hill. Inspect the crane, inventory and payment for lumber arriving there, then track the crated Fine Millwork to Pine Ridge or Copper Quay. The book requires both earlier payments on the same unit before the third leg earns its completion bonus.
+5. Open the **Hobby Room**. Inspect the crimson express in the Cabinet, check the three ranks of each new badge and look for the company’s closing era in the Ledger. The historical campaign ends after the third era. Sandbox continues beyond day 9.
+
+## Nine-day comparisons
+
+These [seed 1830 journeys](evidence/d2-campaign.json) use Ironwood Railway on Entrepreneur. Each growth column starts at the preceding era’s closing valuation. The recorded receipts and day hashes match at 1×, uneven 4× and after an unchanged rewind. The touch test also draws the first Pavilion approach backwards. Its nine daily hashes match, while its final plan hash records the reversed section.
+
+| Service | Pioneer growth | Industrial growth | Golden Age growth | Closing cash | Outcome hash | Wins in 100 seeds |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Direct | 9,086 | 280,939 | 8,400,201 | $6,300 | `9fd8ee4d` | 56 |
+| Scenic | 42,118 | 1,313,952 | 39,457,510 | $7,584 | `37a4f95b` | 88 |
+| Golden Express | 42,118 | 1,313,952 | 994,850,267 | $7,195 | `1f4718ad` | 98 |
+
+The express carried 15, 15 and 24 people to their destinations over the final three days. Fares totalled $3,956. Seventeen alighted at the Pavilion, eight on regatta day. Four productive lumber deliveries earned $416 at the Joinery on day 8. The same four crates sold at the quay for $1,972 on day 9. The regatta paid once.
+
+The [300-campaign sweep](evidence/d2-sweep.json) used seeds 1830–1929 for all three strategies. Direct, Scenic and Golden Express won 33, 86 and 93 times in nine days, then saved another 23, two and five companies with a rescue dispatch. The fixed Golden Age target of 1,250,000 leaves a route to victory for a small railway. Stacking Gold prestige effects can exceed it by orders of magnitude. A [second set of 300 campaigns](evidence/d2-holdout.json) used seeds 1930–2029. Direct won 39 times in nine days and saved 17 more companies. Scenic won 81 and saved two. Golden Express won 90 and saved five. The two sweeps used the same purchasing and badge priorities. See the [target comparison](campaign.md#timber-joinery-and-the-excursion-line) for the tradeoff between keeping a freight-only win within reach and rewarding the third leg. Player difficulty still needs an owner playtest.
+
+## Art, clearance and sound
+
+The [native workflow](../tools/ART.md) rebuilt 28 products, including both studios, in 40.78 s. The unchanged repeat hit 28/28 in 6.7 ms. A fresh `npm run bake` hit 28/28 in 7.1 ms. The strict Clipen audit regenerated 71 silhouettes. [All 89 SHA-256 digests](evidence/d2-art.sha256) matched after each step. The dedicated 1,024 × 1,066 [Golden Age page](../assets/baked/golden.png) holds 369 distinct cells and decodes to 4,366,336 bytes. The 68 × 30 express cell pivots at (30.1, 15). Its 12 poses follow the 0.30 m driver radius from the rolling stock data.
+
+The 1.40 m front overhang needs its own stopping mark and headway. The [clearance tests](../tests/golden-clearance.test.ts) sweep all four circuits at 10 mm intervals, including both bridges, the footbridge, tunnel and opposing platforms. The coaches also clear each other on a sustained 1.83 m radius bend. The [traffic trial](evidence/d2-traffic.json) checks every occupied block, oriented vehicle pair, cargo balance and ticket count, including the first frame after a track edit.
+
+The [audio tests](../tests/e2e/sound.spec.ts) exercise the eight reviewed sources through both decoded Web Audio buffers and HTML audio. The fourth strike retains the original pitch, 0.24 asset gain and 0.68 event multiplier. The fifth uses a separate voice two semitones higher at 0.51. Slots sound 90 ms apart. The tests check source, level, timing and successful playback. A [five-note mix of the sources](evidence/d2-chimes.json) peaked at −13.85 dBFS for a single delivery with the whistle channel turned all the way up. This excludes other concurrent effects and physical playback.
+
+## Recovery
+
+The [migration tests](../tests/golden.test.ts) replay checksummed D1 journals for a moving train, a pending receipt and a six-day victory. Four Crown Heritage receipts exposed a problem with updating badge descriptions. The importer verifies the original D1 sentences before displaying the current explanation. The phone journey also caught a hint that had lost the direction of Station Master’s effect. Bronze and Silver still tell the player to look immediately left. Gold checks both neighbours. Recomputing the checksum after changing the sentence still fails the comparison. An old victory opens at the 1910 Gazette with the Industrial settlement applied once. Unknown versions and D1 Sandbox campaigns past the former ending remain protected and exportable. The new journal preserves boarding parties, lift and crafting progress, service distinctions, stock and the watch. The touch journey reloads a paused day 8 at tick 602, closes day 9 and checks the exported books against their replay.
+
+An [independent compatibility check](evidence/d2-compatibility.json) generated 378 backups with the D1 code from `f00ad69`. It covered the first four checkpoints in all twelve company and difficulty combinations plus Direct and Scenic journeys on seeds 1830–1841. All 153 dispatches recovered paused at their saved ticks, 165 receipts reopened, 23 former victories unlocked the new era, and one defeat stayed a defeat. The other 36 cases were first contracts, plans and drafts. Each migrated save also survived a D2 export and import.
+
+The [24 Golden Age charter runs](evidence/d2-charters.json) combine all three companies, four modes and both 1910 contracts. Ironwood and Crown Heritage on Tycoon deferred the rebuild and Joinery by a day to stay within budget. The runs exported the pending day 9 receipt, reloaded it and verified one payment. All 18 historical companies won and restarted with their original setup. The six Sandbox companies played through day 10 without another contract payment. All 24 saved the three service histories, including 54 arrivals on The Sovereign.
+
+The [production interruption trial](evidence/d2-interruption.json) closed a live tab twice per browser. From tick 110 on day 1, WebKit reopened at tick 80 and Chromium at 110. From tick 615 on day 8, WebKit recovered at tick 581 and Chromium at 583, within the two-second autosave interval. Both resumed with the watch intact, two crates crafted, 22 passengers delivered and Monarch loading at the Joinery. Exporting each paused backup and replaying to its exact tick reproduced the entire state. Both recovered companies reached day 9 with hash `b2ddf490` for day 8 and a Cabinet entry showing 30 cumulative passengers and the First Class distinction.
+
+A WebKit trace caught a lost context during the initial WebGL texture query. Startup now retries a lost canvas twice while keeping the same open save. Separate regressions reproduce the loss and confirm that a genuine limit below 4,096 still presents the export and recovery screen. Runtime context loss continues to pause at the same train position.
+
+## Local verification
+
+The native kit landed at `f606f6e`, the playable campaign at `081a462` and the scenery and small-screen fixes at `71c77a5`. Commit `d84443c` gives the traffic trial separate measurements for Monarch and the guard’s van. Commit `f3f2258` corrects badge readiness and the last Golden Age offer. Commits `67bf4c0` and `5cb9788` preserve D1’s original receipt text and the rank-specific Station Master hint. Commit `ffff42e` adds a [separate charter test](../tests/charters.stress.ts). Commit `210fe15` keeps all three Works plots accessible during placement, after **Fit table** and on resize. Commit `1f03784` retains the original rail texture when the terrace opens. The verified revision `6390b89` adds the 12-day Sandbox trial and two full production journeys at phone scale. The [verification record](evidence/d2-verification.json) lists checks, UTC times and capture hashes. These checks ran in sequence on the local Apple M1 Max Mac with 32 GiB, macOS 27.3, Node 26.13.0 and npm 11.20.0. Both browser engines ran locally. The iPad and phone views use simulated viewports and touch input. Physical iPad Safari and the owner's own playtest remain open. Nothing was pushed or deployed.
+
+| Check | Observed result |
+| --- | --- |
+| `npm run art:verify` → `npm run bake` → `npm run bake:icons -- --audit` | 28/28 warm Planner hits, 71/71 Clipen icons, 89 identical file hashes on each pass |
+| `npm run check` | Typecheck, tests, replay and build passed in 2.48 s |
+| `npm test` | 205 passed in 19 files, 2.05 s |
+| `npm run test:traffic` | 536 days, 471,680 ticks, 1,694 edits and 4,103 freight deliveries in 7.16 s |
+| `npm run test:e2e:parity` | 14 passed in 61.27 s across both browsers, covering all six places by nameplate, model and Find |
+| `npm run test:e2e:webkit` | 91 passed in 92.37 s. Two multi-touch injection tests require Chromium CDP |
+| `npm run test:e2e:chromium` | 93 passed in 80.35 s, including both multi-touch tests |
+| `npm run snap` | 236 WebKit views in 86.50 s, including 129 nameplate checks |
+| `npm run snap -- --browser chromium --out .local/snap/chromium` | 236 Chromium views in 105.16 s, including 129 nameplate checks |
+| `npm run benchmark:campaign` | Four production companies, 36 dispatches, eight planning spins and four restarts in 470.20 s |
+| `node tests/interruption.smoke.ts` | Four live tab closures, four paused recoveries and matching exports in 68.53 s |
+| Replay and migration checks | 27 seed 1830 receipts and two 300-campaign sweeps in 15.51 s. All 378 D1 migrations and round trips passed in 8.31 s |
+| `node tests/charters.stress.ts` | 24 charter and contract combinations in 3.26 s |
+| `node tests/endurance.stress.ts` | 128 continuous Sandbox timetables with 128 restores in 22.15 s |
+| `npm run benchmark:campaign -- --phone` | Two more production companies, 18 dispatches, four spins and two restarts at 130% in 243.82 s |
+| `.local/art-venv/bin/python art/golden/verify.py` | Five independent model builds, all 12 express poses and the studio matched the kit metrics in 54.89 s. All 89 production digests still matched afterward |
+| Supplementary Sandbox check | 512 days with order changes, 64 mid-trip restores and 3,556 accepted edits in 14.76 s |
+
+All three trains made progress on each of the 192 Golden Age days, with Chestnut or Monarch, Kestrel and The Sovereign. The tests exercised all four circuits. For 48 of those days the trial reversed the mill and Joinery, then equipped all four Gold engineering badges independently of the normal draft. Minimum measured clearances were 48 mm within a train, 97 mm between trains and 131 mm for the express against another train. The longest recorded wait for a block was 810 ticks (40.5 seconds at 1×). The express served 3,012 passengers, including 567 arrivals at Grand Pavilion. The freight engines delivered 373 lumber bundles to the Joinery and sold 324 crates. No overlap, duplicate reservation or deadlock was detected.
+
+The [Sandbox trial](evidence/d2-continuity.json) ran from day 7 through day 18. Its [128 timetables](../tests/endurance.stress.ts) combine all four circuits, four legal pairs of works plots, both original-engine configurations, both express lengths and both commissioning orders. Each railway reopened from a JSON backup after day 12. All trains moved on all 1,536 days. On 32 of the 4,608 train-days the train stayed between main stations through sunset. Each reached a main station at least once in every pair of consecutive dispatches. The longest continuous stop was 859 ticks including loading. The longest traffic wait was 838 ticks (41.9 seconds at 1×). Even the shortest day’s movement was 3.759 m. There were 8,687 main-station arrivals over 1,351,680 ticks. Minimum separations were 48 mm within a consist, 98 mm between trains and 131 mm for the express against other trains.
+
+In an additional [local trial with changing train orders](evidence/d2-switching.json), 64 three-engine companies made 3,556 accepted edits over 512 days. Each reopened from a moving backup on day 10. The 450,560 ticks included 7,469 passenger arrivals and 254 crate sales. Five individual train-days ended without a main-station arrival, but each train moved on every dispatch. The three traffic trials covered 2,584 days and 2,273,920 ticks without a detected collision, duplicate reservation or deadlock. Long waits on single track still warrant a playtest.
+
+## Production performance
+
+[Four production companies](evidence/d2-production.json) ran the nine days in WebKit 27.2 and Chromium 160.0.8195.19. [Two phone campaigns](evidence/d2-phone-production.json) used the same production build and 130% interface size. All six used the public controls and the ordinary 4× dispatch speed. Every sunset matched the replay for net cash, valuation and era growth. The tests read the prior day’s hash from diagnostics on mornings 2–9. The final result hash covers all nine accepted days. The last three receipts also matched the passenger counts, fares and crate counts. Each run restarted and took a new contract. Of 35,768 callbacks across 54 dispatches, no consecutive pair in a dispatch was more than 50 ms apart. The longest planning interval across all 12 spins was 47 ms.
+
+| Browser and viewport | Service | Mean fps | Daily fps | Worst daily p95, ms | Max, ms | Gaps over 50 ms | Day 7 spin fps | Spin draws |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| WebKit iPad | Scenic | 60.18 | 60.2 | 19 | 31 | 0 | 59.89 | 24 |
+| Chromium desktop | Direct | 60.00 | 60 | 16.8 | 16.8 | 0 | 59.8 | 24 |
+| WebKit iPad | Golden Express | 60.18 | 60.2 | 19 | 29 | 0 | 60 | 25 |
+| Chromium desktop | Golden Express | 60.00 | 60 | 16.8 | 16.8 | 0 | 60 | 25 |
+| WebKit phone | Golden Express | 60.18 | 60.2 | 19 | 27 | 0 | 59.99 | 25 |
+| Chromium phone | Golden Express | 60.00 | 60 | 16.8 | 16.8 | 0 | 60 | 25 |
+
+The dispatch frame rate counts `requestAnimationFrame` callbacks while the train panel is visible and divides that count by elapsed time through the first receipt frame. The p95 and maximum use the intervals between the callbacks. The separate 5-second planning orbits ran on days 4 and 7. The four Golden Express orbits on day 7 included all nine vehicles. These measurements describe browser scheduling on this Mac. Hardware presentation and thermal behaviour on a physical phone or iPad remain unmeasured.
+
+The first 1910 overview used 47 draws. Batching patches of scenery in columns brought the full fleet below the 40-draw limit. Before the rail page split, the initial Scenic and Direct orbits at the terrace reveal included gaps of 137 and 66.6 ms respectively. Keeping the eight original rail columns in place cut [CPU time for the added rail page](evidence/d2-rail-repaint.json) from 51.86 to 2.88 ms in the median local trial. The final planning samples used 17–25 draws. Decoded textures totalled 43,393,760 bytes through Industrial and 49,234,400 with the terrace. The [art notes](../tools/ART.md#runtime-contract) describe what the renderer counts.
+
+## Visual evidence
+
+Both browser runs used a 1,366 × 768 desktop at 1×, a 1,210 × 748 iPad at 2× and a 640 × 360 landscape phone at 2×. The images below are unmodified screenshots of the same seed 1830 company with interface size set to 130%. The smaller screens have touch enabled.
+
+The visual review covered all 156 Golden Age views side by side on contact sheets and all 17 selected originals at full resolution. The final reports flagged no clipped controls, covered targets, undersized touch controls or page errors. Longer orders, receipts and equipment panels scroll vertically. At the widest zoom, Find still lists the stops whose labels yield to other controls.
+
+The [destination test](../tests/e2e/parity.spec.ts) enters each place by its nameplate, building and Find result. It checks that the plaque and available actions agree, and that the company state stays unchanged. Grand Pavilion has a separate input check on the platform apron. With the railway muted, ringing either the Pavilion or the Quay bell brightened the windows in the WebGL image. The test waits for the light to fade and checks that the previous brightness returns.
+
+Review of the first phone captures caught the upper half of Hollow Hill under the strip and the two nearby plots sharing a sliver of their touch targets. Checking the centre of a button had missed both. The [layout audit](../tests/visual/drawing.ts) now checks the entire 44 px square against neighbouring plots and controls. The [touch test](../tests/e2e/golden.spec.ts) also caught the longer overlap warning running into slot V. The shorter message offers Hollow Hill, and the dock now marks conflicting placements **Unavailable**.
+
+| Capture | Viewport | Browser |
+| --- | --- | --- |
+| [1910 Gazette](evidence/d2-webkit-desktop-gazette.png) | Desktop | WebKit |
+| [Western terrace before construction](evidence/d2-chromium-desktop-terrace.png) | Desktop | Chromium |
+| [Pavilion fares and lit bell](evidence/d2-chromium-ipad-pavilion.png) | iPad | Chromium |
+| [Works drawer with both industries](evidence/d2-webkit-desktop-works.png) | Desktop | WebKit |
+| [Three clear plots below the five-slot strip](evidence/d2-chromium-phone-plot.png) | Phone | Chromium |
+| [Express stock and coach prerequisite](evidence/d2-chromium-phone-catalogue.png) | Phone | Chromium |
+| [Five-slot planning strip](evidence/d2-webkit-phone-five-slots.png) | Phone | WebKit |
+| [The Sovereign and two coaches at Grand Pavilion](evidence/d2-webkit-ipad-boarding.png) | iPad | WebKit |
+| [Destination parties and fares](evidence/d2-chromium-desktop-manifest.png) | Desktop | Chromium |
+| [Lumber payment and live Joinery inventory](evidence/d2-webkit-desktop-joinery.png) | Desktop | WebKit |
+| [Craning the fourth crate onto Monarch](evidence/d2-chromium-desktop-millwork.png) | Desktop | Chromium |
+| [Slot V awarding ×9 at Copper Quay](evidence/d2-webkit-desktop-fifth-strike.png) | Desktop | WebKit |
+| [Day 9 fares, crate sales and regatta](evidence/d2-chromium-desktop-receipt.png) | Desktop | Chromium |
+| [All three growth accounts](evidence/d2-webkit-phone-victory.png) | Phone | WebKit |
+| [All 16 badges and Master Joiner ranks](evidence/d2-webkit-phone-album.png) | Phone | WebKit |
+| [The Sovereign’s Cabinet and First Class award](evidence/d2-chromium-desktop-cabinet.png) | Desktop | Chromium |
+| [Completed company in the Ledger](evidence/d2-chromium-phone-ledger.png) | Phone | Chromium |
+
+The Day 9 screenshot shows slots I, II, III and V firing. The fourth pin in this campaign is an engineering upgrade. A separate audio test replaces Night Express with Freight Contract to trigger all five in one sale. The closing receipt shows $6,345 before the regatta reward. Accepting the receipt adds $850 once and takes the company to $7,195.
+
+---
+
+## Archive · Milestone D1 · December 16, 2026
 
 **Living Company, Durable Saves & Multi-Era Foundation · 2026-12-16 UTC**
 
-Local build `ironwood-d1/0.4.0` on `master` uses rules version 4, content `a1e00c79` and save schema 1. The implementation and tests are at `f58beef`, based on `9b5ef38`. Start with the [play instructions](../README.md#play-milestone-d1).
+Local build `ironwood-d1/0.4.0` on `master` uses rules version 4, content `a1e00c79` and save schema 1. The implementation and tests are at `f58beef`, based on `9b5ef38`. Start with the [play instructions](../README.md#play-milestone-d2--the-golden-age).
 
 ## What to try
 
@@ -59,7 +188,26 @@ An additional headless check played all 12 company and mode combinations on seed
 
 The [production interruption test](evidence/interruption-d1.json) used the regular clock and the public export controls. Both browsers recovered 1.5 seconds behind the last visible position. Resuming and reloading at sunset preserved +$382 and +1,261 valuation. The next export showed exactly one accepted day, one day of engine service and one Bronze Scenic Route badge. Both day hashes were `8165d588`.
 
-### Visual evidence at 130%
+#In an additional [local trial with changing train orders](evidence/d2-switching.json), 64 three-engine companies made 3,556 accepted edits over 512 days. Each reopened from a moving backup on day 10. The 450,560 ticks included 7,469 passenger arrivals and 254 crate sales. Five individual train-days ended without a main-station arrival, but each train moved on every dispatch. The three traffic trials covered 2,584 days and 2,273,920 ticks without a detected collision, duplicate reservation or deadlock. Long waits on single track still warrant a playtest.
+
+## Production performance
+
+[Four production companies](evidence/d2-production.json) ran the nine days in WebKit 27.2 and Chromium 160.0.8195.19. [Two phone campaigns](evidence/d2-phone-production.json) used the same production build and 130% interface size. All six used the public controls and the ordinary 4× dispatch speed. Every sunset matched the replay for net cash, valuation and era growth. The tests read the prior day’s hash from diagnostics on mornings 2–9. The final result hash covers all nine accepted days. The last three receipts also matched the passenger counts, fares and crate counts. Each run restarted and took a new contract. Of 35,768 callbacks across 54 dispatches, no consecutive pair in a dispatch was more than 50 ms apart. The longest planning interval across all 12 spins was 47 ms.
+
+| Browser and viewport | Service | Mean fps | Daily fps | Worst daily p95, ms | Max, ms | Gaps over 50 ms | Day 7 spin fps | Spin draws |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| WebKit iPad | Scenic | 60.18 | 60.2 | 19 | 31 | 0 | 59.89 | 24 |
+| Chromium desktop | Direct | 60.00 | 60 | 16.8 | 16.8 | 0 | 59.8 | 24 |
+| WebKit iPad | Golden Express | 60.18 | 60.2 | 19 | 29 | 0 | 60 | 25 |
+| Chromium desktop | Golden Express | 60.00 | 60 | 16.8 | 16.8 | 0 | 60 | 25 |
+| WebKit phone | Golden Express | 60.18 | 60.2 | 19 | 27 | 0 | 59.99 | 25 |
+| Chromium phone | Golden Express | 60.00 | 60 | 16.8 | 16.8 | 0 | 60 | 25 |
+
+The dispatch frame rate counts `requestAnimationFrame` callbacks while the train panel is visible and divides that count by elapsed time through the first receipt frame. The p95 and maximum use the intervals between the callbacks. The separate 5-second planning orbits ran on days 4 and 7. The four Golden Express orbits on day 7 included all nine vehicles. These measurements describe browser scheduling on this Mac. Hardware presentation and thermal behaviour on a physical phone or iPad remain unmeasured.
+
+The first 1910 overview used 47 draws. Batching patches of scenery in columns brought the full fleet below the 40-draw limit. Before the rail page split, the initial Scenic and Direct orbits at the terrace reveal included gaps of 137 and 66.6 ms respectively. Keeping the eight original rail columns in place cut [CPU time for the added rail page](evidence/d2-rail-repaint.json) from 51.86 to 2.88 ms in the median local trial. The final planning samples used 17–25 draws. Decoded textures totalled 43,393,760 bytes through Industrial and 49,234,400 with the terrace. The [art notes](../tools/ART.md#runtime-contract) describe what the renderer counts.
+
+## Visual evidence at 130%
 
 I inspected six D1 views in both browsers at 1366 × 768, 1210 × 748 at 2× and 640 × 360 at 2×. All 36 showed the new controls and text without overlap. The phone album fits all 12 badges beside the selected rank details. The expanded service book fits above the calling order, which scrolls with the rest of the Orders drawer. Each full report checked 101 nameplates and recorded zero errors, clipped or covered elements or undersized touch targets. The iPad and phone checks used Mac browser emulation. Physical devices remain untested.
 
@@ -78,13 +226,13 @@ The [era table](../src/content/company.ts) owns targets, duration, events, slot 
 
 A one-off headless trial supplied test data in memory to the two content modules. With a two-day third era, the Scenic decisions reached a newspaper on day six and victory on day eight. The harbor stayed open. The new era granted five slots, three picks, a fresh watch and a contract that resolved on its second day. A second industry rejected an early placement and an occupied site, charged once on a free site and survived undo, redo and JSON recovery. The engine registry created a third statistics key. This trial covered catalogue changes and progression only.
 
-Pioneer and Industrial are the two playable eras. Golden, Joinery, Sovereign and Grand Pavilion still need their content, production and traffic rules, presentation and integration checks. See the [expansion notes](technical-design.md#d1-expansion-points).
+D1 ended with Industrial. The D2 section above records the expansion to the Golden Age. See the [expansion notes](technical-design.md#d1-expansion-points).
 
 ## Archive · Milestone C+ at 9b5ef38
 
 **Depth & Agency · Willowmere · 1830 and 1870 · local build 0.3.1 · 2026-12-16 UTC**
 
-Start with the [play instructions](../README.md#play-milestone-d1), the [twelve progressions](upgrades.md#the-twelve-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
+Start with the [play instructions](../README.md#play-milestone-d2--the-golden-age), the [badge progressions](upgrades.md#the-sixteen-progressions) and the [campaign rules](campaign.md#from-willowmere-to-copper-quay). The original C+ game commit was `510f7c8` on top of `bd46d94`. The seed is `1830`. The two charters require **7,400** growth in Pioneer and **75,000 more** in Industrial.
 
 ## Leaving a track proposal and continuing from a free end
 
@@ -208,7 +356,7 @@ For the original C+ verification at `510f7c8`, the Mac used Node 26.13.0 and npm
 | Gate | Observed result |
 | --- | --- |
 | `npm run check` | Types, Vitest, campaign replay and production build passed in 1.93 s. A separate `npm test` passed 114 tests across 12 files. |
-| `npm run test:traffic` | 312 days (240 Pioneer, 72 Industrial), 274,560 ticks and 1,027 edits in 4.75 s. The 24 branch builds ran 55 quay days. Of 2,259 deliveries, 170 reached Copper Quay, including 26 by Kestrel. No overlaps, conflicting claims, circular waits or stalled engines. Every traffic wait had a holder of a requested resource. Minimum clearance was 48 mm within a train and 89 mm between trains. The longest traffic wait reached 549 ticks (27.45 s). |
+| `npm run test:traffic` | 312 days (240 Pioneer, 72 Industrial), 274,560 ticks and 1,027 edits in 4.75 s. The 24 branch builds ran 55 quay days. Of 2,259 deliveries, 170 reached Copper Quay, including 26 by Kestrel. No overlaps, conflicting claims, circular waits or stalled engines. Every traffic wait had a holder of a requested resource. Minimum clearance was 48 mm within a train and 97 mm between trains. The longest traffic wait reached 549 ticks (27.45 s). |
 | `npm run bake` and `npm run art:verify` | Warm bake hit all 21 entries. The independent rebuild, controlled edits and reversions passed. All 14 baked file hashes matched after the rebuild. |
 | `npm run snap` | WebKit, 121 views in 43.94 s. Zero errors, clipped controls, covered controls or touch targets below 44 × 44 CSS px. |
 | `npm run snap -- --browser chromium --out .local/snap/chromium` | Chromium, 121 views in 55.41 s. The same four counts were zero. |
@@ -254,7 +402,7 @@ These are desktop browser measurements. Physical iPad Safari performance, percei
 
 **A reason to rebuild · Willowmere · 1830 and 1870 · local build 0.3.0 · 2026-12-15 UTC**
 
-Start from [the play instructions](../README.md#play-milestone-d1). This slice builds on `1bf0809`. The [two charters](../src/content/company.ts) require **7,400** Pioneer valuation, then **40,000 more** in Industrial. Each era has three regular working days. The targets stay fixed even after an exceptional result. Reloading starts a new company. The command journal, departure, planning history and last receipt live in memory.
+Start from [the play instructions](../README.md#play-milestone-d2--the-golden-age). This slice builds on `1bf0809`. The [two charters](../src/content/company.ts) require **7,400** Pioneer valuation, then **40,000 more** in Industrial. Each era has three regular working days. The targets stay fixed even after an exceptional result. Reloading starts a new company. The command journal, departure, planning history and last receipt live in memory.
 
 ### Changes from the owner’s Milestone B iPad playtest
 
@@ -379,7 +527,7 @@ This revision builds on Milestone A at `06c3099`. It ends at [Milestone B](imple
 
 ### Play the timber railway
 
-From the repository root use [the Windows setup](../README.md#play-milestone-d1) or Node 26 with npm. With the project runtime installed, these are the tested commands.
+From the repository root use [the Windows setup](../README.md#play-milestone-d2--the-golden-age) or Node 26 with npm. With the project runtime installed, these are the tested commands.
 
 ```powershell
 $env:Path = "$PWD\.local\runtime;$env:Path"
@@ -470,7 +618,7 @@ Scope ends at [A, a railway worth watching](implementation-handoff.md#build-sequ
 
 ### Launch
 
-From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-d1). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
+From the repository root with Node 26 and npm, run `npm.cmd ci` and `npm.cmd run dev`. Open the loopback URL Vite prints. For the tested Windows x64 versions, first run `npm.cmd run runtime:win` and prepend `.local/runtime` to the current shell's PATH as shown in [the README](../README.md#play-milestone-d2--the-golden-age). The checksum-pinned Node download had a valid OpenJS signature. This leaves the system-wide Node selection intact.
 
 Join the two brass pins, change the bend if desired, confirm and press **Dispatch**. The keyboard sequence is N, Enter, N, Enter, Enter, Space. F follows Chestnut, Q and E rotate, H returns to the table, and 1, 2 and 3 set 1×, 2× and 4×. Use **Find** or L to locate a station, train, junction or track section. Try **Junction** after the first connection. Switch routes before departure. Ctrl+Z and Ctrl+Y undo and redo. A reload starts afresh.
 
