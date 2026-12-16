@@ -228,6 +228,48 @@ for (const [name, width, height, deviceScaleFactor] of [
   ['desktop', 1366, 768, 1], ['iPad', 1210, 748, 2], ['phone', 640, 360, 2],
 ] as const) test.describe(name + ' at 130%', () => {
   test.use({ viewport: { width, height }, deviceScaleFactor })
+  test('express purchases, three-engine draw calls and closing actions stay readable', async ({ page, board }) => {
+    const tap = (name: string) => board.choose(name, true)
+    await importMorning(page, goldenMorning('planning'))
+    await largeType(page)
+    await tap('Equipment catalogue')
+    for (const label of ['Commission The Sovereign $1,450', 'Attach Clerestory Coach $320']) {
+      const key = board.button(label)
+      await expect(key).toBeEnabled()
+      // These two keys have crimson enamel. The brass .choice rule must
+      // never force dark ink and a pale text shadow onto them.
+      expect.soft(await key.evaluate(el => getComputedStyle(el).color)).toBe('rgb(255, 242, 205)')
+      await key.tap()
+    }
+    await tap('Close panel')
+    await importMorning(page, goldenMorning('dispatch', 8))
+    if (width === 640) await tap('Camera tools')
+    await tap('Fit table')
+    if (width === 640) await tap('Camera tools')
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+    await tap('Settings')
+    await tap('Copy diagnostics')
+    const report = JSON.parse(await page.getByLabel('Diagnostics JSON').inputValue())
+    expect(report.device.uiScale).toBe(1.3)
+    expect(report.graphics.metrics.bytes).toBe(49234400)
+    expect.soft(report.graphics.metrics.draws).toBeLessThan(40)
+    await tap('Close panel')
+    for (const day of [8, 9]) {
+      await board.hold(880)
+      await tap('Dispatch')
+      await tap('4×')
+      await page.locator('.slip').waitFor()
+      const bottom = await page.locator('.receipt-actions').evaluate(row =>
+        Math.ceil(row.getBoundingClientRect().bottom - row.closest('dialog')!.getBoundingClientRect().bottom))
+      expect.soft(bottom, 'day ' + day + ' buttons below receipt edge').toBeLessThanOrEqual(0)
+      await tap(day === 8 ? 'Plan day 9' : 'Accept day')
+      if (day === 8) await goldenPicks(page, 9, true)
+    }
+    await expect(page.locator('.decision h2')).toHaveText('Victory')
+    await expect(page.locator('.decision h2')).toBeInViewport({ ratio: 1 })
+    await expect(board.button('Restart')).toBeInViewport({ ratio: 1 })
+  })
+
   test('Slot V, both works and sixteen badge details fit their cases', async ({ page, board }) => {
     await importMorning(page, goldenMorning('dispatch', 9))
     await largeType(page)

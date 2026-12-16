@@ -243,11 +243,13 @@ for (const [i, target] of returns.entries()) {
 assert.equal(assistedReturns, 31)
 assert.ok(displacements >= 33)
 const industrialDays = days - timberDays
-const goldenRoutes = new Set<string>()
+const goldenRoutes = new Set<string>(), fastRoutes = new Set<string>()
+let fastDays = 0
 // Start with real campaign money and either the original Chestnut or a
 // rebuilt Monarch. Exercise both relief roads and both lengths of express,
 // projected edits, relocated works, new orders and active sunset returns.
-for (let trial = 0; trial < 48; trial++) {
+for (let trial = 0; trial < 64; trial++) {
+  const fast = trial >= 48
   const game = goldenMorning('planning', 7, trial % 2 === 0), ids = new Set<string>()
   for (const link of pavilionLinks) {
     const bend = link.from === 'hill' ? (trial % 3 - 1) * 300 : 0
@@ -258,7 +260,9 @@ for (let trial = 0; trial < 48; trial++) {
   const which = Math.floor(trial / 2) % 4
   const choice = game.routes.findIndex(r => r.edges.includes('excursion') === !!(which & 2) && r.edges.includes('wharf') === !!(which & 1))
   assert.equal(game.choose(choice), undefined)
-  assert.equal(game.commit({ kind: 'industry', industry: 'joinery', site: 'hollow' }), undefined)
+  if (fast) assert.equal(game.commit({ kind: 'mill', site: 'hollow' }), undefined)
+  const site = fast ? trial < 56 ? 'meadow' : 'orchard' : 'hollow'
+  assert.equal(game.commit({ kind: 'industry', industry: 'joinery', site }), undefined)
   if (trial % 3 === 0) assert.equal(game.commit({ kind: 'engine', buy: true }), undefined)
   assert.equal(game.commit({ kind: 'sovereign', buy: true }), undefined)
   if (trial % 3 !== 0) assert.equal(game.commit({ kind: 'coach', buy: true }), undefined)
@@ -266,31 +270,40 @@ for (let trial = 0; trial < 48; trial++) {
   for (let day = 7; day <= 9; day++) {
     while (game.phase === 'draft') assert.ok(game.draft(game.company.draft.find(id =>
       ['express', 'boiler', 'hoist', 'timetable'].includes(id) && game.company.badges.some(p => p.id === id))))
+    // The final sixteen trials put the Joinery upstream of the mill.
+    // Force all four Gold engineering effects together, independent of
+    // the badge draft, to stress braking distances and short occupations.
+    if (fast) {
+      game.company.badges = (['express', 'boiler', 'hoist', 'timetable', 'full'] as const).map(id => ({ id, rank: 3 }))
+      fastDays++
+    }
     const stops = pick(['pine', 'quay'] as const)
     const changes: Command[] = [
       { kind: 'route', choice: pick([0, 1, 2, 3]) },
       { kind: 'order', engine: pick(['chestnut', 'kestrel'] as const), stops: ['alder', 'mill', 'joinery', stops] },
       { kind: 'order', engine: 'sovereign', stops: pick<Stop[]>([['alder', 'pine'], ['pine', 'pavilion'], ['alder', 'pine', 'pavilion']]) },
       { kind: 'reshape', id: pick(['s1', 's3', 's4', 's5', 'westbend', 'ridge']), bend: pick([-300, 0, 300, 500, 1400]) },
-      { kind: 'mill', site: pick(['meadow', 'orchard'] as const) },
-      { kind: 'coach', buy: game.trains[2]!.wagons === 1 },
+      { kind: 'industry', industry: fast ? 'joinery' : 'mill', site: pick(['meadow', 'orchard'] as const) },
+      { kind: 'coach', buy: game.trains.find(t => t.id === 'sovereign')!.wagons === 1 },
     ]
-    if (day > 7 || trial > 15) for (let i = 0; i < 6; i++) {
+    if (day > 7 || !fast && trial > 15) for (let i = 0; i < 6; i++) {
       const revision = game.revision
       if (game.commit(pick(changes))) { assert.equal(game.revision, revision); continue }
       if (game.issue) { game.undo(); continue }
       if (game.revision !== revision) edits++
     }
     const route = game.routes[game.choice]!
-    goldenRoutes.add([game.company.rebuilt, route.edges.includes('excursion'), route.edges.includes('wharf')].join())
+    const routes = fast ? fastRoutes : goldenRoutes
+    routes.add([game.company.rebuilt, route.edges.includes('excursion'), route.edges.includes('wharf')].join())
     assert.equal(game.trains.length, 3)
     inspect(game, ids, 76 + trial, day)
   }
 }
 assert.equal(goldenRoutes.size, 8)
+assert.equal(fastRoutes.size, 8)
 assert.ok(fares > excursions && excursions > 0 && boards >= crates && crates > 0)
 assert.ok(longest.traffic < freight.dayTicks)
 assert.ok(longest.supply < freight.supplyTimeout)
-console.log(JSON.stringify({ seed, days, timberDays, industrialDays, goldenDays: days - timberDays - industrialDays, fares, excursions, boards, crates, branchBuilds, assistedReturns, displacements, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
+console.log(JSON.stringify({ seed, days, timberDays, industrialDays, goldenDays: days - timberDays - industrialDays, fastDays, fares, excursions, boards, crates, branchBuilds, assistedReturns, displacements, quayDays, ticks, edits, deliveries, quayDeliveries, kestrelExports, longestWaitAgeTicks: longest,
   minExpressClearanceMm: Math.floor(royalBuffer * 1000), minBodyClearanceMm: Math.floor(bodywork * 1000), minOpposingClearanceMm: Math.floor(buffers * 1000),
   seconds: Number(((performance.now() - start) / 1000).toFixed(2)) }, null, 2))

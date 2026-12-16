@@ -470,8 +470,12 @@ dialog.catalogue { width: min(967px,96vw) }
 .station-plaque.joinery .station-state { justify-content: center }
 .engine-select.sovereign { color: #ffc5a9 }
 .fleet .sovereign, .train-line.sovereign .operator { color: #852632 }
-.fleet .sovereign[aria-pressed=true], .purchases.golden .equipment:nth-child(-n+2) .purchase {
+.fleet .sovereign[aria-pressed=true], .purchase.express-key {
   color: #fff2cd; background: var(--sheen),linear-gradient(#902e35,#581728); box-shadow: inset 0 0 0 2px #511820, inset 0 0 0 3px #dbb376
+}
+.purchase.express-key { --key-ink: #fff2cd; text-shadow: 0 1px 1px #37101a }
+.purchase.express-key:disabled {
+  --key-ink: #6a3632; background: #e7d2b2; box-shadow: inset 0 0 0 1px #ad805a; opacity: 1; text-shadow: none
 }
 .purchases.golden { grid-template-columns: repeat(2,minmax(0,1fr)) }
 .purchases.golden .choice { text-wrap: balance; overflow-wrap: break-word }
@@ -517,4 +521,41 @@ dialog.works { width: min(528px,94vw) }
 @media (max-width: 550px) {
   .purchases.golden { grid-template-columns: 1fr }
   .works-card > div:first-child svg { display: none }
+}
+
+/* Give the five-part Golden Age bill and its closing balances one column
+   each. The open consignment register can use the whole sheet. */
+@media (min-width: 900px) and (min-height: 551px) {
+  dialog.receipt:has(.slip.golden) { width: min(968px,94vw) }
+  .receipt .slip.golden {
+    display: grid; grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);
+    gap: .8em 1.45em; padding: 1em 1.3em .8em
+  }
+  .slip.golden > :is(.masthead, .grant, .consignments[open], .consignments[open] + .receipt-actions) { grid-column: 1/-1 }
+  .slip.golden .bill { padding-right: 1.35em; border-right: 1px dashed #966837 }
+  .slip.golden .charges { gap: .43em; margin-top: .65em }
+  .slip.golden .receipt-totals { margin: 0; border-top: none }
+  .slip.golden .receipt-totals b { font-size: min(1.72em, 3vw) }
+  .slip.golden .consignments { margin: 0; align-self: center; border-block: 1px dashed #8c6539 }
+  .slip.golden .receipt-actions { padding: 0; gap: .7em }
+  .slip.golden .grant { margin: 0; border-top: 3px double #95703d; padding-top: .7em }
+}
+@media (min-width: 595px) and (max-height: 450px) {
+  .receipt .slip.golden { padding-block: .25em; row-gap: .18em }
+  .slip.golden .masthead { padding-bottom: .18em }
+  .slip.golden .masthead .crest { width: 2em }
+  .slip.golden .masthead > div { gap: 0 }
+  .slip.golden .postmark { width: 32px; height: 32px; font-size: 8px }
+  .slip.golden .postmark b { font-size: 14px }
+  .slip.golden .receipt-totals { padding: .08em 0 .12em }
+  .slip.golden .charges { gap: .15em }
+  .slip.golden .observation { margin-block: .12em 0 }
+  .decision:is(.victory,.defeat) .banner { padding: 6px 16px 10px }
+  .decision:is(.victory,.defeat) .banner h2 { font-size: 1.35em }
+  .decision:is(.victory,.defeat) .charter-body { padding: 7px 16px 9px }
+  .decision:is(.victory,.defeat) .mandate { font-size: 1em }
+  .final-book { margin-block: .32em }
+  .final-book > div { padding-block: .27em; gap: .06em }
+  .final-capital { margin-block: .17em }
+  .decision:is(.victory,.defeat) .news-footer { margin-top: 0 }
 }

@@ -63,7 +63,7 @@ export function ReceiptSlip({ game }: { game: Controls }) {
   const intake = paper.deliveries.filter(d => d.to === 'joinery')
   const boards = intake.reduce((n, d) => n + d.lot.count, 0), paid = intake.reduce((n, d) => n + d.amount, 0)
   const event = paper.event, unlocked = paper.stretch === 2 ? 'Extra offer + patent' : paper.stretch ? 'Extra offer' : ''
-  return <div class="slip">
+  return <div class={'slip' + (golden ? ' golden' : '')}>
     <div class="masthead">
       <Crest/>
       <div><strong>{companies[paper.companyId].name}</strong><small>{difficulties[paper.difficulty].name} · {era.name} · {era.year}{paper.rescue && ' · Rescue'}</small></div>
@@ -102,13 +102,16 @@ export function ReceiptSlip({ game }: { game: Controls }) {
       </div>
       {paper.aboard.length > 0 && <p class="aboard">
         <b>Still aboard · </b>
-        {paper.aboard.map((a, i) => <span key={a.id + i}>
-          {i > 0 && ' · '}
-          {a.name} carrying {a.stage === 'lumber' ? a.count + ' lumber' : goodsLabel(a.stage, a.count)} to {stopNames[a.next]}
-        </span>)}
+        {paper.aboard.map((a, i) => {
+          const through = a.stage === 'passengers' && paper.aboard[i - 1]?.id === a.id
+          return <span key={a.id + i}>
+            {through ? ' and ' + a.count : (i ? ' · ' : '') + a.name + ' carrying ' +
+              (a.stage === 'lumber' ? a.count + ' lumber' : goodsLabel(a.stage, a.count))} to {stopNames[a.next]}
+          </span>
+        })}
       </p>}
       {paper.engines.map(t => t.earned.map(id => <p key={t.id + id} class="honour">
-        <b>{t.name} · {traits[id].name}</b> · {traits[id].reason} {traits[id].benefit}</p>))}
+        <b>{t.name} · {traits[id].name}</b> · <span class={golden ? 'unit' : undefined}>{traits[id].reason} </span>{traits[id].benefit}</p>))}
       <details class="observation">
         <summary><strong>Stationmaster’s note</strong></summary>
         <p>{paper.observation}</p>

@@ -142,67 +142,92 @@ function blocksTrain(p: Item, plan: Plan, mill?: Site, joinery?: Site) {
   }))
 }
 
-type Patch = { batch: LayerBatch; box: Box3; items: Item[]; active: Item[]; tunnel: boolean }
-export class Scenery {
-  private patches: Patch[] = []
+type Patch = { box: Box3; items: Item[]; active: Item[]; visible: boolean }
+type Column = { batch: LayerBatch; patches: Patch[]; tunnel: boolean; dirty: boolean }
 
+function patch(items: Item[]): Patch {
+  const box = new Box3()
+  for (const p of items) {
+    const r = p.radius + .2
+    box.min.x = Math.min(box.min.x, p.x - r)
+    box.min.y = Math.min(box.min.y, p.y - r)
+    box.max.x = Math.max(box.max.x, p.x + r)
+    box.max.y = Math.max(box.max.y, p.y + r)
+  }
+  box.min.z = -.2
+  box.max.z = 6
+  return { box, items, active: [], visible: false }
+}
+
+export class Scenery {
+  private columns: Column[] = []
+
+  // One instanced draw per 8 m column, retaining the original 6 m culling
+  // patches. Only a visibility or planting change repacks a column. The
+  // tunnel and its roof trees need a separate cutaway shader.
   constructor(scene: Scene, tint: Vector3, page: Texture, tunnel: TunnelWindow, focus: Vector3) {
-    const cells = new Map<string, Item[]>()
+    const columns = new Map<number | 'tunnel', Map<number, Item[]>>()
     for (const p of planting()) {
-      const key = p.z > 2 || p.name === 'tunnel' ? 'tunnel' : Math.floor(p.x / 8) + ',' + Math.floor(p.y / 6)
-      if (!cells.has(key)) cells.set(key, [])
-      cells.get(key)!.push(p)
+      const x = p.z > 2 || p.name === 'tunnel' ? 'tunnel' : Math.floor(p.x / 8)
+      const y = x === 'tunnel' ? 0 : Math.floor(p.y / 6)
+      const rows = columns.get(x) ?? new Map<number, Item[]>()
+      if (!rows.has(y)) rows.set(y, [])
+      rows.get(y)!.push(p)
+      columns.set(x, rows)
     }
-    for (const [key, items] of cells) {
-      const cap = items.reduce((n, p) => n + models.get(p.name)!.layers.length, 0)
-      const batch = new LayerBatch(page, cap, tint)
+    for (const [key, rows] of columns) {
+      const patches = Array.from(rows.values(), patch)
+      let capacity = 0
+      for (const cell of patches) for (const p of cell.items) capacity += models.get(p.name)!.layers.length
+      const batch = new LayerBatch(page, capacity, tint, true)
       if (key === 'tunnel') batch.tunnel(tunnel)
       else batch.reveal(focus)
-      const box = new Box3()
-      for (const p of items) {
-        const r = p.radius + .2
-        box.min.x = Math.min(box.min.x, p.x - r)
-        box.min.y = Math.min(box.min.y, p.y - r)
-        box.max.x = Math.max(box.max.x, p.x + r)
-        box.max.y = Math.max(box.max.y, p.y + r)
-      }
-      box.min.z = -.2
-      box.max.z = 6
       scene.add(batch.mesh)
-      this.patches.push({ batch, box, items, active: [], tunnel: key === 'tunnel' })
+      this.columns.push({ batch, patches, tunnel: key === 'tunnel', dirty: true })
     }
   }
 
   rebuild(plan: Plan, site?: Site, joinery?: Site) {
-    for (const cell of this.patches) {
+    for (const column of this.columns) for (const cell of column.patches) {
       const next = cell.items.filter(p => !blocksTrain(p, plan, site, joinery))
       if (next.length === cell.active.length && next.every((p, i) => p === cell.active[i])) continue
       cell.active = next
-      cell.batch.count = 0
-      for (const p of next) cell.batch.stack(models.get(p.name)!, p, p.scale)
-      cell.batch.upload()
+      column.dirty = true
     }
   }
 
   cull(frustum: Frustum, fx: Effects, scenery: boolean) {
     let layers = 0
-    for (const cell of this.patches) {
-      const mesh = cell.batch.mesh
-      mesh.visible = !!cell.active.length && (scenery || cell.tunnel) && frustum.intersectsBox(cell.box)
-      if (!mesh.visible) continue
-      layers += cell.batch.count
-      for (const p of cell.active) {
-        if (p.name === 'flowers' || p.name === 'poppy') continue
-        const r = p.radius
-        const fir = p.name === 'spruce' || p.name === 'fir'
-        const onRoof = cell.tunnel && p.name !== 'tunnel'
-        fx.shadow(p.x, p.y, p.z, r * 2.66, r * 2.38, 0, .46, onRoof)
-        if (r > .47) fx.shadow(p.x + r * .77, p.y + r * .36, p.z,
-          r * (fir ? 4.2 : 3.5), r * 2.35, .46, .34, onRoof)
+    for (const column of this.columns) {
+      const { patches, batch, tunnel } = column
+      for (const cell of patches) {
+        const visible = !!cell.active.length && (scenery || tunnel) && frustum.intersectsBox(cell.box)
+        if (visible !== cell.visible) column.dirty = true
+        cell.visible = visible
+        if (!visible) continue
+        for (const p of cell.active) {
+          if (p.name === 'flowers' || p.name === 'poppy') continue
+          const r = p.radius
+          const fir = p.name === 'spruce' || p.name === 'fir'
+          const onRoof = tunnel && p.name !== 'tunnel'
+          fx.shadow(p.x, p.y, p.z, r * 2.66, r * 2.38, 0, .46, onRoof)
+          if (r > .47) fx.shadow(p.x + r * .77, p.y + r * .36, p.z,
+            r * (fir ? 4.2 : 3.5), r * 2.35, .46, .34, onRoof)
+        }
       }
+      if (column.dirty) {
+        batch.count = 0
+        for (const cell of patches) if (cell.visible) {
+          for (const p of cell.active) batch.stack(models.get(p.name)!, p, p.scale)
+        }
+        batch.mesh.visible = batch.count > 0
+        batch.upload()
+        column.dirty = false
+      }
+      layers += batch.count
     }
     return layers
   }
 
-  dispose() { for (const cell of this.patches) cell.batch.dispose() }
+  dispose() { for (const column of this.columns) column.batch.dispose() }
 }

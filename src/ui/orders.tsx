@@ -31,7 +31,7 @@ export function Equipment({ game, commit, select }: {
       ? engineName(state, 'chestnut') + ' · +' + freight.wagonCapacity + ' bundles per load · same ' + money(performanceFor(state, state.trains[0]!).costPerM) + '/m'
       : 'Opposing engine · ' + money(freight.engines.kestrel.costPerM) + '/m · may wait at bridge & tunnel · includes passing tracks'
     return <div class="equipment">
-      <button class="purchase choice" disabled={!!error} aria-describedby={kind + '-info'}
+      <button class={'purchase choice' + (loco || coach ? ' express-key' : '')} disabled={!!error} aria-describedby={kind + '-info'}
         onClick={() => {
           const action = buy ? ' added.' : sale === value ? ' refunded.' : ' sold.'
           const result = commit(cmd, (wagon ? 'Wagon' : name) + action)
